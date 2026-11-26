@@ -1,6 +1,14 @@
-mutation SetExistingProjectToScreen($screenId: UUID!, $projectId: UUID) {
+mutation SetExistingProjectToScreen(
+  $screenId: UUID!
+  $projectId: UUID
+  $rendererId: String
+) {
   setExistingProjectToScreen(
-    input: { screenId: $screenId, projectId: $projectId }
+    input: {
+      screenId: $screenId
+      projectId: $projectId
+      rendererId: $rendererId
+    }
   ) {
     screen {
       id

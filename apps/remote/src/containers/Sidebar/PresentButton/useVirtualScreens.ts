@@ -16,9 +16,13 @@ export const useVirtualScreens = () => {
   const screens = data?.organizationBySlug?.screens.nodes ?? [];
   const refresh = () => refetchScreens({ requestPolicy: "network-only" });
 
-  const present = async (screenId: string, screenName: string) => {
+  const present = async (
+    screenId: string,
+    screenName: string,
+    rendererId: string,
+  ) => {
     try {
-      await setExistingProjectToScreen({ screenId, projectId });
+      await setExistingProjectToScreen({ screenId, projectId, rendererId });
       captureEvent("presented", { present_type: "screen" });
       toast.success(`Now presenting to ${screenName}`);
       refresh();

@@ -102,6 +102,71 @@ test.describe("Present to a screen from the remote", () => {
     }
   });
 
+  test("presents the picked output, and switches it on the same screen", async ({
+    page,
+    context,
+    e2eCommand,
+    setupScreen,
+  }) => {
+    const scene = lyricsScene("Output Song", "Live line marker");
+    scene.pluginData.songs[0]!.content =
+      "[Verse 1]\nLive line marker\n\n[Chorus]\nNext line marker";
+
+    await e2eCommand.login({
+      username: USERNAME,
+      orgs: [
+        {
+          name: ORG_NAME,
+          slug: ORG_SLUG,
+          owner: true,
+          projects: [
+            { name: PROJECT_NAME, slug: PROJECT_SLUG, scenes: [scene] },
+          ],
+        },
+      ],
+    });
+    const ctx = await setupScreen({
+      orgSlug: ORG_SLUG,
+      slug: SCREEN_SLUG,
+      name: SCREEN_NAME,
+    });
+
+    const rendererPage = await context.newPage();
+    try {
+      const renderer = new RendererScreenPage(rendererPage);
+      await renderer.goto(ctx.orgSlug, ctx.screenSlug);
+      const text = rendererPage.locator(".lay--text-content");
+      const nextLine = text.filter({ hasText: "Next line marker" });
+
+      const projectPage = new ProjectPage(page, context);
+      await page.goto(`/app/${ORG_SLUG}/${PROJECT_SLUG}`);
+      await projectPage.openPresentMenu();
+      const show = page.getByRole("radiogroup", { name: "What to show" });
+
+      // A confidence monitor shows the next line too
+      await show.getByRole("radio", { name: /Confidence monitor/ }).click();
+      await projectPage.presentScreenOption(SCREEN_NAME).click();
+      await expect(projectPage.presentingHereIndicator).toBeVisible();
+      await expect(
+        text.filter({ hasText: "Live line marker" }).first(),
+      ).toBeVisible();
+      await expect(nextLine.first()).toBeVisible();
+
+      // Picking Main offers the same screen again, to switch it over
+      await show.getByRole("radio", { name: /Main/ }).click();
+      await expect(projectPage.presentingHereIndicator).toBeHidden();
+      await expect(page.getByText("Showing Confidence monitor")).toBeVisible();
+      await projectPage.presentScreenOption(SCREEN_NAME).click();
+      await expect(projectPage.presentingHereIndicator).toBeVisible();
+      await expect(nextLine).toHaveCount(0);
+      await expect(
+        text.filter({ hasText: "Live line marker" }).first(),
+      ).toBeVisible();
+    } finally {
+      await rendererPage.close();
+    }
+  });
+
   test("shows an empty state with a link when the org has no screens", async ({
     page,
     context,

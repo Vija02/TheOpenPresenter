@@ -1,4 +1,3 @@
-import { MAIN_OUTPUT_ID } from "@repo/layout";
 import { usePluginMetaData } from "@repo/shared";
 import { Link } from "@repo/ui";
 import { cx } from "class-variance-authority";
@@ -11,6 +10,8 @@ import {
 } from "react-icons/md";
 import { useSearch } from "wouter";
 
+import { useOutputs } from "../RendererManagement/useOutputs";
+import { useOutputName } from "./useOutputName";
 import { useVirtualScreens } from "./useVirtualScreens";
 
 const SCREEN_LIMIT = 5;
@@ -20,6 +21,8 @@ export const VirtualScreens = ({ outputId }: { outputId: string }) => {
   const search = useSearch();
   const appendSearch = (href: string) => (search ? `${href}?${search}` : href);
   const [showAll, setShowAll] = useState(false);
+  const nameOf = useOutputName();
+  const { outputs } = useOutputs();
   const {
     screens,
     unavailable,
@@ -41,11 +44,6 @@ export const VirtualScreens = ({ outputId }: { outputId: string }) => {
 
   return (
     <div className="flex flex-col">
-      {outputId !== MAIN_OUTPUT_ID && screens.length > 0 && (
-        <p className="px-3 pb-1 text-xs text-tertiary">
-          Virtual screens always show the main view.
-        </p>
-      )}
       {loading && (
         <p className="px-3 py-2 text-sm text-tertiary">
           Loading virtual screens…
@@ -61,6 +59,8 @@ export const VirtualScreens = ({ outputId }: { outputId: string }) => {
       )}
       {visible.map((screen) => {
         const isShowingThisProject = screen.currentProjectId === projectId;
+        const isShowingThisOutput =
+          isShowingThisProject && screen.currentRendererId === outputId;
         return (
           <div
             key={screen.id}
@@ -71,26 +71,30 @@ export const VirtualScreens = ({ outputId }: { outputId: string }) => {
           >
             <button
               type="button"
-              disabled={assigning || isShowingThisProject}
-              onClick={() => handlePresent(screen.id, screen.name)}
+              disabled={assigning || isShowingThisOutput}
+              onClick={() => handlePresent(screen.id, screen.name, outputId)}
               className="flex min-w-0 flex-1 items-start gap-2 px-3 py-2 text-left text-sm cursor-pointer focus:outline-none disabled:cursor-default"
             >
               <span
                 className={cx([
                   "mt-0.5 shrink-0",
-                  isShowingThisProject && "text-success",
+                  isShowingThisOutput && "text-success",
                 ])}
               >
-                {isShowingThisProject ? <MdCheckCircle /> : <MdMonitor />}
+                {isShowingThisOutput ? <MdCheckCircle /> : <MdMonitor />}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{screen.name}</span>
                 <span className="block text-xs text-tertiary">
-                  {isShowingThisProject
+                  {isShowingThisOutput
                     ? "Presenting here"
-                    : screen.currentProject
-                      ? `Showing: ${screen.currentProject.name || "Untitled"}`
-                      : "Idle"}
+                    : isShowingThisProject
+                      ? outputs[screen.currentRendererId]
+                        ? `Showing ${nameOf(screen.currentRendererId)}`
+                        : "Showing another output"
+                      : screen.currentProject
+                        ? `Showing: ${screen.currentProject.name || "Untitled"}`
+                        : "Idle"}
                 </span>
               </span>
             </button>

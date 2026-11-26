@@ -4643,6 +4643,10 @@ type Mutation {
     """
     input: SetEmailSubscriptionByTokenInput!
   ): SetEmailSubscriptionByTokenPayload
+
+  """
+  Shows a project on a screen. With `renderer_id`, also picks which output; otherwise a new project starts on Main.
+  """
   setExistingProjectToScreen(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -9029,6 +9033,7 @@ input SetExistingProjectToScreenInput {
   """
   clientMutationId: String
   projectId: UUID
+  rendererId: String
   screenId: UUID!
 }
 

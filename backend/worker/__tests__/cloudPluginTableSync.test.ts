@@ -940,18 +940,24 @@ describe("screens", () => {
     ]);
   });
 
-  it("pushes a reassignment made here under the cloud's project id", async () => {
+  it("pushes a reassignment made here under the cloud's project id, with its output", async () => {
     const local = await pulledProjects();
     fake.tables.set(SCREENS, [cloudScreen(PROJECT_A)]);
     await sync();
 
     await query(
-      `update ${SCREENS} set current_project_id = $2 where organization_id = $1`,
+      `update ${SCREENS}
+       set current_project_id = $2, current_renderer_id = '2'
+       where organization_id = $1`,
       [orgId, local[PROJECT_B]],
     );
     expect(await sync()).toMatchObject({ pushed: 1, pushRejected: 0 });
     expect(fake.tables.get(SCREENS)).toMatchObject([
-      { slug: "main-hall", current_project_id: PROJECT_B },
+      {
+        slug: "main-hall",
+        current_project_id: PROJECT_B,
+        current_renderer_id: "2",
+      },
     ]);
   });
 
