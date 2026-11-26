@@ -53,8 +53,10 @@ describe("set_existing_project_to_screen", () => {
       expect(await present(wednesday.id)).toMatchObject({
         current_renderer_id: "1",
       });
+      // Empty counts as not given
+      await present(wednesday.id, "2");
       expect(await present(wednesday.id, "")).toMatchObject({
-        current_renderer_id: "1",
+        current_renderer_id: "2",
       });
     }));
 });
