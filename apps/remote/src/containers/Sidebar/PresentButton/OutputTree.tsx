@@ -1,5 +1,5 @@
 import { desktop } from "@repo/desktop-bridge";
-import { sortedOutputIds } from "@repo/layout";
+import { MAIN_OUTPUT_ID, sortedOutputIds } from "@repo/layout";
 import { useData } from "@repo/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
 import { cx } from "class-variance-authority";
@@ -56,6 +56,7 @@ const useDestinations = () => {
   const monitorNames = usePresentedOn();
   const presentHere = usePresentHere();
   const virtual = useVirtualScreens();
+  const { outputs } = useOutputs();
   const { presences, close } = useOutputPresences();
 
   return (outputId: string): Destination[] => {
@@ -167,7 +168,11 @@ const useDestinations = () => {
     }
 
     for (const screen of virtual.liveScreens) {
-      if (screen.currentRendererId !== outputId) continue;
+      // Under Main when its output is gone, so it can still be unassigned
+      const shown = outputs[screen.currentRendererId]
+        ? screen.currentRendererId
+        : MAIN_OUTPUT_ID;
+      if (shown !== outputId) continue;
       const devices = presences.filter(
         (p) => p.where === "virtual" && p.virtualScreenId === screen.id,
       );

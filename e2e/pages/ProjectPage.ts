@@ -88,11 +88,9 @@ export class ProjectPage {
 
   /** A screen row's "present to this screen" button, matched by screen name. */
   presentScreenOption(screenName: string): Locator {
-    // Not "Unassign <screen>" next to the output it shows
-    const escaped = screenName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    return this.page.getByRole("button", {
-      name: new RegExp(`^${escaped}(\\s|$)`),
-    });
+    return this.page
+      .getByRole("button")
+      .filter({ has: this.page.getByText(screenName, { exact: true }) });
   }
 
   get presentingHereIndicator(): Locator {
