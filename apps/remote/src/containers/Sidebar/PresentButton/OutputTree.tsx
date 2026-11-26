@@ -1,5 +1,5 @@
 import { desktop } from "@repo/desktop-bridge";
-import { MAIN_OUTPUT_ID, sortedOutputIds } from "@repo/layout";
+import { sortedOutputIds } from "@repo/layout";
 import { useData } from "@repo/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
 import { cx } from "class-variance-authority";
@@ -166,37 +166,35 @@ const useDestinations = () => {
       });
     }
 
-    // Virtual screens show Main
-    if (outputId === MAIN_OUTPUT_ID) {
-      for (const screen of virtual.liveScreens) {
-        const devices = presences.filter(
-          (p) => p.where === "virtual" && p.virtualScreenId === screen.id,
-        );
-        list.push({
-          key: `virtual-${screen.id}`,
-          icon: <MdTv />,
-          label: screen.name,
-          detail:
-            devices.length > 0
-              ? "Virtual screen"
-              : "Virtual screen · Not open on any device",
-          children: devices.map((p) => ({
-            key: p.windowId,
-            icon: <MdDevices />,
-            label: p.machine ?? p.browser,
-            detail: p.machine ? p.browser : undefined,
-            actions: [],
-          })),
-          actions: [
-            {
-              label: `Unassign ${screen.name}`,
-              icon: <MdLinkOff />,
-              onClick: () => void virtual.unassign(screen.id, screen.name),
-              tone: "destructive",
-            },
-          ],
-        });
-      }
+    for (const screen of virtual.liveScreens) {
+      if (screen.currentRendererId !== outputId) continue;
+      const devices = presences.filter(
+        (p) => p.where === "virtual" && p.virtualScreenId === screen.id,
+      );
+      list.push({
+        key: `virtual-${screen.id}`,
+        icon: <MdTv />,
+        label: screen.name,
+        detail:
+          devices.length > 0
+            ? "Virtual screen"
+            : "Virtual screen · Not open on any device",
+        children: devices.map((p) => ({
+          key: p.windowId,
+          icon: <MdDevices />,
+          label: p.machine ?? p.browser,
+          detail: p.machine ? p.browser : undefined,
+          actions: [],
+        })),
+        actions: [
+          {
+            label: `Unassign ${screen.name}`,
+            icon: <MdLinkOff />,
+            onClick: () => void virtual.unassign(screen.id, screen.name),
+            tone: "destructive",
+          },
+        ],
+      });
     }
 
     return list;
