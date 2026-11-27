@@ -90,3 +90,5 @@ export const createOrganization = async (
   await expect(inviteStep(page)).toBeVisible();
 };
 
+export const closeWelcome = (page: Page) =>
+  page.getByTestId("setup-welcome-start").click();

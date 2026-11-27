@@ -16,6 +16,7 @@ export type OnboardingData = {
   organizationKindOther?: string;
   completedAt?: string;
   skippedOrganization?: boolean;
+  welcomeSeenAt?: string;
 
   /** From the browser; for sending emails at the right local time and language */
   timeZone?: string;
@@ -45,6 +46,7 @@ export const parseOnboardingData = (value: unknown): OnboardingData => {
     organizationKindOther: str(data.organizationKindOther),
     completedAt: str(data.completedAt),
     skippedOrganization: data.skippedOrganization === true,
+    welcomeSeenAt: str(data.welcomeSeenAt),
 
     timeZone: str(data.timeZone, 64),
     locale: str(data.locale, 35),

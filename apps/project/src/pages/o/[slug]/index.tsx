@@ -1,5 +1,6 @@
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
 import CreateProjectModal from "@/containers/CreateProjectModal";
+import { FounderWelcome } from "@/containers/Dashboard/FounderWelcome";
 import { HostProjects } from "@/containers/Dashboard/HostProjects";
 import { ProjectCard } from "@/containers/Dashboard/ProjectCard";
 import DuplicateProjectModal from "@/containers/DuplicateProjectModal";
@@ -156,160 +157,165 @@ const OrganizationPage = () => {
 
   return (
     <SharedOrgLayout title="Dashboard" sharedOrgQuery={query}>
-      <HostProjects
-        organizationActiveDevices={
-          data?.organizationBySlug?.organizationActiveDevices.nodes ?? []
-        }
-      />
+      <FounderWelcome
+        organizationType={data?.organizationBySlug?.organizationType}
+      >
+        <HostProjects
+          organizationActiveDevices={
+            data?.organizationBySlug?.organizationActiveDevices.nodes ?? []
+          }
+        />
 
-      <div className="project--projects-header">
-        <h1 className="text-2xl font-bold mb-0">Projects</h1>
-        {showCategoryFilter && (
-          <div
-            className="project--category-select"
-            data-testid="category-filter-select"
-          >
-            <Select
+        <div className="project--projects-header">
+          <h1 className="text-2xl font-bold mb-0">Projects</h1>
+          {showCategoryFilter && (
+            <div
+              className="project--category-select"
+              data-testid="category-filter-select"
+            >
+              <Select
+                aria-label="Filter by category"
+                value={
+                  categoryOptions.find((o) => o.value === categoryFilter) ??
+                  null
+                }
+                options={categoryOptions}
+                isSearchable={false}
+                isClearable={false}
+                onChange={(opt) => opt && setCategoryFilter(opt.value)}
+              />
+            </div>
+          )}
+          {showCategoryFilter && (
+            <div
+              className="project--category-pills"
+              role="group"
               aria-label="Filter by category"
-              value={
-                categoryOptions.find((o) => o.value === categoryFilter) ?? null
-              }
-              options={categoryOptions}
-              isSearchable={false}
-              isClearable={false}
-              onChange={(opt) => opt && setCategoryFilter(opt.value)}
-            />
-          </div>
-        )}
-        {showCategoryFilter && (
-          <div
-            className="project--category-pills"
-            role="group"
-            aria-label="Filter by category"
-          >
-            {categoryOptions.map((category) => (
-              <button
-                key={category.value}
-                type="button"
-                className="project--category-pill"
-                aria-pressed={categoryFilter === category.value}
-                onClick={() => setCategoryFilter(category.value)}
-              >
-                {category.label}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="stack-row project--projects-header-actions">
-          <div className="flex">
-            <OverlayToggle
-              toggler={({ onToggle }) => (
-                <Button
-                  variant="success"
-                  size="sm"
-                  className="rounded-r-none"
-                  onClick={onToggle}
+            >
+              {categoryOptions.map((category) => (
+                <button
+                  key={category.value}
+                  type="button"
+                  className="project--category-pill"
+                  aria-pressed={categoryFilter === category.value}
+                  onClick={() => setCategoryFilter(category.value)}
                 >
-                  <FaPlus />
-                  New
-                </Button>
-              )}
-            >
-              <CreateProjectModal
-                organizationId={data?.organizationBySlug?.id}
-                categories={categories}
-                initialCategoryId={initialCategoryId}
-              />
-            </OverlayToggle>
-            <OverlayToggle
-              toggler={({ onToggle: openImport }) => (
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button
-                      variant="success"
-                      size="sm"
-                      className="rounded-l-none border-l border-l-white/30 px-2"
-                      aria-label="More ways to add a project"
-                    >
-                      <VscChevronDown />
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent
-                    align="end"
-                    hideArrow
-                    hideCloseButton
-                    className="w-64 p-1"
+                  {category.label}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="stack-row project--projects-header-actions">
+            <div className="flex">
+              <OverlayToggle
+                toggler={({ onToggle }) => (
+                  <Button
+                    variant="success"
+                    size="sm"
+                    className="rounded-r-none"
+                    onClick={onToggle}
                   >
-                    <PopoverMenuItem
-                      label="Import project"
-                      description="From an exported .top file"
-                      icon={<FaFileImport />}
-                      onClick={openImport}
-                    />
-                  </PopoverContent>
-                </Popover>
-              )}
-            >
-              <ImportProjectModal
-                organizationId={data?.organizationBySlug?.id}
-              />
-            </OverlayToggle>
+                    <FaPlus />
+                    New
+                  </Button>
+                )}
+              >
+                <CreateProjectModal
+                  organizationId={data?.organizationBySlug?.id}
+                  categories={categories}
+                  initialCategoryId={initialCategoryId}
+                />
+              </OverlayToggle>
+              <OverlayToggle
+                toggler={({ onToggle: openImport }) => (
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="success"
+                        size="sm"
+                        className="rounded-l-none border-l border-l-white/30 px-2"
+                        aria-label="More ways to add a project"
+                      >
+                        <VscChevronDown />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent
+                      align="end"
+                      hideArrow
+                      hideCloseButton
+                      className="w-64 p-1"
+                    >
+                      <PopoverMenuItem
+                        label="Import project"
+                        description="From an exported .top file"
+                        icon={<FaFileImport />}
+                        onClick={openImport}
+                      />
+                    </PopoverContent>
+                  </Popover>
+                )}
+              >
+                <ImportProjectModal
+                  organizationId={data?.organizationBySlug?.id}
+                />
+              </OverlayToggle>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="stack-col items-center mb-2 flex-wrap gap-0">
-        {emptyProject && <EmptyProject />}
-        {!emptyProject && filteredProjects?.length === 0 && (
-          <p className="w-full mt-3 text-secondary">
-            No projects in this category yet.
-          </p>
-        )}
-        {filteredProjects?.map((project) => (
-          <OverlayToggle
-            key={project.id}
-            isLazy
-            toggler={({ onToggle }) => (
-              <ProjectCard
-                project={project}
-                linkHref={`/app/${slug}/${project.slug}`}
-                renderHref={`/render/${slug}/${project.slug}`}
-                screens={data?.organizationBySlug?.screens.nodes ?? []}
-                onAssignToScreen={(screenId) =>
-                  handleAssignToScreen(screenId, project.id)
-                }
-                onDuplicate={onToggle}
-                templateFor={templateFor.get(project.id)}
-                actions={
-                  <DashboardProjectActions
-                    project={project}
-                    organizationId={data?.organizationBySlug?.id}
-                    categories={categories}
-                    handleDeleteProject={handleDeleteProject}
-                  />
-                }
-              />
-            )}
-          >
-            <DuplicateProjectModal project={project} />
-          </OverlayToggle>
-        ))}
-      </div>
+        <div className="stack-col items-center mb-2 flex-wrap gap-0">
+          {emptyProject && <EmptyProject />}
+          {!emptyProject && filteredProjects?.length === 0 && (
+            <p className="w-full mt-3 text-secondary">
+              No projects in this category yet.
+            </p>
+          )}
+          {filteredProjects?.map((project) => (
+            <OverlayToggle
+              key={project.id}
+              isLazy
+              toggler={({ onToggle }) => (
+                <ProjectCard
+                  project={project}
+                  linkHref={`/app/${slug}/${project.slug}`}
+                  renderHref={`/render/${slug}/${project.slug}`}
+                  screens={data?.organizationBySlug?.screens.nodes ?? []}
+                  onAssignToScreen={(screenId) =>
+                    handleAssignToScreen(screenId, project.id)
+                  }
+                  onDuplicate={onToggle}
+                  templateFor={templateFor.get(project.id)}
+                  actions={
+                    <DashboardProjectActions
+                      project={project}
+                      organizationId={data?.organizationBySlug?.id}
+                      categories={categories}
+                      handleDeleteProject={handleDeleteProject}
+                    />
+                  }
+                />
+              )}
+            >
+              <DuplicateProjectModal project={project} />
+            </OverlayToggle>
+          ))}
+        </div>
 
-      <OverlayToggle
-        toggler={({ onToggle }) => (
-          <Button onClick={onToggle} variant="success" className="flex gap-2">
-            <FaPlus />
-            New project
-          </Button>
-        )}
-      >
-        <CreateProjectModal
-          organizationId={data?.organizationBySlug?.id}
-          categories={categories}
-          initialCategoryId={initialCategoryId}
-        />
-      </OverlayToggle>
+        <OverlayToggle
+          toggler={({ onToggle }) => (
+            <Button onClick={onToggle} variant="success" className="flex gap-2">
+              <FaPlus />
+              New project
+            </Button>
+          )}
+        >
+          <CreateProjectModal
+            organizationId={data?.organizationBySlug?.id}
+            categories={categories}
+            initialCategoryId={initialCategoryId}
+          />
+        </OverlayToggle>
+      </FounderWelcome>
     </SharedOrgLayout>
   );
 };
