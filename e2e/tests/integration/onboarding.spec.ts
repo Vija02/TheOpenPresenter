@@ -13,6 +13,7 @@ import {
   churchSkipBottom,
   churchSkipInline,
   churchStep,
+  closeWelcome,
   createOrganization,
   inviteBackButton,
   inviteContinueButton,
@@ -229,6 +230,7 @@ test.describe("Onboarding", () => {
     await inviteContinueButton(page).click();
 
     await page.waitForURL(new RegExp(`/o/${org.slug}`));
+    await closeWelcome(page);
     await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   });
 
@@ -247,6 +249,47 @@ test.describe("Onboarding", () => {
     await expect(inviteStep(page)).toHaveCount(0);
   });
 
+  test("the founder's note shows once after onboarding", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const e2eCommand = new E2ECommandAPI(page, request);
+    await startOnboarding(page, e2eCommand, testInfo);
+
+    const org = orgFor(testInfo, "welcome");
+    await createOrganization(page, org.name);
+    await inviteSkipButton(page).click();
+    await page.waitForURL(new RegExp(`/o/${org.slug}`));
+
+    const welcome = page.getByTestId("setup-welcome");
+    await expect(welcome).toContainText("your first Sunday");
+    await closeWelcome(page);
+    await expect(welcome).toHaveCount(0);
+    // Let the save finish before reloading
+    await page.waitForLoadState("networkidle");
+
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(welcome).toHaveCount(0);
+  });
+
+  test("the welcome leaves faith out for non-religious organizations", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const e2eCommand = new E2ECommandAPI(page, request);
+    await startOnboarding(page, e2eCommand, testInfo, { kind: "venue" });
+
+    const org = orgFor(testInfo, "venuewelcome");
+    await createOrganization(page, org.name);
+    await inviteSkipButton(page).click();
+    await page.waitForURL(new RegExp(`/o/${org.slug}`));
+
+    const welcome = page.getByTestId("setup-welcome");
+    await expect(welcome).toContainText("your first event");
+    await expect(welcome).not.toContainText("Sunday");
+  });
+
   test("skipping the invite step still finishes onboarding", async ({
     page,
     request,
@@ -260,6 +303,7 @@ test.describe("Onboarding", () => {
     await inviteSkipButton(page).click();
 
     await page.waitForURL(new RegExp(`/o/${org.slug}`));
+    await closeWelcome(page);
     await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   });
 
@@ -308,6 +352,7 @@ test.describe("Onboarding", () => {
 
         // The personal space is named after the user.
         await page.waitForURL(new RegExp(`/o/${usernameFor(testInfo)}-space-`));
+        await closeWelcome(page);
         await expect(
           page.getByRole("heading", { name: "Projects" }),
         ).toBeVisible();

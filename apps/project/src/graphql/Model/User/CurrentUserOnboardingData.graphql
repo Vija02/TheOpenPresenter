@@ -1,0 +1,6 @@
+query CurrentUserOnboardingData {
+  currentUser {
+    id
+    onboardingData
+  }
+}
