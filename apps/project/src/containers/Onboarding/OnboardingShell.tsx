@@ -50,9 +50,9 @@ export const OnboardingShell = ({
       </div>
 
       {footer != null && (
-        // On mobile the footer is pinned to the bottom of the screen
-        <div className="w-full border-t border-gray-200 md:border-t-0">
-          <div className="max-w-xl mx-auto px-5 py-4 md:pt-0 md:pb-10">
+        // On mobile it stays on screen while long steps scroll under it
+        <div className="w-full border-t border-gray-200 bg-white sticky bottom-0 z-10 md:static md:border-t-0">
+          <div className="max-w-xl mx-auto px-5 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:pt-0 md:pb-10">
             {footer}
           </div>
         </div>

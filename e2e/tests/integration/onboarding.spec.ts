@@ -1,7 +1,11 @@
-import { TestInfo, expect, test } from "@playwright/test";
+import { Page, TestInfo, expect, test } from "@playwright/test";
 
 import { E2ECommandAPI } from "../../e2eCommand";
 import {
+  aboutOption,
+  aboutStep,
+  chooseKind,
+  churchChangeKind,
   churchCreateButton,
   churchInput,
   churchMatches,
@@ -54,18 +58,26 @@ test.describe("Onboarding", () => {
     };
   };
 
-  /** A verified user with no organization, parked on /onboarding. */
+  /**
+   * A verified user with no organization, parked on /onboarding. Unless told
+   * otherwise they say they're with a local church, landing on the find step.
+   */
   const startOnboarding = async (
+    page: Page,
     e2eCommand: E2ECommandAPI,
     testInfo: TestInfo,
-    options: { verified?: boolean } = {},
+    options: { verified?: boolean; kind?: string | null } = {},
   ) => {
+    const verified = options.verified ?? true;
     await e2eCommand.login({
       username: usernameFor(testInfo),
-      verified: options.verified ?? true,
+      verified,
       orgs: [],
       next: "/onboarding",
     });
+    if (verified && options.kind !== null) {
+      await chooseKind(page, options.kind ?? undefined);
+    }
   };
 
   test.afterEach(async ({ page, request }, testInfo) => {
@@ -101,7 +113,42 @@ test.describe("Onboarding", () => {
     });
 
     await page.waitForURL(/\/onboarding/);
-    await expect(churchStep(page)).toBeVisible();
+    await expect(aboutStep(page)).toBeVisible();
+  });
+
+  test("the kind of group shapes the find step and can be changed", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const e2eCommand = new E2ECommandAPI(page, request);
+    await startOnboarding(page, e2eCommand, testInfo, {
+      kind: "ministry",
+    });
+
+    await expect(
+      page.getByRole("heading", {
+        name: "Which ministry or mission are you with?",
+      }),
+    ).toBeVisible();
+
+    await churchChangeKind(page).click();
+    await expect(aboutStep(page)).toBeVisible();
+    // The earlier answer is still picked
+    await expect(aboutOption(page, "ministry")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+
+    // Picking non-religious says what gets hidden
+    await expect(page.getByTestId("onboarding-about-venue-note")).toHaveCount(
+      0,
+    );
+    await aboutOption(page, "venue").click();
+    await expect(page.getByTestId("onboarding-about-venue-note")).toBeVisible();
+    await chooseKind(page, "venue");
+    await expect(
+      page.getByRole("heading", { name: "Which organization are you with?" }),
+    ).toBeVisible();
   });
 
   test("blocks an unverified user until they verify", async ({
@@ -109,7 +156,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo, { verified: false });
+    await startOnboarding(page, e2eCommand, testInfo, { verified: false });
 
     await expect(
       page.getByRole("heading", { name: "Verify your email" }),
@@ -124,7 +171,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo, { verified: false });
+    await startOnboarding(page, e2eCommand, testInfo, { verified: false });
 
     await expect(verifyStep(page)).toBeVisible();
     await expect(verifyNotYetMessage(page)).toHaveCount(0);
@@ -143,7 +190,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     await expect(churchStep(page)).toBeVisible();
     // Nothing typed yet, so there is nothing to create.
@@ -166,7 +213,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     const org = orgFor(testInfo, "create");
     await createOrganization(page, org.name);
@@ -185,12 +232,12 @@ test.describe("Onboarding", () => {
     await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
   });
 
-  test("invite step can go back to the church step", async ({
+  test("invite step can go back to the find step", async ({
     page,
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     await createOrganization(page, orgFor(testInfo, "back").name);
 
@@ -205,7 +252,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     const org = orgFor(testInfo, "inviteskip");
     await createOrganization(page, org.name);
@@ -221,7 +268,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     const org = orgFor(testInfo, "once");
     await createOrganization(page, org.name);
@@ -249,7 +296,7 @@ test.describe("Onboarding", () => {
         request,
       }, testInfo) => {
         const e2eCommand = new E2ECommandAPI(page, request);
-        await startOnboarding(e2eCommand, testInfo);
+        await startOnboarding(page, e2eCommand, testInfo);
 
         await expect(churchStep(page)).toBeVisible();
         if (locator === churchSkipInline) {
@@ -274,7 +321,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     const org = orgFor(testInfo, "private");
     await createOrganization(page, org.name, { isPublic: false });
@@ -295,7 +342,7 @@ test.describe("Onboarding", () => {
     request,
   }, testInfo) => {
     const e2eCommand = new E2ECommandAPI(page, request);
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     const org = orgFor(testInfo, "public");
     await createOrganization(page, org.name);
@@ -329,7 +376,7 @@ test.describe("Onboarding", () => {
       next: "/",
     });
 
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     await churchInput(page).fill(seeded.name);
 
@@ -369,7 +416,7 @@ test.describe("Onboarding", () => {
       next: "/",
     });
 
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     await churchInput(page).fill(seeded.name);
 
@@ -398,7 +445,7 @@ test.describe("Onboarding", () => {
       next: "/",
     });
 
-    await startOnboarding(e2eCommand, testInfo);
+    await startOnboarding(page, e2eCommand, testInfo);
 
     await churchInput(page).fill(seeded.name);
 

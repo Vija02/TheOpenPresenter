@@ -1,3 +1,4 @@
+import { AboutStep } from "@/containers/Onboarding/AboutStep";
 import {
   ChurchStep,
   ChurchStepResult,
@@ -5,6 +6,7 @@ import {
 import { InviteStep } from "@/containers/Onboarding/InviteStep";
 import { OnboardingShell } from "@/containers/Onboarding/OnboardingShell";
 import { VerifyStep } from "@/containers/Onboarding/VerifyStep";
+import { getFindStepCopy, organizationKindInfo } from "@/lib/organizationType";
 import {
   OnboardingPageDocument,
   OrganizationType,
@@ -12,7 +14,11 @@ import {
   useResendEmailVerificationMutation,
   useUpdateOnboardingDataMutation,
 } from "@repo/graphql";
-import { OnboardingData, parseOnboardingData } from "@repo/lib";
+import {
+  OnboardingData,
+  detectLocaleInfo,
+  parseOnboardingData,
+} from "@repo/lib";
 import { captureEvent } from "@repo/observability/initAnalytics";
 import { Button, Skeleton } from "@repo/ui";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -20,9 +26,9 @@ import { toast } from "react-toastify";
 import { useClient } from "urql";
 import { useLocation } from "wouter";
 
-type StepName = "church" | "invite";
+type StepName = "about" | "church" | "invite";
 
-const stepOrder = ["verify", "church", "invite"] as const;
+const stepOrder = ["verify", "about", "church", "invite"] as const;
 
 const Onboarding = () => {
   const [, navigate] = useLocation();
@@ -48,13 +54,17 @@ const Onboarding = () => {
   const [, resendEmailVerification] = useResendEmailVerificationMutation();
 
   const [answers, setAnswers] = useState<OnboardingData>({});
-  const [step, setStep] = useState<StepName>("church");
+  const [step, setStep] = useState<StepName>("about");
   const [organization, setOrganization] = useState<ChurchStepResult | null>(
     null,
   );
   // Marking the flow complete refetches the user
   const [finishing, setFinishing] = useState(false);
   const hasResumed = useRef(false);
+  // `/onboarding?restart` runs the whole flow again, even with an org (for testing)
+  const [restart] = useState(() =>
+    new URLSearchParams(window.location.search).has("restart"),
+  );
   const mergedForUser = useRef<string | null>(null);
 
   // Pick up whatever the server already knows
@@ -62,10 +72,12 @@ const Onboarding = () => {
     if (!currentUser || mergedForUser.current === currentUser.id) return;
     mergedForUser.current = currentUser.id;
     setAnswers((local) => ({
-      ...parseOnboardingData(currentUser.onboardingData),
+      ...detectLocaleInfo(),
+      // A restart starts clean, so ids from the last org aren't reused
+      ...(restart ? {} : parseOnboardingData(currentUser.onboardingData)),
       ...local,
     }));
-  }, [currentUser]);
+  }, [currentUser, restart]);
 
   const persist = useCallback(
     async (next: OnboardingData) => {
@@ -82,8 +94,8 @@ const Onboarding = () => {
     [currentUser?.id, updateOnboardingData],
   );
 
-  const existingOrganization =
-    currentUser?.organizationMemberships.nodes[0]?.organization;
+  const existingMembership = currentUser?.organizationMemberships.nodes[0];
+  const existingOrganization = existingMembership?.organization;
 
   // A user who lands here mid-flow (social login, refresh, a bookmark) resumes
   // rather than restarts.
@@ -93,13 +105,20 @@ const Onboarding = () => {
       navigate("/register", { replace: true });
       return;
     }
-    if (answers.completedAt && existingOrganization && !finishing) {
+    if (answers.completedAt && existingOrganization && !finishing && !restart) {
       navigate(`/o/${existingOrganization.slug}`, { replace: true });
       return;
     }
     if (!hasResumed.current) {
       hasResumed.current = true;
-      if (existingOrganization) setStep("invite");
+      if (restart) return;
+      // Read what's saved directly; `answers` may not have it merged in yet
+      const saved = parseOnboardingData(currentUser.onboardingData);
+      if (existingOrganization) {
+        setStep("invite");
+      } else if (saved.organizationKind) {
+        setStep("church");
+      }
     }
   }, [
     fetching,
@@ -107,6 +126,7 @@ const Onboarding = () => {
     existingOrganization,
     answers.completedAt,
     finishing,
+    restart,
     navigate,
   ]);
 
@@ -150,6 +170,7 @@ const Onboarding = () => {
     await persist({ ...answers, completedAt: new Date().toISOString() });
     captureEvent("onboarding_completed", {
       organization_type: organizationType,
+      organization_kind: answers.organizationKind,
       skipped_organization: answers.skippedOrganization === true,
     });
 
@@ -185,27 +206,45 @@ const Onboarding = () => {
     );
   }
 
-  if (step === "church") {
-    const isChurch = organizationType === OrganizationType.Church;
+  if (step === "about") {
     return (
-      <OnboardingShell
-        title="Find your church"
+      <AboutStep
         step={stepIndex}
         totalSteps={stepOrder.length}
-        heading={
-          isChurch ? "Which church are you with?" : "Where are you presenting?"
-        }
-        subheading={
-          isChurch
-            ? "If someone from your church already uses TheOpenPresenter, we'll find them so you can join their team."
-            : "A conference, a school, a business, a venue."
-        }
+        initialKind={answers.organizationKind}
+        initialOther={answers.organizationKindOther}
+        onDone={({ kind, other }) => {
+          const type = organizationKindInfo[kind].organizationType;
+          persist({
+            ...answers,
+            organizationKind: kind,
+            organizationKindOther: other,
+            organizationType: type,
+          });
+          captureEvent("onboarding_kind_selected", {
+            organization_type: type,
+            organization_kind: kind,
+          });
+          setStep("church");
+        }}
+      />
+    );
+  }
+
+  if (step === "church") {
+    const copy = getFindStepCopy(answers.organizationKind);
+    return (
+      <OnboardingShell
+        title="Find your group"
+        step={stepIndex}
+        totalSteps={stepOrder.length}
+        heading={copy.heading}
+        subheading={copy.subheading}
       >
         <ChurchStep
           organizationType={organizationType}
-          onOrganizationTypeChange={(value) =>
-            persist({ ...answers, organizationType: value })
-          }
+          organizationKind={answers.organizationKind}
+          onChangeKind={() => setStep("about")}
           userName={currentUser?.name}
           existingOrganization={
             targetOrganizationId && targetOrganizationSlug
@@ -223,6 +262,7 @@ const Onboarding = () => {
             finishWithPersonalOrg(result);
             captureEvent("onboarding_completed", {
               organization_type: organizationType,
+              organization_kind: answers.organizationKind,
               skipped_organization: true,
             });
           }}
