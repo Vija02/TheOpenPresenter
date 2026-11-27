@@ -1,3 +1,4 @@
+import { getFindStepCopy } from "@/lib/organizationType";
 import { useCreateSampleProject } from "@/lib/useCreateSampleProject";
 import {
   OrganizationType,
@@ -6,6 +7,7 @@ import {
   useSearchPublicOrganizationsQuery,
 } from "@repo/graphql";
 import {
+  OrganizationKind,
   extractError,
   getCodeFromError,
   titleCaseOrganizationName,
@@ -35,7 +37,9 @@ const RESULTS_PER_PAGE = 5;
 
 export type ChurchStepProps = {
   organizationType: OrganizationType;
-  onOrganizationTypeChange: (value: OrganizationType) => void;
+  organizationKind?: OrganizationKind;
+  /** Goes back to pick a different kind */
+  onChangeKind: () => void;
   /** To create their personal org */
   userName?: string | null;
   /** Reused instead of creating another one on a second pass through. */
@@ -47,7 +51,8 @@ export type ChurchStepProps = {
 
 export const ChurchStep = ({
   organizationType,
-  onOrganizationTypeChange,
+  organizationKind,
+  onChangeKind,
   userName,
   existingOrganization,
   onDone,
@@ -91,7 +96,12 @@ export const ChurchStep = ({
 
   /** Throws on failure so callers can surface the error. */
   const createOrg = useCallback(
-    async (rawName: string, isPublic: boolean, slugSuffix?: string) => {
+    async (
+      rawName: string,
+      isPublic: boolean,
+      slugSuffix?: string,
+      type: OrganizationType = organizationType,
+    ) => {
       const name = titleCaseOrganizationName(rawName);
       const slug =
         slugify(name, { lower: true, strict: true }) +
@@ -99,7 +109,7 @@ export const ChurchStep = ({
       const data = await createOrganization({
         name,
         slug,
-        organizationType,
+        organizationType: type,
         isPublic,
       });
       const organization = data?.createOrganization?.organization;
@@ -107,7 +117,7 @@ export const ChurchStep = ({
         throw new Error("Could not create the organization, please try again");
       }
       captureEvent("organization_created", {
-        organization_type: organizationType,
+        organization_type: type,
         from_onboarding: true,
         is_personal: !isPublic,
       });
@@ -124,6 +134,7 @@ export const ChurchStep = ({
         userName ? `${userName} space` : "My space",
         false,
         Math.random().toString(36).slice(2, 8),
+        OrganizationType.Church,
       ),
     [createOrg, userName],
   );
@@ -173,16 +184,16 @@ export const ChurchStep = ({
 
   /** Makes a personal space only if they don't already have an organization (eg: through back button) */
   const withPersonalOrg = useCallback(
-    async (then: (result: ChurchStepResult) => void) => {
+    async (then: (result: ChurchStepResult) => void | Promise<void>) => {
       setError(null);
-      if (existingOrganization) {
-        then(existingOrganization);
-        return;
-      }
       setBusy(true);
       try {
+        if (existingOrganization) {
+          await then(existingOrganization);
+          return;
+        }
         const organization = await createPersonalOrg();
-        then({
+        await then({
           organizationSlug: organization.slug,
           organizationId: organization.id,
         });
@@ -205,6 +216,7 @@ export const ChurchStep = ({
     [withPersonalOrg, onDemoCreated],
   );
 
+  const copy = getFindStepCopy(organizationKind);
   const trimmedSearch = search.trim();
   const code = getCodeFromError(error);
 
@@ -214,51 +226,27 @@ export const ChurchStep = ({
       data-testid="onboarding-step-church"
     >
       <div className="w-full">
-        <div className="flex items-baseline justify-between gap-3 mb-1.5">
-          <Label htmlFor="onboarding-church-name">
-            {organizationType === OrganizationType.Church
-              ? "Church name"
-              : "Organization name"}
-          </Label>
-          {organizationType === OrganizationType.Church ? (
-            <Link
-              asChild
-              className="text-sm"
-              data-testid="onboarding-church-not-church"
-            >
-              <button
-                type="button"
-                onClick={() => onOrganizationTypeChange(OrganizationType.Venue)}
-              >
-                Create a non-church org
-              </button>
-            </Link>
-          ) : (
-            <Link asChild className="text-sm">
-              <button
-                type="button"
-                onClick={() =>
-                  onOrganizationTypeChange(OrganizationType.Church)
-                }
-              >
-                Create a church account
-              </button>
-            </Link>
-          )}
-        </div>
+        <Label htmlFor="onboarding-church-name" className="block mb-1.5">
+          {copy.label}
+        </Label>
 
         <Input
           id="onboarding-church-name"
           value={search}
           autoFocus
           onChange={(e) => setSearch(e.target.value)}
-          placeholder={
-            organizationType === OrganizationType.Church
-              ? "e.g. Grace Community Church"
-              : "e.g. Riverside Conference Centre"
-          }
+          placeholder={copy.placeholder}
           data-testid="onboarding-church-input"
         />
+
+        <p className="text-sm text-secondary text-right mt-1.5">
+          {copy.changePrompt}{" "}
+          <Link asChild data-testid="onboarding-church-change-kind">
+            <button type="button" onClick={onChangeKind}>
+              Change
+            </button>
+          </Link>
+        </p>
       </div>
 
       {trimmedSearch !== "" && (
@@ -313,11 +301,7 @@ export const ChurchStep = ({
               <p className="lineText w-full text-tertiary text-xs">OR</p>
 
               <div className="stack-col items-start gap-1.5 w-full">
-                <p className="text-sm font-medium">
-                  {organizationType === OrganizationType.Church
-                    ? "Join an existing church"
-                    : "Join an existing organization"}
-                </p>
+                <p className="text-sm font-medium">{copy.joinHeading}</p>
                 <div className="w-full border border-gray-200 rounded-md divide-y divide-gray-100">
                   {matches.map((org) => (
                     <div

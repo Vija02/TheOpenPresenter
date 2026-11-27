@@ -16,10 +16,12 @@ query OnboardingPage {
     organizationMemberships(first: 20) {
       nodes {
         id
+        isOwner
         organization {
           id
           name
           slug
+          organizationType
         }
       }
     }

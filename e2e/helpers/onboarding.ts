@@ -6,6 +6,23 @@ import { Page, expect } from "@playwright/test";
  * out in place, so there is no per-page class to hang them off.
  */
 
+export const aboutStep = (page: Page) =>
+  page.getByTestId("onboarding-step-about");
+export const aboutOption = (page: Page, kind: string) =>
+  page.getByTestId(`onboarding-about-${kind}`);
+export const aboutContinueButton = (page: Page) =>
+  page.getByTestId("onboarding-about-continue");
+export const churchChangeKind = (page: Page) =>
+  page.getByTestId("onboarding-church-change-kind");
+
+/** Picks what kind of group they're with, leaving the page on the find step */
+export const chooseKind = async (page: Page, kind = "church") => {
+  await expect(aboutStep(page)).toBeVisible();
+  await aboutOption(page, kind).click();
+  await aboutContinueButton(page).click();
+  await expect(churchStep(page)).toBeVisible();
+};
+
 export const churchStep = (page: Page) =>
   page.getByTestId("onboarding-step-church");
 export const inviteStep = (page: Page) =>
@@ -72,3 +89,4 @@ export const createOrganization = async (
   await churchCreateButton(page).click();
   await expect(inviteStep(page)).toBeVisible();
 };
+
