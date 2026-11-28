@@ -148,7 +148,6 @@ export const OutputPresenceReporter = ({
       if (event.origin !== window.location.origin) return;
       if (event.data?.type !== FULLSCREEN_MESSAGE) return;
       const { requestId } = event.data;
-      // The opener can't see the result otherwise
       void goFullscreen().then((result) =>
         (event.source as Window | null)?.postMessage(
           { type: FULLSCREEN_RESULT_MESSAGE, requestId, ...result },
