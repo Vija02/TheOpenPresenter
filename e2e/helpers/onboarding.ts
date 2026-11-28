@@ -19,7 +19,7 @@ export const churchChangeKind = (page: Page) =>
 export const chooseKind = async (page: Page, kind = "church") => {
   await expect(aboutStep(page)).toBeVisible();
   await aboutOption(page, kind).click();
-  await aboutContinueButton(page).click();
+  if (kind === "other") await aboutContinueButton(page).click();
   await expect(churchStep(page)).toBeVisible();
 };
 

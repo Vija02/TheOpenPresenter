@@ -240,6 +240,8 @@ const Onboarding = () => {
         totalSteps={stepOrder.length}
         heading={copy.heading}
         subheading={copy.subheading}
+        onBack={() => setStep("about")}
+        backTestId="onboarding-church-back"
       >
         <ChurchStep
           organizationType={organizationType}
@@ -291,16 +293,10 @@ const Onboarding = () => {
         totalSteps={stepOrder.length}
         heading="Invite your team"
         subheading="Invite the rest of your team so they can run the screen too. You can always do this later."
+        onBack={() => setStep("church")}
+        backTestId="onboarding-invite-back"
         footer={
-          <div className="flex justify-between items-center">
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => setStep("church")}
-              data-testid="onboarding-invite-back"
-            >
-              Back
-            </Button>
+          <div className="flex justify-end items-center">
             <div className="flex items-center gap-2">
               <Button
                 variant="link"
