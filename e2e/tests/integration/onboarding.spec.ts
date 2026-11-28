@@ -2,6 +2,7 @@ import { Page, TestInfo, expect, test } from "@playwright/test";
 
 import { E2ECommandAPI } from "../../e2eCommand";
 import {
+  aboutContinueButton,
   aboutOption,
   aboutStep,
   chooseKind,
@@ -134,22 +135,38 @@ test.describe("Onboarding", () => {
 
     await churchChangeKind(page).click();
     await expect(aboutStep(page)).toBeVisible();
-    // The earlier answer is still picked
     await expect(aboutOption(page, "ministry")).toHaveAttribute(
       "aria-checked",
-      "true",
+      "false",
     );
 
-    // Picking non-religious says what gets hidden
-    await expect(page.getByTestId("onboarding-about-venue-note")).toHaveCount(
-      0,
-    );
+    await expect(
+      page
+        .getByText("won't see faith features", { exact: false })
+        .filter({ visible: true }),
+    ).toBeVisible();
     await aboutOption(page, "venue").click();
-    await expect(page.getByTestId("onboarding-about-venue-note")).toBeVisible();
-    await chooseKind(page, "venue");
+    await expect(churchStep(page)).toBeVisible();
+
+    await page.getByTestId("onboarding-church-back").click();
+    await expect(aboutStep(page)).toBeVisible();
+    await expect(aboutContinueButton(page)).toHaveCount(0);
+
+    await aboutOption(page, "other").click();
+    await page.getByTestId("onboarding-about-other-text").fill("Chaplaincy");
+    await aboutContinueButton(page).click();
     await expect(
       page.getByRole("heading", { name: "Which organization are you with?" }),
     ).toBeVisible();
+
+    await page.getByTestId("onboarding-church-back").click();
+    await expect(aboutOption(page, "other")).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    await expect(page.getByTestId("onboarding-about-other-text")).toHaveValue(
+      "Chaplaincy",
+    );
   });
 
   test("blocks an unverified user until they verify", async ({

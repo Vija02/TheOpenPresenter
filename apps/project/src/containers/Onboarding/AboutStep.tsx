@@ -1,9 +1,17 @@
 import { organizationKindInfo } from "@/lib/organizationType";
 import { OrganizationKind, organizationKinds } from "@repo/lib";
 import { Button, Input, Option } from "@repo/ui";
-import { useState } from "react";
+import { ReactNode, useState } from "react";
+import { FaBuilding, FaChurch, FaHandsHelping, FaShapes } from "react-icons/fa";
 
 import { OnboardingShell } from "./OnboardingShell";
+
+const kindIcons: Record<OrganizationKind, ReactNode> = {
+  church: <FaChurch className="text-[#D98A1C]" />,
+  ministry: <FaHandsHelping className="text-[#E4572E]" />,
+  venue: <FaBuilding className="text-[#0D99FF]" />,
+  other: <FaShapes className="text-[#6C5CE7]" />,
+};
 
 export type AboutStepResult = {
   kind: OrganizationKind;
@@ -25,10 +33,11 @@ export const AboutStep = ({
   initialOther,
   onDone,
 }: AboutStepProps) => {
-  const [kind, setKind] = useState<OrganizationKind | undefined>(initialKind);
+  // Only "Something else" stays picked, as the rest move on when tapped
+  const [kind, setKind] = useState<OrganizationKind | undefined>(
+    initialKind === "other" ? "other" : undefined,
+  );
   const [other, setOther] = useState(initialOther ?? "");
-
-  const canContinue = kind !== undefined;
 
   return (
     <OnboardingShell
@@ -37,29 +46,27 @@ export const AboutStep = ({
       totalSteps={totalSteps}
       heading="What kind of group are you with?"
       subheading="So we can set things up for you. You can change this later."
+      note="* Non-religious organizations won't see faith features like song lyrics and scriptures."
       footer={
-        <div className="flex justify-end">
-          <Button
-            variant="success"
-            disabled={!canContinue}
-            onClick={() =>
-              kind &&
-              onDone({
-                kind,
-                other: kind === "other" ? other.trim() || undefined : undefined,
-              })
-            }
-            data-testid="onboarding-about-continue"
-          >
-            Continue
-          </Button>
-        </div>
+        kind === "other" ? (
+          <div className="flex justify-end">
+            <Button
+              variant="success"
+              onClick={() =>
+                onDone({ kind: "other", other: other.trim() || undefined })
+              }
+              data-testid="onboarding-about-continue"
+            >
+              Continue
+            </Button>
+          </div>
+        ) : undefined
       }
     >
       <div
         role="radiogroup"
         aria-label="What kind of group are you with?"
-        className="stack-col gap-2 w-full"
+        className="grid w-full grid-cols-2 gap-2"
         data-testid="onboarding-step-about"
       >
         {organizationKinds.map((value) => {
@@ -68,34 +75,36 @@ export const AboutStep = ({
             <Option
               key={value}
               role="radio"
-              size="sm"
-              className="w-full"
-              title={info.title}
+              className="flex flex-col items-center gap-1 px-2 py-4 text-center"
+              title={
+                <span className="flex flex-col items-center gap-2">
+                  <span className="text-3xl">{kindIcons[value]}</span>
+                  <span>
+                    {info.title}
+                    {value === "venue" && "*"}
+                  </span>
+                </span>
+              }
               description={info.description}
               selected={kind === value}
-              onClick={() => setKind(value)}
+              onClick={() => {
+                setKind(value);
+                if (value !== "other") onDone({ kind: value });
+              }}
               testId={`onboarding-about-${value}`}
             />
           );
         })}
-        {kind === "venue" && (
-          <p
-            className="text-sm text-secondary"
-            data-testid="onboarding-about-venue-note"
-          >
-            We'll hide faith-related features like song lyrics and scriptures.
-            You can change this later in settings.
-          </p>
-        )}
         {kind === "other" && (
           <Input
             autoFocus
+            className="col-span-2"
             value={other}
             maxLength={200}
             onChange={(e) => setOther(e.target.value)}
             placeholder="e.g. Hospital chaplaincy"
             aria-label="What kind of group is it?"
-            data-testid="onboarding-about-other"
+            data-testid="onboarding-about-other-text"
           />
         )}
       </div>
