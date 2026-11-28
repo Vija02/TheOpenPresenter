@@ -3,6 +3,11 @@
 export const PRESENT_WINDOW_PREFIX = "top-renderer-";
 
 export const FULLSCREEN_MESSAGE = "top-present:fullscreen";
+/** The window's answer to FULLSCREEN_MESSAGE */
+export const FULLSCREEN_RESULT_MESSAGE = "top-present:fullscreen-result";
+
+/** `reason` is the error name when the browser refuses */
+export type FullscreenResult = { ok: true } | { ok: false; reason: string };
 
 export type PresentWindowInfo = {
   id: string;

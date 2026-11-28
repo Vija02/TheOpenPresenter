@@ -1,4 +1,8 @@
-import { type Monitor, desktop } from "@repo/desktop-bridge";
+import {
+  type FullscreenOutcome,
+  type Monitor,
+  desktop,
+} from "@repo/desktop-bridge";
 import { MAIN_OUTPUT_ID } from "@repo/layout";
 import { captureEvent } from "@repo/observability/initAnalytics";
 import { usePluginMetaData } from "@repo/shared";
@@ -13,7 +17,7 @@ import {
   useIsMobile,
   useOverlayToggle,
 } from "@repo/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   MdArrowBack,
   MdCheckCircle,
@@ -463,8 +467,6 @@ const HereView = ({
   );
 };
 
-const FULLSCREEN_WAIT_MS = 1500;
-
 const HandoffView = ({
   outputId,
   outputName,
@@ -480,21 +482,38 @@ const HandoffView = ({
 }) => {
   const { statusOf } = usePresentStatus();
   const status = statusOf(outputId);
-  const [waited, setWaited] = useState(false);
+  // Null while the window hasn't answered
+  const [outcome, setOutcome] = useState<FullscreenOutcome | null>(null);
+  const attempt = useRef(0);
   // The output may be in other windows too
   const [windowId] = useState(() => desktop.latestWindowId(outputId));
   const own = status.windows.find((w) => w.id === windowId);
   const isFullscreen = own ? own.fullscreen : status.isFullscreen;
+  const failed = asked && outcome !== null && !outcome.ok;
 
   const makeFullscreen = () => {
-    setWaited(false);
-    const sent = desktop.requestWindowFullscreen(
+    const current = ++attempt.current;
+    const startedAt = Date.now();
+    const settle = (result: FullscreenOutcome) => {
+      if (current !== attempt.current) return;
+      setOutcome(result);
+      captureEvent("present_fullscreen_result", {
+        ok: result.ok,
+        reason: result.ok ? null : result.reason,
+        delegated: result.delegated,
+        duration_ms: Date.now() - startedAt,
+        attempt: current,
+      });
+    };
+
+    setOutcome(null);
+    const pending = desktop.requestWindowFullscreen(
       outputId,
       windowId ?? undefined,
     );
     onAsked();
-    if (sent) setTimeout(() => setWaited(true), FULLSCREEN_WAIT_MS);
-    else setWaited(true);
+    if (pending) void pending.then(settle);
+    else settle({ ok: false, reason: "no_window", delegated: false });
   };
 
   if (isFullscreen) {
@@ -512,7 +531,7 @@ const HandoffView = ({
     );
   }
 
-  if (asked && !waited) {
+  if (asked && !outcome) {
     return (
       <p className="py-8 text-center text-sm text-secondary">
         Making it fullscreen…
@@ -522,7 +541,7 @@ const HandoffView = ({
 
   return (
     <div className="flex flex-col gap-4">
-      {asked ? (
+      {failed ? (
         <p className="text-sm text-secondary">
           {status.isLive
             ? `Your browser didn't let us. Click “Go fullscreen” in the corner of the ${outputName} window, or try again.`
@@ -555,10 +574,10 @@ const HandoffView = ({
         </>
       )}
 
-      {desktop.canMakeWindowFullscreen && (!asked || status.isLive) && (
+      {desktop.canMakeWindowFullscreen && (!failed || status.isLive) && (
         <Button className="self-center" size="lg" onClick={makeFullscreen}>
           <MdFullscreen />
-          {asked ? "Try again" : "Make fullscreen"}
+          {failed ? "Try again" : "Make fullscreen"}
         </Button>
       )}
     </div>
