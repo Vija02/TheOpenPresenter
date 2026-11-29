@@ -38,6 +38,21 @@ export const hasOfficeSlideshow = (
 ): importData is PptImportData & { office: OfficeDeck } =>
   importData.type === "ppt" && !!importData.office;
 
+// Missing durations mean an older import, which may have animations
+export const isStaticGoogleSlides = (importData: GoogleSlidesImportData) => {
+  const slideCount = importData.slideIds.length;
+  const allZero = (values: number[] | undefined) =>
+    values?.length === slideCount && values.every((x) => x === 0);
+  return (
+    slideCount > 0 &&
+    allZero(importData.slideClickCounts) &&
+    allZero(importData.slideTransitionDurations) &&
+    allZero(importData.slideAutoplayDurations) &&
+    importData.thumbnailLinks.length === slideCount &&
+    importData.thumbnailLinks.every(Boolean)
+  );
+};
+
 export const getEffectiveDisplayMode = (
   importData: ImportData,
   displayModes: Record<string, DisplayMode> | undefined,
@@ -48,6 +63,9 @@ export const getEffectiveDisplayMode = (
   }
   if (chosen) return chosen;
   if (hasOfficeSlideshow(importData)) return "powerpoint";
+  if (importData.type === "googleslides" && isStaticGoogleSlides(importData)) {
+    return "image";
+  }
   return DEFAULT_DISPLAY_MODE_BY_TYPE[importData.type];
 };
 
