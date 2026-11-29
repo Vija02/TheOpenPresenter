@@ -48,6 +48,7 @@ describe("gslide source", () => {
       isCacheable("/static/presentation/client/css/1311045787-viewer_css_ltr.css"),
     ).toBe(true);
     expect(isCacheable(LOADER)).toBe(true);
+    expect(isCacheable(`${LOADER}?cb=123696709`)).toBe(true);
   });
 
   it("rejects anything that isn't a fixed static file", () => {
@@ -57,6 +58,8 @@ describe("gslide source", () => {
       false,
     );
     expect(isCacheable(`${SCRIPT}?v=1`)).toBe(false);
+    expect(isCacheable(`${LOADER}?cb=abc`)).toBe(false);
+    expect(isCacheable(`${LOADER}?cb=1&x=2`)).toBe(false);
     // Unversioned loader: its contents could change.
     expect(
       isCacheable("/_/presentations/_/js/k=presentations.viewer/m=core"),

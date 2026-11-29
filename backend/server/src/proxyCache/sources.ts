@@ -22,9 +22,10 @@ const rewriteGoogleFonts = (css: string) =>
 // Content-hashed viewer bundles, eg `/static/presentation/client/js/1234-viewer.js`
 const GSLIDE_STATIC = /^\/static\/presentation\/client\/(js|css)\/[\w.-]+$/;
 // The module loader, eg `/_/presentations/_/js/k=.../rs=<hash>/m=core`.
-// Versioned by `rs=`; every segment after `k=` is `key=value`.
+// Versioned by `rs=`; every segment after `k=` is `key=value`. The embed may
+// add a numeric `?cb=` cache-buster.
 const GSLIDE_LOADER =
-  /^\/_\/presentations\/_\/(js|ss)\/k=[^/?#]+(\/\w+=[^/?#]*)+$/;
+  /^\/_\/presentations\/_\/(js|ss)\/k=[^/?#]+(\/\w+=[^/?#]*)+(\?cb=\d+)?$/;
 
 // Versioned font files, eg `/s/roboto/v48/KFOMCnqEu92Fr1ME7kSn66aG.woff2`
 const GFONTS_FILE = /^\/s\/[a-z0-9]+\/v\d+\/[\w-]+\.(woff2|woff|ttf|otf)$/;
