@@ -8,9 +8,15 @@ import {
 } from "../../../src/slides/order";
 import { usePluginAPI } from "../../pluginApi";
 import { useDisplayedSlide } from "../../utils/useDisplayedSlide";
+import { ImageRenderView } from "../ImageRenderer/ImageRenderView";
 import RenderView, { RenderViewHandle } from "./RenderView";
 import { googleSlideSrc } from "./slideSrc";
+import { useEmbedHealth } from "./useEmbedHealth";
 import { useIframeSync } from "./useIframeSync";
+
+// Per deck, so one recovering doesn't clear another's
+export const gslideFallbackErrorCode = (importId: string) =>
+  `ERR_GSLIDE_FALLBACK:${importId}`;
 
 interface GoogleSlideRendererProps {
   importId: string;
@@ -93,13 +99,31 @@ export const GoogleSlideRenderer = ({
     videoFinishAt,
   });
 
+  const { failed } = useEmbedHealth({ ref, loaded });
+
   useEffect(() => {
-    onLoadingChange(importId, !loaded || !landed);
-  }, [loaded, landed, importId, onLoadingChange]);
+    onLoadingChange(importId, !failed && (!loaded || !landed));
+  }, [failed, loaded, landed, importId, onLoadingChange]);
+
+  const { addError, removeError } = pluginApi.error;
+  useEffect(() => {
+    if (!failed) return;
+    const code = gslideFallbackErrorCode(importId);
+    addError(code);
+    return () => removeError(code);
+  }, [failed, importId, addError, removeError]);
 
   useEffect(() => {
     return () => onUnmount(importId);
   }, [importId, onUnmount]);
+
+  if (failed) {
+    return isActive && resolvedSlide?.thumbnailUrl ? (
+      <div style={{ position: "absolute", inset: 0 }}>
+        <ImageRenderView src={resolvedSlide.thumbnailUrl} isActive />
+      </div>
+    ) : null;
+  }
 
   return (
     <div

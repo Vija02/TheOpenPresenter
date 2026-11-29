@@ -3,7 +3,10 @@ import { OverlayToggle } from "@repo/ui";
 import { FaChevronRight } from "react-icons/fa";
 import { FaTriangleExclamation } from "react-icons/fa6";
 
-import { RendererWarningModal } from "./RendererWarningModal";
+import {
+  RendererWarningModal,
+  uniqueErrorCodes,
+} from "./RendererWarningModal";
 import "./index.css";
 
 export const RendererWarning = () => {
@@ -11,7 +14,9 @@ export const RendererWarning = () => {
     (x) => !x.user?.isPreview,
   );
 
-  const allErrors = awarenessData.map((x) => x.user?.errors ?? []).flat();
+  const allErrors = uniqueErrorCodes(
+    awarenessData.map((x) => x.user?.errors ?? []).flat(),
+  );
 
   if (allErrors.length === 0) {
     return null;

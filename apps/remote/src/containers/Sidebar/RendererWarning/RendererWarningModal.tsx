@@ -29,7 +29,20 @@ const errorSettings: Record<
       "Due to browser limitation, you need to interact with your screen to enable audio.",
     action: "Click anywhere on your affected screen.",
   },
+  ERR_GSLIDE_FALLBACK: {
+    title: "Google Slides showing as pictures",
+    description:
+      "Google Slides didn't load on these screens, so each slide is shown as a picture. Animations and videos won't play.",
+    action: "Reload the affected screen to try again.",
+  },
 };
+
+// Codes may end in `:detail`, eg which deck failed
+export const baseErrorCode = (code: string) => code.split(":")[0]!;
+
+export const uniqueErrorCodes = (errors: string[]) => [
+  ...new Set(errors.map(baseErrorCode)),
+];
 
 export const RendererWarningModal = () => {
   const { isOpen, onToggle } = useOverlayToggle();
@@ -38,7 +51,9 @@ export const RendererWarningModal = () => {
     (x) => !x.user?.isPreview,
   );
 
-  const allErrors = awarenessData.map((x) => x.user?.errors ?? []).flat();
+  const allErrors = uniqueErrorCodes(
+    awarenessData.map((x) => x.user?.errors ?? []).flat(),
+  );
 
   return (
     <Dialog open={isOpen ?? false} onOpenChange={onToggle ?? (() => {})}>
@@ -71,7 +86,11 @@ export const RendererWarningModal = () => {
                   <p>Screens affected:</p>
                   <ul>
                     {awarenessData
-                      .filter((x) => x.user?.errors.includes(errorCode))
+                      .filter((x) =>
+                        x.user?.errors.some(
+                          (code) => baseErrorCode(code) === errorCode,
+                        ),
+                      )
                       .map((x) => (
                         <li key={x.user!.id}>
                           {getStringFromUA(x.user!.userAgentInfo)}
