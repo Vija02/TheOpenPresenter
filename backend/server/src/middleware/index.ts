@@ -22,6 +22,7 @@ import installImpersonation from "./installImpersonation";
 import installInitDemo from "./installInitDemo";
 import installLogging from "./installLogging";
 import installMediaProxyHandler from "./installMediaProxyHandler";
+import installNativeAppLinks from "./installNativeAppLinks";
 import installObservability from "./installObservability";
 import installPassport from "./installPassport";
 import installPluginRoute from "./installPluginRoute";
@@ -65,6 +66,7 @@ export {
   installImpersonation,
   installInitDemo,
   installLogging,
+  installNativeAppLinks,
   installObservability,
   installPassport,
   installPluginRoute,
