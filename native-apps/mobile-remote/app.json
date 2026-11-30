@@ -1,0 +1,92 @@
+{
+  "expo": {
+    "name": "TheOpenPresenter",
+    "slug": "TheOpenPresenter-mobile",
+    "version": "1.0.0",
+    "owner": "vija02",
+    "scheme": "theopenpresenter-mobile",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#ffffff",
+    "ios": {
+      "bundleIdentifier": "com.theopenpresenter.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": true,
+          "NSAllowsLocalNetworking": true
+        },
+        "NSMicrophoneUsageDescription": "Some tools in the remote, like the audio recorder, use the microphone.",
+        "NSCameraUsageDescription": "Lets you take photos to add to your presentation.",
+        "NSPhotoLibraryUsageDescription": "Lets you pick photos and videos to add to your presentation.",
+        "NSLocalNetworkUsageDescription": "Lets you find and connect to computers running TheOpenPresenter on your network.",
+        "NSBonjourServices": ["_theopenpresenter._udp"]
+      },
+      "associatedDomains": ["applinks:theopenpresenter.com"]
+    },
+    "android": {
+      "package": "com.theopenpresenter.mobile",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/adaptive-icon-mono.png",
+        "backgroundColor": "#000000"
+      },
+      "predictiveBackGestureEnabled": false,
+      "softwareKeyboardLayoutMode": "resize",
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "theopenpresenter.com",
+              "pathPrefix": "/open"
+            },
+            {
+              "scheme": "https",
+              "host": "theopenpresenter.com",
+              "pathPrefix": "/app/"
+            },
+            {
+              "scheme": "https",
+              "host": "theopenpresenter.com",
+              "pathPattern": "/o/.*/screens/.*/control"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-web-browser",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "backgroundColor": "#000000",
+          "imageWidth": 200,
+          "resizeMode": "contain"
+        }
+      ],
+      "./plugins/withCleartextTraffic.js",
+      "expo-font"
+    ],
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "ce6324d4-7e42-4fd7-8644-c32b6c436e68"
+      }
+    },
+    "updates": {
+      "url": "https://u.expo.dev/ce6324d4-7e42-4fd7-8644-c32b6c436e68"
+    }
+  }
+}

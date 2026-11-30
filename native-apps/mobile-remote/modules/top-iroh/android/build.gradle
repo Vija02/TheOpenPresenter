@@ -1,0 +1,38 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'com.theopenpresenter'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.topiroh"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+  sourceSets {
+    main.jniLibs.srcDirs += "${buildDir}/rustJniLibs"
+  }
+}
+
+// Only the ABIs being built; `expo run:android` passes just the device's
+def rustAbis = (findProperty('reactNativeArchitectures') ?: 'armeabi-v7a,arm64-v8a,x86,x86_64')
+  .toString().split(',').collect { it.trim() }.findAll { it }
+
+tasks.register('buildRustIroh', Exec) {
+  def script = file('../scripts/build-android.sh')
+  def out = file("${buildDir}/rustJniLibs")
+  inputs.dir(file('../rust/src'))
+  inputs.file(file('../rust/Cargo.toml'))
+  inputs.dir(file('../../../../studio-helper/src'))
+  inputs.property('abis', rustAbis.join(','))
+  outputs.dir(out)
+  commandLine 'bash', script.absolutePath, out.absolutePath, *rustAbis
+  doFirst {
+    environment 'ANDROID_NDK_HOME', android.ndkDirectory.absolutePath
+  }
+}
+
+preBuild.dependsOn 'buildRustIroh'

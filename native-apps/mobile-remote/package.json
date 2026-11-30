@@ -1,0 +1,50 @@
+{
+  "name": "mobile-remote",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
+    "prebuild": "expo prebuild --clean",
+    "typecheck": "tsc --noEmit",
+    "lint": "expo lint",
+    "postinstall": "patch-package",
+    "eas-build-pre-install": "bash modules/top-iroh/scripts/setup-rust.sh \"$EAS_BUILD_PLATFORM\" && if [ \"$EAS_BUILD_PLATFORM\" = ios ]; then bash modules/top-iroh/scripts/build-ios.sh; fi",
+    "build:iroh:ios": "bash modules/top-iroh/scripts/build-ios.sh"
+  },
+  "dependencies": {
+    "@expo/vector-icons": "^15.0.2",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@tanstack/react-query": "^5.108.4",
+    "expo": "~55.0.32",
+    "expo-constants": "~55.0.17",
+    "expo-dev-client": "~55.0.41",
+    "expo-font": "~55.0.8",
+    "expo-haptics": "~55.0.18",
+    "expo-keep-awake": "~55.0.8",
+    "expo-linking": "~55.0.17",
+    "expo-router": "~55.0.18",
+    "expo-secure-store": "~55.0.18",
+    "expo-splash-screen": "~55.0.25",
+    "expo-status-bar": "~55.0.6",
+    "expo-system-ui": "~55.0.22",
+    "expo-updates": "~55.0.33",
+    "expo-web-browser": "~55.0.20",
+    "react": "19.2.0",
+    "react-dom": "^19.2.0",
+    "react-native": "0.83.10",
+    "react-native-nitro-cookies": "^1.3.2",
+    "react-native-nitro-modules": "^0.35.10",
+    "react-native-safe-area-context": "~5.6.2",
+    "react-native-screens": "~4.23.0",
+    "react-native-sse": "^1.2.1",
+    "react-native-webview": "13.16.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "patch-package": "^8.0.1",
+    "typescript": "~5.9.2"
+  },
+  "private": true
+}

@@ -1,0 +1,32 @@
+[package]
+name = "top-mobile-iroh"
+version = "0.1.0"
+description = "Joining Studio hosts over iroh from the phone app"
+authors = ["vija02"]
+edition = "2021"
+license = "AGPL-3.0"
+publish = false
+
+[lib]
+name = "top_iroh"
+# cdylib for Android (loaded through JNI), staticlib for iOS
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+anyhow = "1.0"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tracing = { version = "0.1", features = ["log"] }
+# Same tunnel and discovery code as Studio, so both stay compatible
+top-studio-helper = { path = "../../../../studio-helper" }
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = { version = "0.21", default-features = false }
+android_logger = "0.14"
+log = "0.4"
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+opt-level = "s"
