@@ -4,6 +4,7 @@ import { Express, Response } from "express";
 import * as redis from "redis";
 import { typeidUnboxed } from "typeid-js";
 
+import { sameSitePath } from "../utils/sameSitePath";
 import { getRootPgPool } from "./installDatabasePools";
 import { applySessionMaxAge } from "./installSession";
 
@@ -128,11 +129,7 @@ export default async (app: Express) => {
       return;
     }
 
-    const rawNext = req.query.next?.toString();
-    const next =
-      rawNext && rawNext.startsWith("/") && !rawNext.startsWith("//")
-        ? rawNext
-        : undefined;
+    const next = sameSitePath(req.query.next?.toString());
 
     if (!req.user?.session_id) {
       const params = new URLSearchParams({ id });
@@ -154,9 +151,10 @@ export default async (app: Express) => {
 
   // Displaying device exchanges its short-lived token for a real session.
   app.get("/qr-auth/login", async (req, res) => {
-    const returnTo =
+    const returnTo = sameSitePath(
       (req.query && req.query.next && String(req.query.next)) ||
-      req.session.returnTo;
+        req.session?.returnTo,
+    );
     const token = req.query.token?.toString();
 
     if (!token) {
