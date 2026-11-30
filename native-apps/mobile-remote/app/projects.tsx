@@ -17,6 +17,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import CreateProjectSheet from "../components/CreateProjectSheet";
 import { Button, Notice } from "../components/ui";
 import { fetchCurrentUser } from "../lib/auth";
 import {
@@ -90,6 +91,7 @@ export default function Projects() {
 
   const [search, setSearch] = useState("");
   const [orgPickerOpen, setOrgPickerOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const sections = useMemo(() => {
     const all = projectsQuery.data?.projects.nodes ?? [];
@@ -202,7 +204,8 @@ export default function Projects() {
           stickySectionHeadersEnabled={false}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}
+          // Room to scroll the last row clear of the + button
+          contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
@@ -259,24 +262,44 @@ export default function Projects() {
               </Text>
               {!search ? (
                 <>
-                  <Text style={styles.emptyText}>
-                    Create one on the website, then pull down to refresh.
-                  </Text>
-                  <Button
-                    title="Open website"
-                    variant="dark"
-                    onPress={() =>
-                      WebBrowser.openBrowserAsync(
-                        `${server}/o/${orgSlug}`,
-                      ).catch(() => {})
-                    }
-                  />
+                  <Text style={styles.emptyText}>Tap + to create one.</Text>
                 </>
               ) : null}
             </View>
           }
         />
       )}
+
+      {projectsQuery.data ? (
+        <>
+          <Pressable
+            onPress={() => setCreateOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="New project"
+            style={({ pressed }) => [
+              styles.fab,
+              { bottom: insets.bottom + 20 },
+              pressed && { backgroundColor: colors.successPressed },
+            ]}
+          >
+            <Ionicons name="add" size={30} color={colors.white} />
+          </Pressable>
+          <CreateProjectSheet
+            visible={createOpen}
+            onClose={() => setCreateOpen(false)}
+            organizationId={projectsQuery.data.id}
+            categories={projectsQuery.data.categories.nodes}
+            onCreated={({ slug, title }) => {
+              setCreateOpen(false);
+              projectsQuery.refetch();
+              router.push({
+                pathname: "/remote/[org]/[project]",
+                params: { org: orgSlug!, project: slug, title },
+              });
+            }}
+          />
+        </>
+      ) : null}
 
       <Modal
         visible={orgPickerOpen}
@@ -478,4 +501,19 @@ const styles = StyleSheet.create({
     borderRadius: radius.md,
   },
   sheetRowText: { fontSize: 17, color: colors.text, flexShrink: 1 },
+  fab: {
+    position: "absolute",
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: radius.lg,
+    backgroundColor: colors.success,
+    alignItems: "center",
+    justifyContent: "center",
+    elevation: 4,
+    shadowColor: colors.black,
+    shadowOpacity: 0.2,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+  },
 });

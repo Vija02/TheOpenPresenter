@@ -1,6 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { generateSlug } from "random-word-slugs";
 
 import { gql } from "./api";
+import { CategorySchedule } from "./categorySchedule";
 
 export type Project = {
   id: string;
@@ -13,7 +15,12 @@ export type Project = {
   category: { id: string; name: string } | null;
 };
 
-export type Category = { id: string; name: string };
+export type Category = CategorySchedule & {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  templateProjectId: string | null;
+};
 
 const PROJECTS_QUERY = /* GraphQL */ `
   query MobileProjects($slug: String!) {
@@ -43,6 +50,12 @@ const PROJECTS_QUERY = /* GraphQL */ `
         nodes {
           id
           name
+          isDefault
+          recurrence
+          recurrenceAnchor
+          startTime
+          durationMinutes
+          templateProjectId
         }
       }
     }
@@ -60,6 +73,66 @@ export async function fetchProjects(orgSlug: string) {
     } | null;
   }>(PROJECTS_QUERY, { slug: orgSlug });
   return data.organizationBySlug;
+}
+
+const CREATE_PROJECT_MUTATION = /* GraphQL */ `
+  mutation MobileCreateProject(
+    $organizationId: UUID!
+    $slug: String!
+    $name: String!
+    $categoryId: UUID
+    $targetDate: Datetime
+    $targetTime: Time
+    $templateProjectId: UUID
+  ) {
+    createFullProject(
+      input: {
+        pOrganizationId: $organizationId
+        name: $name
+        slug: $slug
+        categoryId: $categoryId
+        tags: []
+        targetDate: $targetDate
+        targetTime: $targetTime
+        templateProjectId: $templateProjectId
+      }
+    ) {
+      project {
+        slug
+      }
+    }
+  }
+`;
+
+export async function createProject(input: {
+  organizationId: string;
+  name: string;
+  categoryId: string | null;
+  targetDate: Date | null;
+  targetTime: string | null;
+  templateProjectId: string | null;
+}) {
+  const { targetDate, ...rest } = input;
+  const data = await gql<{
+    createFullProject: { project: { slug: string } | null } | null;
+  }>(CREATE_PROJECT_MUTATION, {
+    ...rest,
+    slug: generateSlug(),
+    // Same storage as packages/lib/src/projectDate.ts: the day at UTC midnight
+    targetDate: targetDate
+      ? new Date(
+          Date.UTC(
+            targetDate.getFullYear(),
+            targetDate.getMonth(),
+            targetDate.getDate(),
+          ),
+        ).toISOString()
+      : null,
+    targetTime: targetDate ? input.targetTime : null,
+  });
+  const project = data.createFullProject?.project;
+  if (!project) throw new Error("Couldn't create the project.");
+  return project;
 }
 
 // Same rules as packages/lib/src/projectDate.ts
