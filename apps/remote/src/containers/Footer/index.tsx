@@ -8,6 +8,7 @@ import { useStore } from "zustand";
 
 import { zoomLevelStore } from "../../contexts/zoomLevel";
 import DebugDrawer from "../Sidebar/Debug/DebugDrawer";
+import ConnectionModal from "./ConnectionModal";
 import "./index.css";
 
 const Footer = () => {
@@ -24,14 +25,27 @@ const Footer = () => {
   return (
     <div className="rt--footer">
       <div className="rt--footer--status">
-        <span title="Active remotes">
-          <RiRemoteControlLine />
-          {remoteCount}
-        </span>
-        <span title="Active screens">
-          <MdCoPresent />
-          {screenCount}
-        </span>
+        <OverlayToggle
+          toggler={({ onToggle }) => (
+            <button
+              type="button"
+              className="rt--footer--counts"
+              onClick={onToggle}
+              title="Connection details"
+            >
+              <span title="Active remotes">
+                <RiRemoteControlLine />
+                {remoteCount}
+              </span>
+              <span title="Active screens">
+                <MdCoPresent />
+                {screenCount}
+              </span>
+            </button>
+          )}
+        >
+          <ConnectionModal />
+        </OverlayToggle>
         {import.meta.env.DEV && (
           <OverlayToggle
             toggler={({ onToggle }) => (
