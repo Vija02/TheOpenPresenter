@@ -1,0 +1,61 @@
+name: Mobile Remote EAS Update
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'native-apps/mobile-remote/**'
+      - '.github/workflows/mobile-remote.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-remote-update-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+
+jobs:
+  eas-update:
+    name: EAS Update (production)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native-apps/mobile-remote
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+          cache-dependency-path: native-apps/mobile-remote/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Publish EAS Update
+        env:
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          message=$(printf '%s' "${COMMIT_MESSAGE}" | head -n 1)
+          if [ -z "$message" ]; then message="Production update"; fi
+          npx eas-cli update \
+            --branch production \
+            --platform all \
+            --environment production \
+            --message "$message" \
+            --non-interactive
+
+      - name: Check for a matching store build
+        run: |
+          for platform in android ios; do
+            runtime=$(npx expo-updates runtimeversion:resolve --platform "$platform" | node -pe 'JSON.parse(require("fs").readFileSync(0)).runtimeVersion')
+            builds=$(npx eas-cli build:list --platform "$platform" --channel production --runtime-version "$runtime" --status finished --limit 1 --json --non-interactive)
+            if [ "$(printf '%s' "$builds" | node -pe 'JSON.parse(require("fs").readFileSync(0)).length')" = "0" ]; then
+              note="No production $platform build has these native changes yet, so this update waits for one. Run: eas build --profile production --platform $platform"
+              echo "::warning::$note"
+              echo "- $note" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done
