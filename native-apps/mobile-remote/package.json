@@ -19,6 +19,7 @@
     "@react-native-community/datetimepicker": "8.6.0",
     "@tanstack/react-query": "^5.108.4",
     "expo": "~55.0.32",
+    "expo-apple-authentication": "~55.0.17",
     "expo-constants": "~55.0.17",
     "expo-dev-client": "~55.0.41",
     "expo-font": "~55.0.8",

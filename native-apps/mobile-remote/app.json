@@ -12,6 +12,7 @@
     "ios": {
       "bundleIdentifier": "com.theopenpresenter.mobile",
       "supportsTablet": true,
+      "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSAppTransportSecurity": {
