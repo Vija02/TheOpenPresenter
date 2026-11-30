@@ -380,7 +380,8 @@ export default function RemoteView({ path, remember, direct }: Props) {
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <Stack.Screen options={{ gestureEnabled: false }} />
       <StatusBar style="dark" />
-      <View style={{ flex: 1, paddingBottom: insets.bottom }}>
+      {/* Not padding: the frames fill this absolutely, which ignores it */}
+      <View style={{ flex: 1, marginBottom: insets.bottom }}>
         {slots.map((slot) => (
           <RemoteFrame
             key={slot.id}

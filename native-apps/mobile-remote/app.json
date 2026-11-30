@@ -74,7 +74,8 @@
         }
       ],
       "./plugins/withCleartextTraffic.js",
-      "expo-font"
+      "expo-font",
+      "@react-native-community/datetimepicker"
     ],
     "runtimeVersion": {
       "policy": "fingerprint"
