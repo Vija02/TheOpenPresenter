@@ -7,7 +7,7 @@ import { Express } from "express";
  * NATIVE_APP_ANDROID_CERT_SHA256 is comma-separated: with Play App Signing,
  * list both the upload key and Google's key.
  */
-const APP_ID = "com.theopenpresenter.mobile";
+export const APP_ID = "com.theopenpresenter.mobile";
 
 // Not Expo Go's exp://, which would let a link here launch any bundle
 const APP_SCHEME =

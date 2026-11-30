@@ -1,5 +1,6 @@
 import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
+import { Platform } from "react-native";
 import EventSource from "react-native-sse";
 
 import { ApiError, gql } from "./api";
@@ -72,6 +73,72 @@ export async function loginWithPassword(username: string, password: string) {
   const sid = await saveSession(getServerUrl());
   if (!sid)
     throw new ApiError("Signed in, but the app couldn't save it. Try again.");
+}
+
+type AppleModule = typeof import("expo-apple-authentication");
+
+// iOS only; loaded on use so other platforms never touch it
+const appleAuth = (): AppleModule | null =>
+  Platform.OS === "ios" ? require("expo-apple-authentication") : null;
+
+export async function isAppleSignInAvailable() {
+  return (
+    (await appleAuth()
+      ?.isAvailableAsync()
+      .catch(() => false)) ?? false
+  );
+}
+
+export async function loginWithApple(): Promise<"success" | "cancelled"> {
+  const Apple = appleAuth();
+  if (!Apple) return "cancelled";
+  let credential;
+  try {
+    credential = await Apple.signInAsync({
+      requestedScopes: [
+        Apple.AppleAuthenticationScope.FULL_NAME,
+        Apple.AppleAuthenticationScope.EMAIL,
+      ],
+    });
+  } catch (e: any) {
+    if (e?.code === "ERR_REQUEST_CANCELED") return "cancelled";
+    throw new ApiError("Couldn't sign in with Apple. Try again.");
+  }
+  if (!credential.identityToken) {
+    throw new ApiError("Couldn't sign in with Apple. Try again.");
+  }
+
+  const serverUrl = getServerUrl();
+  let res: Response;
+  try {
+    res = await fetch(`${serverUrl}/auth/apple/native`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "x-top-csrf-protection": "1",
+        "persist-session": "1",
+      },
+      body: JSON.stringify({
+        identityToken: credential.identityToken,
+        givenName: credential.fullName?.givenName,
+        familyName: credential.fullName?.familyName,
+      }),
+    });
+  } catch {
+    throw new ApiError("Can't reach the server. Check your connection.");
+  }
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new ApiError(
+      res.status === 404
+        ? "This server doesn't support signing in with Apple. Use email and password."
+        : (body?.error ?? "Couldn't sign in with Apple. Try again."),
+    );
+  }
+  const sid = await saveSession(serverUrl, res.headers.get("set-cookie"));
+  if (!sid)
+    throw new ApiError("Signed in, but the app couldn't save it. Try again.");
+  return "success";
 }
 
 /**

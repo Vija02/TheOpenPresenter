@@ -6,6 +6,7 @@ import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 
 import { cleanupScreenGuestSession } from "../api/screen/helpers";
 import { getWebsocketMiddlewares } from "../app";
+import installAppleSignIn from "./installAppleSignIn";
 import { getRootPgPool } from "./installDatabasePools";
 import installPassportQRStrategy from "./installPassportQRStrategy";
 import installPassportStrategy from "./installPassportStrategy";
@@ -78,6 +79,7 @@ export default async (app: Express) => {
   });
 
   installPassportQRStrategy(app);
+  installAppleSignIn(app);
 
   if (process.env.GITHUB_KEY) {
     await installPassportStrategy(

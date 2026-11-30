@@ -1,5 +1,6 @@
 import { Express, Request, RequestHandler } from "express";
 import passport from "passport";
+import { Pool } from "pg";
 
 import { getRootPgPool } from "./installDatabasePools";
 import { applySessionMaxAge, getShouldPersistSession } from "./installSession";
@@ -14,7 +15,7 @@ interface DbSession {
 export interface UserSpec {
   id: string;
   displayName: string;
-  username: string;
+  username?: string;
   avatarUrl?: string;
   email: string;
   profile?: any;
@@ -64,6 +65,77 @@ const setReturnTo: RequestHandler = (req, _res, next) => {
   next();
 };
 
+/**
+ * Links `userInformation` to the signed-in user, or signs in (registering if
+ * needed), then logs the request in.
+ */
+export async function signInWithIdentity(
+  rootPgPool: Pool,
+  req: Request,
+  service: string,
+  userInformation: UserSpec,
+  authDetails: Record<string, unknown>,
+): Promise<{ session_id: string }> {
+  if (!userInformation.id) {
+    throw new Error(`getUserInformation must return a unique id for each user`);
+  }
+  let session: DbSession | null | undefined = null;
+  if (req.user && req.user.session_id) {
+    ({
+      rows: [session],
+    } = await rootPgPool.query<DbSession>(
+      "select * from app_private.sessions where uuid = $1",
+      [req.user.session_id],
+    ));
+  }
+  const {
+    rows: [user],
+  } = await rootPgPool.query(
+    `select * from app_private.link_or_register_user($1, $2, $3, $4, $5)`,
+    [
+      session ? session.user_id : null,
+      service,
+      userInformation.id,
+      JSON.stringify({
+        username: userInformation.username,
+        avatar_url: userInformation.avatarUrl,
+        email: userInformation.email,
+        name: userInformation.displayName,
+        ...userInformation.profile,
+      }),
+      JSON.stringify({ ...authDetails, ...userInformation.auth }),
+    ],
+  );
+  if (!user || !user.id) {
+    throw Object.assign(new Error("Registration failed"), {
+      code: "FFFFF",
+    });
+  }
+  if (!session) {
+    ({
+      rows: [session],
+    } = await rootPgPool.query<DbSession>(
+      `insert into app_private.sessions (user_id) values ($1) returning *`,
+      [user.id],
+    ));
+  }
+  if (!session) {
+    throw Object.assign(new Error("Failed to create session"), {
+      code: "FFFFF",
+    });
+  }
+  const sessionId = session.uuid;
+  applySessionMaxAge(req);
+  await new Promise<void>((resolve) =>
+    req.login(
+      { session_id: sessionId },
+      { session: true, keepSessionInfo: true },
+      () => resolve(),
+    ),
+  );
+  return { session_id: sessionId };
+}
+
 export default (
   app: Express,
   service: string,
@@ -102,68 +174,17 @@ export default (
             extra,
             req,
           );
-          if (!userInformation.id) {
-            throw new Error(
-              `getUserInformation must return a unique id for each user`,
-            );
-          }
-          let session: DbSession | null | undefined = null;
-          if (req.user && req.user.session_id) {
-            ({
-              rows: [session],
-            } = await rootPgPool.query<DbSession>(
-              "select * from app_private.sessions where uuid = $1",
-              [req.user.session_id],
-            ));
-          }
-          const {
-            rows: [user],
-          } = await rootPgPool.query(
-            `select * from app_private.link_or_register_user($1, $2, $3, $4, $5)`,
-            [
-              session ? session.user_id : null,
-              service,
-              userInformation.id,
-              JSON.stringify({
-                username: userInformation.username,
-                avatar_url: userInformation.avatarUrl,
-                email: userInformation.email,
-                name: userInformation.displayName,
-                ...userInformation.profile,
-              }),
-              JSON.stringify({
-                [tokenNames[0] as string]: accessToken,
-                [tokenNames[1] as string]: refreshToken,
-                ...userInformation.auth,
-              }),
-            ],
-          );
-          if (!user || !user.id) {
-            throw Object.assign(new Error("Registration failed"), {
-              code: "FFFFF",
-            });
-          }
-          if (!session) {
-            ({
-              rows: [session],
-            } = await rootPgPool.query<DbSession>(
-              `insert into app_private.sessions (user_id) values ($1) returning *`,
-              [user.id],
-            ));
-          }
-          if (!session) {
-            throw Object.assign(new Error("Failed to create session"), {
-              code: "FFFFF",
-            });
-          }
-          applySessionMaxAge(req);
-          req.login(
-            { session_id: session.uuid },
-            { session: true, keepSessionInfo: true },
-            () => {
-              done(null, { session_id: session.uuid });
+          const user = await signInWithIdentity(
+            rootPgPool,
+            req,
+            service,
+            userInformation,
+            {
+              [tokenNames[0] as string]: accessToken,
+              [tokenNames[1] as string]: refreshToken,
             },
           );
+          done(null, user);
         } catch (e: any) {
           done(e);
         }

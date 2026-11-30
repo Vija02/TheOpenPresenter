@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import * as WebBrowser from "expo-web-browser";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,22 +17,33 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandHeader } from "../components/BrandHeader";
 import { Button, Divider, Field, Notice } from "../components/ui";
-import { loginWithBrowser, loginWithPassword } from "../lib/auth";
+import {
+  isAppleSignInAvailable,
+  loginWithApple,
+  loginWithBrowser,
+  loginWithPassword,
+} from "../lib/auth";
 import { queryClient } from "../lib/queryClient";
 import { getServerUrl, serverLabel } from "../lib/server";
-import { colors } from "../lib/theme";
+import { colors, radius } from "../lib/theme";
 
 export default function Login() {
   const insets = useSafeAreaInsets();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [busy, setBusy] = useState<"password" | "browser" | null>(null);
+  const [busy, setBusy] = useState<"password" | "browser" | "apple" | null>(
+    null,
+  );
+  const [appleAvailable, setAppleAvailable] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [server, setServer] = useState(getServerUrl());
   const passwordRef = useRef<TextInput>(null);
 
   useFocusEffect(useCallback(() => setServer(getServerUrl()), []));
+  useEffect(() => {
+    isAppleSignInAvailable().then(setAppleAvailable);
+  }, []);
 
   const done = () => {
     queryClient.clear();
@@ -56,18 +67,29 @@ export default function Login() {
     }
   };
 
-  const onBrowser = async () => {
-    setError(null);
-    setBusy("browser");
-    try {
-      const result = await loginWithBrowser();
-      if (result === "success") done();
-    } catch (e: any) {
-      setError(e?.message ?? "Sign in failed. Try again.");
-    } finally {
-      setBusy(null);
-    }
-  };
+  const withBusy =
+    (
+      kind: "browser" | "apple",
+      login: () => Promise<"success" | "cancelled">,
+    ) =>
+    async () => {
+      setError(null);
+      setBusy(kind);
+      try {
+        if ((await login()) === "success") done();
+      } catch (e: any) {
+        setError(e?.message ?? "Sign in failed. Try again.");
+      } finally {
+        setBusy(null);
+      }
+    };
+  const onBrowser = withBusy("browser", loginWithBrowser);
+  const onApple = withBusy("apple", loginWithApple);
+
+  const AppleButton =
+    appleAvailable && Platform.OS === "ios"
+      ? (require("expo-apple-authentication") as typeof import("expo-apple-authentication"))
+      : null;
 
   const openWeb = (path: string) =>
     WebBrowser.openBrowserAsync(`${server}${path}`).catch(() => {});
@@ -155,6 +177,21 @@ export default function Login() {
             />
 
             <Divider label="or" />
+
+            {AppleButton ? (
+              <View
+                pointerEvents={busy ? "none" : "auto"}
+                style={{ opacity: busy && busy !== "apple" ? 0.5 : 1 }}
+              >
+                <AppleButton.AppleAuthenticationButton
+                  buttonType={AppleButton.AppleAuthenticationButtonType.SIGN_IN}
+                  buttonStyle={AppleButton.AppleAuthenticationButtonStyle.BLACK}
+                  cornerRadius={radius.md}
+                  style={{ height: 48 }}
+                  onPress={onApple}
+                />
+              </View>
+            ) : null}
 
             <Button
               title="Sign in with browser"
