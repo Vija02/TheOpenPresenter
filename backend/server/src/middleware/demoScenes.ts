@@ -58,11 +58,16 @@ const DEMO_VIDEO_THUMBNAIL_URL =
 const DEMO_VIDEO_TITLE = "Big Buck Bunny (1m)";
 const DEMO_VIDEO_DURATION_SECONDS = 60;
 
-/**
- * Image assets are expected to live at
- * `${ROOT_URL}/images/demo/{1..DEMO_SLIDE_COUNT}.jpg`.
- */
-const DEMO_SLIDE_COUNT = 5;
+/** Slide images live at `${ROOT_URL}/images/{dir}/{1..count}.{ext}` */
+const DEMO_DECKS = {
+  product: { dir: "demo", ext: "jpg", count: 5, name: "Demo Slides" },
+  church: {
+    dir: "demo-church",
+    ext: "webp",
+    count: 11,
+    name: "Sunday Worship",
+  },
+};
 
 type DemoScene = {
   name?: string;
@@ -131,21 +136,27 @@ export const buildProjectDocument = async (
   return Buffer.from(Y.encodeStateAsUpdate(yDoc));
 };
 
-/** A Slides scene with the demo deck from `public/images/demo` */
-const buildSlidesScene = ({ activate }: { activate: boolean }): DemoScene => {
+/** A Slides scene with one of the decks in `public/images` */
+const buildSlidesScene = ({
+  activate,
+  deck = DEMO_DECKS.product,
+}: {
+  activate: boolean;
+  deck?: (typeof DEMO_DECKS)[keyof typeof DEMO_DECKS];
+}): DemoScene => {
   const rootUrl = (process.env.ROOT_URL ?? "").replace(/\/$/, "");
   const slidesImportId = typeidUnboxed("import");
   const slidesImport: SlidesImportData = {
     importId: slidesImportId,
-    name: "Demo Slides",
+    name: deck.name,
     fetchId: typeidUnboxed("fetch"),
     type: "pdf",
     thumbnailLinks: Array.from(
-      { length: DEMO_SLIDE_COUNT },
-      (_, i) => `${rootUrl}/images/demo/${i + 1}.jpg`,
+      { length: deck.count },
+      (_, i) => `${rootUrl}/images/${deck.dir}/${i + 1}.${deck.ext}`,
     ),
-    slideClickCounts: Array.from({ length: DEMO_SLIDE_COUNT }, () => 0),
-    slideIds: Array.from({ length: DEMO_SLIDE_COUNT }, (_, i) => String(i)),
+    slideClickCounts: Array.from({ length: deck.count }, () => 0),
+    slideIds: Array.from({ length: deck.count }, (_, i) => String(i)),
   };
   return {
     name: "Slides",
@@ -154,7 +165,7 @@ const buildSlidesScene = ({ activate }: { activate: boolean }): DemoScene => {
     pluginData: {
       imports: { [slidesImportId]: slidesImport },
       slideOrder: Array.from(
-        { length: DEMO_SLIDE_COUNT },
+        { length: deck.count },
         (_, i) => `${slidesImportId}:${i}`,
       ),
     } satisfies SlidesPluginData,
@@ -217,7 +228,7 @@ const buildVideoBackground = (song: (typeof DEMO_SONGS)[number]): LayoutDoc =>
  * Build the church demo: a Lyrics scene, optionally with a few songs each on
  * its own motion background. With songs, it also gets a Music Player stocked
  * with worship tracks, a Video Player with a worship video, a Bible scene with
- * John 3:16, and the demo slide deck
+ * John 3:16, and a Sunday service slide deck
  */
 export const buildLyricsScenes = ({
   withSongs,
@@ -347,6 +358,6 @@ export const buildLyricsScenes = ({
     radioScene,
     videoPlayerScene,
     bibleScene,
-    buildSlidesScene({ activate: false }),
+    buildSlidesScene({ activate: false, deck: DEMO_DECKS.church }),
   ];
 };
