@@ -232,23 +232,27 @@ const buildVideoBackground = (song: (typeof DEMO_SONGS)[number]): LayoutDoc =>
  */
 export const buildLyricsScenes = ({
   withSongs,
+  maxSongs,
 }: {
   withSongs: boolean;
+  maxSongs?: number;
 }): DemoScene[] => {
-  const songs = (withSongs ? DEMO_SONGS : []).map((song) => ({
-    id: typeidUnboxed(),
-    title: song.title,
-    author: song.author,
-    content: song.content,
-    setting: { displayType: "sections" },
-    looks: {
-      [LYRICS_MAIN_LOOK]: {
-        template: null,
-        background: buildVideoBackground(song),
+  const songs = (withSongs ? DEMO_SONGS.slice(0, maxSongs) : []).map(
+    (song) => ({
+      id: typeidUnboxed(),
+      title: song.title,
+      author: song.author,
+      content: song.content,
+      setting: { displayType: "sections" },
+      looks: {
+        [LYRICS_MAIN_LOOK]: {
+          template: null,
+          background: buildVideoBackground(song),
+        },
       },
-    },
-    _imported: false,
-  }));
+      _imported: false,
+    }),
+  );
 
   const lyricsScene: DemoScene = {
     name: "Lyrics",

@@ -9,12 +9,14 @@ import { pluginKeyPress } from "../api/pluginKeyPress";
 import { pluginMeta } from "../api/pluginMeta";
 import { createSampleProject } from "../api/sampleProject";
 import screenControlPlugin from "../api/screen";
+import { createTryItProject } from "../api/tryItProject";
 
 export default makePluginByCombiningPlugins(
   pluginMeta,
   pluginKeyPress,
   screenControlPlugin,
   createSampleProject,
+  createTryItProject,
   ...clientPlugin,
   ...activeDevicePlugin,
   ...mediaPlugin,

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict W8Z5qm4r23nK95geAFVlocUcEtlORUF1QIHii67J26W80DzDGc0D46dOShR8Rgf
+\restrict NavmQAu7oO8vpSAvZbciirWc3y6ldr7Ki7IXPjnxotiw4qa6rjKSpf5HKAEb3Zq
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -763,6 +763,85 @@ begin
   end if;
 
   return v_row;
+end;
+$$;
+
+
+--
+-- Name: organizations; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.organizations (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    slug public.citext NOT NULL,
+    name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    is_public boolean DEFAULT false,
+    organization_type app_public.organization_type DEFAULT 'venue'::app_public.organization_type NOT NULL,
+    experimental_features_enabled boolean DEFAULT false NOT NULL,
+    is_practice boolean DEFAULT false NOT NULL
+);
+
+
+--
+-- Name: COLUMN organizations.organization_type; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organizations.organization_type IS 'The kind of organization this is (e.g. church, venue)';
+
+
+--
+-- Name: COLUMN organizations.experimental_features_enabled; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organizations.experimental_features_enabled IS 'Whether an organization has enabled experimental features.';
+
+
+--
+-- Name: COLUMN organizations.is_practice; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organizations.is_practice IS 'A private space made during onboarding for the user to try things in.';
+
+
+--
+-- Name: ensure_practice_organization(uuid); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.ensure_practice_organization(user_id uuid) RETURNS app_public.organizations
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  v_org app_public.organizations;
+begin
+  -- Two joins at once would otherwise both see none and make two
+  perform 1 from app_public.users where id = ensure_practice_organization.user_id for update;
+
+  select o.* into v_org
+    from app_public.organizations o
+    join app_public.organization_memberships m on m.organization_id = o.id
+    where m.user_id = ensure_practice_organization.user_id and o.is_practice
+    limit 1;
+  if found then
+    return v_org;
+  end if;
+
+  -- Church, so every feature is there to try; categories come from their first service
+  perform set_config('app.skip_default_categories', 'on', true);
+  insert into app_public.organizations (slug, name, organization_type, is_public, is_practice)
+    values (
+      'practice-space-' || substr(md5(gen_random_uuid()::text), 1, 8),
+      'Practice space',
+      'church',
+      false,
+      true
+    )
+    returning * into v_org;
+  perform set_config('app.skip_default_categories', '', true);
+  insert into app_public.organization_memberships (organization_id, user_id, is_owner, is_billing_contact)
+    values (v_org.id, ensure_practice_organization.user_id, true, true);
+  return v_org;
 end;
 $$;
 
@@ -1782,11 +1861,12 @@ CREATE FUNCTION app_private.tg_organizations__create_default_category() RETURNS 
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 begin
-  if NEW.organization_type = 'venue' then
-    insert into app_public.categories(organization_id, name) values
-      (NEW.id, 'Workshop'),
-      (NEW.id, 'Meeting');
-  else
+  if coalesce(current_setting('app.skip_default_categories', true), '') = 'on' then
+    return NEW;
+  end if;
+
+  -- Others add their own; a generic default doesn't fit them
+  if NEW.organization_type <> 'venue' then
     insert into app_public.categories(organization_id, name) values
       (NEW.id, 'Sunday Morning');
   end if;
@@ -2069,6 +2149,8 @@ begin
     values(v_organization.id, app_public.current_user_id())
     on conflict do nothing;
 
+  perform app_private.ensure_practice_organization(app_public.current_user_id());
+
   if v_email is not null then
     update app_public.user_emails
     set
@@ -2116,6 +2198,8 @@ begin
   insert into app_public.organization_memberships (organization_id, user_id)
     values(v_request.organization_id, v_request.user_id)
     on conflict do nothing;
+
+  perform app_private.ensure_practice_organization(v_request.user_id);
 
   -- Delete the join request
   delete from app_public.organization_join_requests where id = request_id;
@@ -2379,39 +2463,10 @@ $$;
 
 
 --
--- Name: organizations; Type: TABLE; Schema: app_public; Owner: -
+-- Name: create_organization(public.citext, text, app_public.organization_type, boolean, boolean); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
-CREATE TABLE app_public.organizations (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    slug public.citext NOT NULL,
-    name text NOT NULL,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    is_public boolean DEFAULT false,
-    organization_type app_public.organization_type DEFAULT 'venue'::app_public.organization_type NOT NULL,
-    experimental_features_enabled boolean DEFAULT false NOT NULL
-);
-
-
---
--- Name: COLUMN organizations.organization_type; Type: COMMENT; Schema: app_public; Owner: -
---
-
-COMMENT ON COLUMN app_public.organizations.organization_type IS 'The kind of organization this is (e.g. church, venue)';
-
-
---
--- Name: COLUMN organizations.experimental_features_enabled; Type: COMMENT; Schema: app_public; Owner: -
---
-
-COMMENT ON COLUMN app_public.organizations.experimental_features_enabled IS 'Whether an organization has enabled experimental features.';
-
-
---
--- Name: create_organization(public.citext, text, app_public.organization_type, boolean); Type: FUNCTION; Schema: app_public; Owner: -
---
-
-CREATE FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type DEFAULT 'venue'::app_public.organization_type, is_public boolean DEFAULT false) RETURNS app_public.organizations
+CREATE FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type DEFAULT 'venue'::app_public.organization_type, is_public boolean DEFAULT false, with_default_categories boolean DEFAULT true) RETURNS app_public.organizations
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
@@ -2421,6 +2476,10 @@ begin
   if app_public.current_user_id() is null then
     raise exception 'You must log in to create an organization' using errcode = 'LOGIN';
   end if;
+  -- Read by the insert trigger below; local to this transaction
+  if not create_organization.with_default_categories then
+    perform set_config('app.skip_default_categories', 'on', true);
+  end if;
   insert into app_public.organizations (slug, name, organization_type, is_public)
     values (
       create_organization.slug,
@@ -2429,6 +2488,7 @@ begin
       create_organization.is_public
     )
     returning * into v_org;
+  perform set_config('app.skip_default_categories', '', true);
   insert into app_public.organization_memberships (organization_id, user_id, is_owner, is_billing_contact)
     values (v_org.id, app_public.current_user_id(), true, true);
   return v_org;
@@ -2865,6 +2925,30 @@ COMMENT ON FUNCTION app_public.duplicate_project(project_id uuid, name text) IS 
 
 
 --
+-- Name: ensure_practice_organization(); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.ensure_practice_organization() RETURNS app_public.organizations
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  if app_public.current_user_id() is null then
+    raise exception 'You must log in to create an organization' using errcode = 'LOGIN';
+  end if;
+  return app_private.ensure_practice_organization(app_public.current_user_id());
+end;
+$$;
+
+
+--
+-- Name: FUNCTION ensure_practice_organization(); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.ensure_practice_organization() IS 'Returns the current user''s practice space, making it first if they have none.';
+
+
+--
 -- Name: forgot_password(public.citext); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -3227,6 +3311,36 @@ CREATE FUNCTION app_public.medias_is_font_stylesheet(m app_public.medias) RETURN
     select 1 from app_public.media_font_metadata f where f.font_media_id = m.id
   );
 $$;
+
+
+--
+-- Name: merge_onboarding_data(jsonb); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.merge_onboarding_data(patch jsonb) RETURNS app_public.users
+    LANGUAGE plpgsql
+    AS $$
+declare
+  v_user app_public.users;
+begin
+  -- Anything else would turn the saved answers into a list
+  if jsonb_typeof(patch) is distinct from 'object' then
+    raise exception 'Onboarding data must be an object' using errcode = '22023';
+  end if;
+  update app_public.users
+    set onboarding_data = onboarding_data || patch
+    where id = app_public.current_user_id()
+    returning * into v_user;
+  return v_user;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION merge_onboarding_data(patch jsonb); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.merge_onboarding_data(patch jsonb) IS 'Merges the given keys into the current user''s onboarding data.';
 
 
 --
@@ -4230,6 +4344,16 @@ CREATE FUNCTION app_public.tg_users__deletion_organization_checks_and_actions() 
     LANGUAGE plpgsql
     AS $$
 begin
+  -- Their practice space goes with them; it shouldn't block deleting the account
+  delete from app_public.organizations
+    where is_practice
+    and id in (
+      select organization_id
+      from app_public.organization_memberships
+      where user_id = app_public.current_user_id()
+      and is_owner is true
+    );
+
   -- Check they're not an organization owner
   if exists(
     select 1
@@ -8410,6 +8534,55 @@ REVOKE ALL ON FUNCTION app_private.end_sponsorship(org_slug public.citext, note 
 
 
 --
+-- Name: TABLE organizations; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT ON TABLE app_public.organizations TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN organizations.slug; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(slug) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN organizations.name; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(name) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN organizations.is_public; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(is_public) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN organizations.organization_type; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(organization_type) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN organizations.experimental_features_enabled; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(experimental_features_enabled) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION ensure_practice_organization(user_id uuid); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.ensure_practice_organization(user_id uuid) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION generate_screen_code(); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -8794,53 +8967,11 @@ GRANT ALL ON FUNCTION app_public.create_full_project(p_organization_id uuid, nam
 
 
 --
--- Name: TABLE organizations; Type: ACL; Schema: app_public; Owner: -
+-- Name: FUNCTION create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean); Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.organizations TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN organizations.slug; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT UPDATE(slug) ON TABLE app_public.organizations TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN organizations.name; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT UPDATE(name) ON TABLE app_public.organizations TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN organizations.is_public; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT UPDATE(is_public) ON TABLE app_public.organizations TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN organizations.organization_type; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT UPDATE(organization_type) ON TABLE app_public.organizations TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN organizations.experimental_features_enabled; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT UPDATE(experimental_features_enabled) ON TABLE app_public.organizations TO theopenpresenter_visitor;
-
-
---
--- Name: FUNCTION create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean); Type: ACL; Schema: app_public; Owner: -
---
-
-REVOKE ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean) TO theopenpresenter_visitor;
+REVOKE ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean) TO theopenpresenter_visitor;
 
 
 --
@@ -8995,6 +9126,14 @@ GRANT ALL ON FUNCTION app_public.duplicate_project(project_id uuid, name text) T
 
 
 --
+-- Name: FUNCTION ensure_practice_organization(); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.ensure_practice_organization() FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.ensure_practice_organization() TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION forgot_password(email public.citext); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -9084,6 +9223,14 @@ GRANT SELECT ON TABLE app_public.medias TO theopenpresenter_visitor;
 
 REVOKE ALL ON FUNCTION app_public.medias_is_font_stylesheet(m app_public.medias) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.medias_is_font_stylesheet(m app_public.medias) TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION merge_onboarding_data(patch jsonb); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.merge_onboarding_data(patch jsonb) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.merge_onboarding_data(patch jsonb) TO theopenpresenter_visitor;
 
 
 --
@@ -10035,5 +10182,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict W8Z5qm4r23nK95geAFVlocUcEtlORUF1QIHii67J26W80DzDGc0D46dOShR8Rgf
+\unrestrict NavmQAu7oO8vpSAvZbciirWc3y6ldr7Ki7IXPjnxotiw4qa6rjKSpf5HKAEb3Zq
 
