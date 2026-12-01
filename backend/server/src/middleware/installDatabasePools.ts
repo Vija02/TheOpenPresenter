@@ -1,7 +1,7 @@
 import { Express } from "express";
 import { Pool } from "pg";
 
-import { getShutdownActions } from "../app";
+import { getBeforePoolsCloseActions, getShutdownActions } from "../app";
 
 export function getRootPgPool(app: Express): Pool {
   return app.get("rootPgPool");
@@ -39,8 +39,11 @@ export default (app: Express) => {
   app.set("authPgPool", authPgPool);
 
   const shutdownActions = getShutdownActions(app);
-  shutdownActions.push(() => {
-    rootPgPool.end();
+  shutdownActions.push(async () => {
+    await Promise.allSettled(
+      getBeforePoolsCloseActions(app).map((action) => action()),
+    );
+    await rootPgPool.end();
   });
   shutdownActions.push(() => {
     authPgPool.end();

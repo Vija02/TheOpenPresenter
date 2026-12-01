@@ -54,6 +54,10 @@ impl ServerEnv<'_> {
         set("AUTO_LOGIN", if e2e { "0" } else { "1" }.into());
         set("ENABLE_E2E_COMMANDS", if e2e { "1" } else { "0" }.into());
         set("ENABLE_PROXY_DEVICE_ON_PRODUCTION", "1".into());
+        set(
+            "PROJECT_RECORDING_ENABLED",
+            std::env::var("PROJECT_RECORDING_ENABLED").unwrap_or_else(|_| "1".into()),
+        );
 
         let pg = self.pg_port;
         set("DATABASE_HOST", format!("localhost:{pg}"));

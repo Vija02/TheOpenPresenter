@@ -18,6 +18,11 @@ export function getShutdownActions(app: Express): ShutdownAction[] {
   return app.get("shutdownActions");
 }
 
+/** Shutdown actions all start at once; these finish before the pools close */
+export function getBeforePoolsCloseActions(app: Express): ShutdownAction[] {
+  return app.get("beforePoolsCloseActions");
+}
+
 type UpgradeHandlers = Array<{
   name: string;
   check: (
@@ -99,6 +104,7 @@ export async function makeApp({
    * we might not come up cleanly again (inside nodemon).
    */
   app.set("shutdownActions", shutdownActions);
+  app.set("beforePoolsCloseActions", [] as ShutdownAction[]);
 
   /*
    * Since multiple things in our server might want to handle websockets and

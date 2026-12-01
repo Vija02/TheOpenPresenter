@@ -4,6 +4,7 @@ export type HocuspocusContext = {
   session_id?: string | null;
   screen_guest_session_id?: string | null;
   screen_id?: string | null;
+  is_cloud_bridge?: boolean;
 };
 
 export const hocuspocus = new Hocuspocus<HocuspocusContext>({
