@@ -212,6 +212,7 @@ enum CategoriesOrderBy {
 """
 Categories data
 @cloudSync
+@cloudSyncOmit auto_created_through
 """
 type Category {
   """
