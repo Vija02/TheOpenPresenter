@@ -28,6 +28,8 @@ export type DateInputProps = {
   className?: string;
   /** Whether the date can be removed; defaults to true */
   clearable?: boolean;
+  /** date-fns format for the chosen date, e.g. "EEE d MMM yyyy" */
+  displayFormat?: string;
   "aria-label"?: string;
   "aria-describedby"?: string;
   "aria-invalid"?: boolean;
@@ -64,6 +66,7 @@ function DateInput({
   disabled,
   className,
   clearable = true,
+  displayFormat,
   "aria-invalid": invalid,
   ...aria
 }: DateInputProps) {
@@ -98,7 +101,11 @@ function DateInput({
       inputId={id}
       className={className}
       name={name}
-      value={value ? { value, label: formatHumanReadableDate(value) } : null}
+      value={
+        value
+          ? { value, label: formatHumanReadableDate(value, displayFormat) }
+          : null
+      }
       onChange={(option) => onChange?.(option?.value ?? undefined)}
       onBlur={onBlur}
       isDisabled={disabled}

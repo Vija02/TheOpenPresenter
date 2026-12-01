@@ -264,12 +264,22 @@ const MenuList = (props: MenuListProps<OptionType>) => {
   if (!childrenArray || childrenArray.length - 1 === 0) {
     return <components.MenuList {...props} />;
   }
+  // Open at the picked choice rather than the top of a long list
+  const selectedIndex = childrenArray.findIndex(
+    (child) =>
+      React.isValidElement<{ isSelected?: boolean }>(child) &&
+      child.props.isSelected,
+  );
+  const initialScrollOffset =
+    selectedIndex > 0 ? Math.max(0, selectedIndex * 35 - (height - 35) / 2) : 0;
+
   return (
     <List
       height={height}
       itemCount={childrenArray.length}
       itemSize={35} // Adjust item height if different
       width="100%"
+      initialScrollOffset={initialScrollOffset}
     >
       {({ index, style }) => <div style={style}>{childrenArray[index]}</div>}
     </List>
