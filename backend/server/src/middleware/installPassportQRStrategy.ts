@@ -189,6 +189,17 @@ export default async (app: Express) => {
     );
   });
 
+  // Logs in a browser opened in the app
+  app.post("/qr-auth/handoff", async (req, res) => {
+    if (!req.user?.session_id) {
+      res.sendStatus(401);
+      return;
+    }
+    const token = typeidUnboxed();
+    await client.setEx(loginTokenKey(token), 60, req.user.session_id);
+    res.json({ token });
+  });
+
   // ===========================================================================
   // Screen-select QR flow
   // ===========================================================================
