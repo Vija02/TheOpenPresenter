@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import * as WebBrowser from "expo-web-browser";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -19,7 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CreateProjectSheet from "../components/CreateProjectSheet";
 import { Button, Notice } from "../components/ui";
-import { fetchCurrentUser } from "../lib/auth";
+import { fetchCurrentUser, openWebsiteSignedIn } from "../lib/auth";
 import {
   LastProject,
   Project,
@@ -191,9 +190,7 @@ export default function Projects() {
           <Button
             title="Open website"
             variant="dark"
-            onPress={() =>
-              WebBrowser.openBrowserAsync(`${server}/o`).catch(() => {})
-            }
+            onPress={() => openWebsiteSignedIn("/o").then(onRefresh)}
           />
           <Button title="Refresh" variant="outline" onPress={onRefresh} />
         </View>

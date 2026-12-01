@@ -220,6 +220,27 @@ export async function loginWithBrowser(): Promise<"success" | "cancelled"> {
   return "success";
 }
 
+/** Opens a website page signed in as the app's user; falls back to a plain link. */
+export async function openWebsiteSignedIn(path: string) {
+  const serverUrl = getServerUrl();
+  let url = `${serverUrl}${path}`;
+  try {
+    const sid = await readSessionCookie(serverUrl);
+    const res = await fetch(`${serverUrl}/qr-auth/handoff`, {
+      method: "POST",
+      headers: {
+        "x-top-csrf-protection": "1",
+        ...(sid ? { cookie: `connect.sid=${sid}` } : {}),
+      },
+    });
+    const { token } = res.ok ? await res.json() : {};
+    if (token) {
+      url = `${serverUrl}/qr-auth/login?token=${encodeURIComponent(token)}&persist-session=1&next=${encodeURIComponent(path)}`;
+    }
+  } catch {}
+  await WebBrowser.openBrowserAsync(url).catch(() => {});
+}
+
 export async function logout() {
   const serverUrl = getServerUrl();
   if (await readSessionCookie(serverUrl)) {
