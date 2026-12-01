@@ -48,6 +48,7 @@ const HEALTH_EVERY_MS = 4000;
 const FAILURES_BEFORE_FALLBACK = 2;
 const UPGRADE_EVERY_MS = 20_000;
 const PENDING_TIMEOUT_MS = 20_000;
+const DIRECT_FIRST_LOAD_TIMEOUT_MS = 10_000;
 const UPGRADE_COOLDOWN_MS = 30_000;
 
 const stripSlash = (url: string) => url.replace(/\/+$/, "");
@@ -332,6 +333,24 @@ export default function RemoteView({ path, remember, direct }: Props) {
     return () => clearTimeout(timer);
   }, [pending]);
 
+  // A tunnel can pass health checks while the page itself never loads
+  useEffect(() => {
+    if (active?.kind !== "direct" || firstLoadDone || !cloudTarget) return;
+    const timer = setTimeout(() => {
+      if (activeRef.current?.id !== active.id) return;
+      lastFallbackAt.current = Date.now();
+      setActive(continueAt("cloud", cloudTarget));
+    }, DIRECT_FIRST_LOAD_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    active,
+    firstLoadDone,
+    continueAt,
+    cloudTarget?.origin,
+    cloudTarget?.appPath,
+  ]);
+
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
       const handler =
@@ -347,6 +366,8 @@ export default function RemoteView({ path, remember, direct }: Props) {
     if (pendingRef.current?.id !== slot.id) return;
     setActive(slot);
     setPending(null);
+    // It loaded while hidden, so its own load events were ignored
+    setFirstLoadDone(true);
   }, []);
 
   const onFailed = useCallback(
