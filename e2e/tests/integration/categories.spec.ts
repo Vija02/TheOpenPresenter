@@ -19,6 +19,85 @@ const shortDate = (d: Date) =>
 test.describe("Categories", () => {
   test.beforeEach(async ({ e2eCommand }) => await e2eCommand.clearWorkerData());
 
+  test("a schedule can make each project automatically", async ({
+    page,
+    loginWithDefaultProject,
+  }) => {
+    await loginWithDefaultProject(`${orgUrl()}/settings/categories`);
+
+    const openSchedule = async () => {
+      await categoryCard(page, "Sunday Morning")
+        .getByRole("button", { name: "Edit category" })
+        .click();
+      await page.getByRole("tab", { name: "Schedule" }).click();
+    };
+    const autoCreate = page.getByRole("checkbox", {
+      name: "Automatically create my projects",
+    });
+
+    await openSchedule();
+    await page.getByTestId("form-item-schedule").getByRole("combobox").focus();
+    await page.keyboard.press("ArrowDown");
+    await page
+      .getByRole("option", { name: "Every Sunday", exact: true })
+      .click();
+    await expect(autoCreate).not.toBeChecked();
+    await autoCreate.click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await openSchedule();
+    await expect(autoCreate).toBeChecked();
+  });
+
+  test("saving a fortnightly category again keeps its weeks", async ({
+    page,
+    loginWithDefaultProject,
+  }) => {
+    await page.clock.install({ time: new Date("2026-12-02T12:00:00") });
+    await loginWithDefaultProject(`${orgUrl()}/settings/categories`);
+
+    // What each save sends as the week it counts from
+    const anchors: string[] = [];
+    page.on("request", (request) => {
+      if (!request.url().includes("/graphql")) return;
+      const body = request.postDataJSON();
+      if (body?.operationName === "UpdateCategory") {
+        anchors.push(body.variables.patch.recurrenceAnchor);
+      }
+    });
+    const edit = async () => {
+      await categoryCard(page, "Sunday Morning")
+        .getByRole("button", { name: "Edit category" })
+        .click();
+      await page.getByRole("tab", { name: "Schedule" }).click();
+    };
+    const save = async () => {
+      await page.getByRole("button", { name: "Save", exact: true }).click();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+    };
+
+    await edit();
+    await page.getByTestId("form-item-schedule").getByRole("combobox").focus();
+    await page.keyboard.press("ArrowDown");
+    await page.getByRole("option", { name: "Custom…", exact: true }).click();
+    // A NumberInput is a textbox
+    const every = page.getByRole("textbox", { name: "Repeat every" });
+    await every.fill("2");
+    await every.blur();
+    await save();
+
+    // Weeks later, saving with nothing changed isn't a new schedule
+    await page.clock.setSystemTime(new Date("2026-12-23T12:00:00"));
+    await page.reload();
+    await edit();
+    await save();
+
+    expect(anchors).toHaveLength(2);
+    expect(anchors[0]).toBeTruthy();
+    expect(anchors[1]).toBe(anchors[0]);
+  });
+
   test("schedule and default project shape new projects", async ({
     page,
     organizationPage,

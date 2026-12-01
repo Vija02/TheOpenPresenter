@@ -8,6 +8,7 @@ fragment Category on Category {
   recurrenceAnchor
   startTime
   durationMinutes
+  autoCreateProjects
   templateProjectId
   templateProject {
     id
