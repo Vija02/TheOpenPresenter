@@ -22,6 +22,7 @@ import {
   getDrivePowerPointType,
 } from "./googleSlides/drivePowerPoint";
 import { createDriveVideoFetcher } from "./googleSlides/driveVideos";
+import { uploadSlidesHtml } from "./googleSlides/htmlMedia";
 import { googleUrl } from "./googleSlides/oauth";
 import { processHtml } from "./googleSlides/processHtml";
 import { extractSlideData } from "./googleSlides/slideData/slideDataExtractor";
@@ -438,7 +439,6 @@ export const createImporters = (
       type: "googleslides",
       presentationId,
       googleConnectionId,
-      html: "",
     };
     loadedPlugin.pluginData.imports[newImport.importId] = newImport;
 
@@ -526,6 +526,12 @@ export const createImporters = (
         log.error({ processedHtml }, "Unable to extract data from slide");
       }
 
+      const htmlMediaName = await uploadSlidesHtml(
+        serverPluginApi,
+        processedHtml,
+        { ...ctx_media, parentMediaIdOrUUID: uploadedPdfMediaId },
+      );
+
       const slideIds = slideData
         ? slideData.slides.map((slide) => slide.slideId)
         : fileNames.map((_, i) => String(i));
@@ -605,7 +611,7 @@ export const createImporters = (
           loadedPlugin.pluginData.imports[
             newImport.importId
           ]! as GoogleSlidesImportData
-        ).html = processedHtml;
+        ).htmlMediaName = htmlMediaName;
         loadedPlugin.pluginData.imports[newImport.importId]!._isFetching =
           false;
 

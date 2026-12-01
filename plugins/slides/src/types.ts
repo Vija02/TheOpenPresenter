@@ -114,8 +114,10 @@ export interface GoogleSlidesImportData extends BaseImportData {
   presentationId: string;
   /** The stored Google connection it was imported with */
   googleConnectionId?: string | null;
-  /** Processed HTML for rendering slides */
-  html: string;
+  /** The embed HTML, as media */
+  htmlMediaName?: string;
+  /** @deprecated Read until `upgrade__v1_3_slides_html_media` moves it */
+  html?: string;
   /** Similar to slideClickCounts but for slide transition duration */
   slideTransitionDurations?: number[];
   /** Similar to slideClickCounts but for each slide's on-click step durations */
