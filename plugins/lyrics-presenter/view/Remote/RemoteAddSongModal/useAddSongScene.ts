@@ -7,6 +7,20 @@ import { usePluginAPI } from "../../pluginApi";
 import { trpc } from "../../trpc";
 import { useSongbookSync } from "../../useSongbookSync";
 
+/** Brings a just-added song into view, once it has rendered */
+const scrollToSong = (songId: string) => {
+  let tries = 0;
+  const look = () => {
+    const el = document.querySelector(`[data-song-id="${songId}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else if (tries++ < 20) {
+      setTimeout(look, 100);
+    }
+  };
+  setTimeout(look, 100);
+};
+
 export const useAddSongScene = () => {
   const pluginApi = usePluginAPI();
   const pluginInfo = pluginApi.scene.useValtioData();
@@ -34,12 +48,14 @@ export const useAddSongScene = () => {
   // Add an already-saved songbook song to the scene (linked)
   const addLinkedSavedSong = useCallback(
     (saved: SavedSong) => {
+      const id = typeidUnboxed();
       pluginInfo.pluginData.songs.push({
         ...saved.song,
-        id: typeidUnboxed(),
+        id,
         songbookId: saved.id,
       });
       recordRecent(saved.id);
+      scrollToSong(id);
     },
     [pluginInfo, recordRecent],
   );
@@ -49,6 +65,7 @@ export const useAddSongScene = () => {
   const addSong = useCallback(
     (song: Song, save: boolean) => {
       pluginInfo.pluginData.songs.push(song);
+      scrollToSong(song.id);
       if (save) {
         void saveToSongbook(song).then((id) => {
           if (!id) return;

@@ -307,6 +307,109 @@ test.describe("Onboarding", () => {
     await expect(welcome).not.toContainText("Sunday");
   });
 
+  test("Cue shows a sample around, then has them add a song", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const e2eCommand = new E2ECommandAPI(page, request);
+    await startOnboarding(page, e2eCommand, testInfo);
+
+    const org = orgFor(testInfo, "cuetour");
+    await createOrganization(page, org.name);
+    await inviteSkipButton(page).click();
+    await page.waitForURL(new RegExp(`/o/${org.slug}`));
+    await closeWelcome(page);
+
+    await page.getByTestId("cue-choose-explore").click();
+    await expect(page.getByTestId("cue-project-ready")).toContainText(
+      "sample service",
+    );
+    await page.getByTestId("cue-open-project").click();
+    await page.waitForURL(new RegExp(`/app/${org.slug}/`));
+
+    await expect(page.getByTestId("cue-welcome")).toContainText(
+      "Welcome to your sample service!",
+    );
+    await page.getByTestId("cue-welcome-next").click();
+    await page.getByTestId("scenes-section").getByText("Bible").click();
+    await page.getByTestId("cue-tour-scenes").getByTestId("cue-next").click();
+
+    await expect(page.getByTestId("cue-try-lyric")).toBeVisible();
+    await page
+      .locator('[data-testid="slide-container"]:not([aria-current])')
+      .first()
+      .click();
+    await expect(page.getByTestId("cue-preview")).toContainText("There it is!");
+    await page.getByTestId("cue-preview").getByTestId("cue-next").click();
+
+    await expect(page.getByTestId("cue-open-add-song")).toBeVisible();
+    await page.getByTestId("ly-toolbar-add-song").click();
+    await expect(page.getByTestId("cue-search-song")).toBeVisible();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Create new song" }).click();
+    await dialog.getByLabel("Title").fill("Cue test song");
+    const editor = dialog
+      .getByTestId("ly-song-editor")
+      .locator('[contenteditable="true"]');
+    await editor.click();
+    await editor.pressSequentially("[Verse 1]\nHello there");
+    const tryAi = page.getByTestId("cue-ai-format");
+    const addSong = page.getByTestId("cue-add-song");
+    await expect(tryAi.or(addSong)).toBeVisible();
+    if (await tryAi.isVisible()) {
+      await page.getByTestId("cue-ai-skip").click();
+    }
+    await expect(addSong).toBeVisible();
+    await dialog.getByRole("button", { name: "Add to list" }).click();
+
+    await expect(page.getByTestId("cue-show-song")).toBeVisible();
+    await page.getByTestId("cue-show-song").getByTestId("cue-next").click();
+    await expect(page.getByTestId("cue-done")).toContainText(
+      "That's the basics!",
+    );
+    await page.getByTestId("cue-done-close").click();
+    await expect(page.getByTestId("cue-done")).toHaveCount(0);
+    await page.waitForLoadState("networkidle");
+    await page.reload();
+    await expect(page.getByTestId("scenes-section")).toBeVisible();
+    await expect(page.getByTestId("cue-welcome")).toHaveCount(0);
+    await expect(page.getByTestId("cue-done")).toHaveCount(0);
+  });
+
+  test("skipping Cue says how to start it again", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const e2eCommand = new E2ECommandAPI(page, request);
+    await startOnboarding(page, e2eCommand, testInfo);
+
+    const org = orgFor(testInfo, "cueskip");
+    await createOrganization(page, org.name);
+    await inviteSkipButton(page).click();
+    await page.waitForURL(new RegExp(`/o/${org.slug}`));
+    await closeWelcome(page);
+
+    await expect(page.getByTestId("getting-started")).toHaveCount(0);
+    await page.getByTestId("cue-skip").click();
+    await expect(page.getByTestId("cue-skipped")).toContainText(
+      "Getting started",
+    );
+    await page
+      .getByTestId("cue-skipped")
+      .getByRole("button", { name: "Got it" })
+      .click();
+    await page.waitForLoadState("networkidle");
+
+    await page.reload();
+    await expect(page.getByTestId("cue-intro")).toHaveCount(0);
+    await page.getByRole("link", { name: "Media" }).click();
+    await page.waitForURL(new RegExp(`/o/${org.slug}/media`));
+    await page.getByTestId("getting-started").click();
+    await page.waitForURL(new RegExp(`/o/${org.slug}$`));
+    await expect(page.getByTestId("cue-intro")).toBeVisible();
+    await expect(page.getByTestId("getting-started")).toHaveCount(0);
+  });
+
   test("skipping the invite step still finishes onboarding", async ({
     page,
     request,

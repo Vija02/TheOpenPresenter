@@ -1,0 +1,8 @@
+mutation MergeOnboardingData($patch: JSON!) {
+  mergeOnboardingData(input: { patch: $patch }) {
+    user {
+      id
+      onboardingData
+    }
+  }
+}

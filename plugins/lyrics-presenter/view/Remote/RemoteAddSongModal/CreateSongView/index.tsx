@@ -48,7 +48,12 @@ export const CreateSongView = () => {
             <span className="text-sm">Save to songbook</span>
           </label>
         )}
-        <Button variant="success" disabled={!newSong} onClick={submit}>
+        <Button
+          variant="success"
+          disabled={!newSong}
+          onClick={submit}
+          data-cue="lyrics-add-song"
+        >
           Add to list
         </Button>
         <Button variant="outline" onClick={close}>

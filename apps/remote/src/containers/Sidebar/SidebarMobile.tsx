@@ -35,7 +35,7 @@ const SidebarMobile = () => {
   return (
     <div className="rt--sidebar-mobile-container">
       <div className="rt--sidebar-mobile-scene-container">
-        <div className="rt--sidebar-mobile-content">
+        <div className="rt--sidebar-mobile-content" data-cue="scenes-list">
           <div className="rt--sidebar-mobile-scene-container">
             {sortBy(Object.entries(data.data), ([, value]) => value.order).map(
               ([id, value]) => {

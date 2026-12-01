@@ -7,6 +7,7 @@ query RemoteBasePlugin($orgSlug: String!, $projectSlug: String!) {
     id
     name
     primaryEmail
+    onboardingData
     organizationMemberships {
       nodes {
         organizationId

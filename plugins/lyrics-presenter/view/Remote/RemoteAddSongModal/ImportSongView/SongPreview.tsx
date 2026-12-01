@@ -25,7 +25,7 @@ export const SongPreview = ({
   const pluginApi = usePluginAPI();
 
   return (
-    <div className="stack-col items-stretch">
+    <div className="stack-col items-stretch" data-cue="lyrics-import-preview">
       <div className="stack-row justify-between items-center w-full gap-2 mb-2">
         <SectionHeading>Preview</SectionHeading>
         <div className="stack-row items-center gap-2">

@@ -77,7 +77,7 @@ export const SearchSong = ({
     <div
       className={cn("w-full gap-2 flex flex-col", hasQuery && "flex-1 min-h-0")}
     >
-      <div className="relative">
+      <div className="relative" data-cue="lyrics-search">
         <Input
           ref={focusElement}
           className="pr-8"
@@ -105,7 +105,14 @@ export const SearchSong = ({
       </div>
 
       {hasQuery && (
-        <div className="flex-1 min-h-0 overflow-y-auto">
+        <div
+          className="flex-1 min-h-0 overflow-y-auto"
+          data-cue={
+            localResults.length + myWorshipListResults.length > 0
+              ? "lyrics-search-results"
+              : undefined
+          }
+        >
           {isSongbookLoading && (
             <div className="stack-col gap-1">
               {Array.from(new Array(8)).map((_, i) => (

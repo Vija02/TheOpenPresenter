@@ -35,6 +35,7 @@ import { Link as WouterLink } from "wouter";
 import { AuthRestrict, SharedLayout, SharedLayoutProps } from "./SharedLayout";
 import { contentMinHeight } from "./SharedLayoutSkeleton";
 import { DrawerShell } from "./Sidebar/DrawerShell";
+import { GettingStarted } from "./Sidebar/GettingStarted";
 import { SidebarItem } from "./Sidebar/SidebarItem";
 import { StandardWidth } from "./StandardWidth";
 
@@ -155,108 +156,112 @@ export function SharedOrgLayout({
 
   const navbar = React.useMemo(
     () => (
-      <div className="w-full md:w-[250px] md:shrink-0 self-stretch border-r border-stroke">
-        <div className="flex items-stretch">
-          <WouterLink
-            href="/org/overview"
-            className="flex items-center flex-shrink-0 hover:bg-surface-primary-hover text-tertiary no-underline hover:no-underline"
-            role="button"
-            aria-label="Back to organization overview"
-          >
-            <IoMdArrowBack className="size-4 cursor-pointer px-3 w-full" />
-          </WouterLink>
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="stack-row p-3 pl-1 overflow-hidden flex-1 hover:bg-surface-primary-hover cursor-pointer text-left text-primary"
-                aria-label="Switch organization"
-              >
-                <Avatar className="size-6">
-                  <AvatarFallback>
-                    {data?.organizationBySlug?.name?.charAt(0)?.toUpperCase() ??
-                      "?"}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="text-ellipsis overflow-hidden whitespace-nowrap flex-1">
-                  {data?.organizationBySlug?.name}
-                </div>
-                <LuChevronsUpDown className="size-3 flex-shrink-0 text-tertiary mr-2" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              className="w-[240px] p-1 z-[100]"
-              hideCloseButton
-              hideArrow
+      <div className="w-full h-full md:h-auto md:w-[250px] md:shrink-0 self-stretch border-r border-stroke flex flex-col">
+        <div>
+          <div className="flex items-stretch">
+            <WouterLink
+              href="/org/overview"
+              className="flex items-center flex-shrink-0 hover:bg-surface-primary-hover text-tertiary no-underline hover:no-underline"
+              role="button"
+              aria-label="Back to organization overview"
             >
-              <OrgSwitcherMenu memberships={memberships} slug={slug} />
-            </PopoverContent>
-          </Popover>
+              <IoMdArrowBack className="size-4 cursor-pointer px-3 w-full" />
+            </WouterLink>
+            <Popover>
+              <PopoverTrigger asChild>
+                <button
+                  type="button"
+                  className="stack-row p-3 pl-1 overflow-hidden flex-1 hover:bg-surface-primary-hover cursor-pointer text-left text-primary"
+                  aria-label="Switch organization"
+                >
+                  <Avatar className="size-6">
+                    <AvatarFallback>
+                      {data?.organizationBySlug?.name
+                        ?.charAt(0)
+                        ?.toUpperCase() ?? "?"}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="text-ellipsis overflow-hidden whitespace-nowrap flex-1">
+                    {data?.organizationBySlug?.name}
+                  </div>
+                  <LuChevronsUpDown className="size-3 flex-shrink-0 text-tertiary mr-2" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-[240px] p-1 z-[100]"
+                hideCloseButton
+                hideArrow
+              >
+                <OrgSwitcherMenu memberships={memberships} slug={slug} />
+              </PopoverContent>
+            </Popover>
+          </div>
+          <div className="border-t border-stroke-disabled"></div>
+          <SidebarItem
+            href={`/o/${slug}`}
+            icon={<PiProjectorScreenChartLight />}
+            name="Projects"
+            exact
+          />
+          <SidebarItem
+            href={`/o/${slug}/screens`}
+            icon={<PiTelevisionSimple />}
+            name="Virtual Screens"
+          />
+          {data?.cloudEnabled && (
+            <SidebarItem
+              href={`/o/${slug}/cloud`}
+              icon={<FaCloud />}
+              name="Cloud"
+              exact
+            />
+          )}
+          <SidebarItem
+            href={`/o/${slug}/media`}
+            icon={<MdPermMedia />}
+            name="Media"
+            exact
+          />
+          {experimentalFeaturesEnabled && (
+            <SidebarItem
+              href={`/o/${slug}/plugins`}
+              icon={<PiPuzzlePiece />}
+              name="Plugins"
+              exact
+            />
+          )}
+          <SidebarItem
+            href={`/o/${slug}/billing`}
+            icon={<MdCreditCard />}
+            name="Billing"
+            exact
+          />
+          <SidebarItem
+            baseUrl={`/o/${slug}/settings`}
+            href={`/o/${slug}/settings/general`}
+            icon={<IoMdSettings />}
+            name="Settings"
+          >
+            <SidebarItem href={`/o/${slug}/settings/general`} name="General" />
+            <SidebarItem href={`/o/${slug}/settings/tags`} name="Tags" />
+            <SidebarItem
+              href={`/o/${slug}/settings/categories`}
+              name="Categories"
+            />
+            <SidebarItem href={`/o/${slug}/settings/fonts`} name="Fonts" />
+            <SidebarItem href={`/o/${slug}/settings/members`} name="Members" />
+            <SidebarItem
+              href={`/o/${slug}/settings/leave`}
+              name="Leave Organization"
+            />
+            <SidebarItem
+              href={`/o/${slug}/settings/delete`}
+              name="Delete Organization"
+            />
+          </SidebarItem>
         </div>
-        <div className="border-t border-stroke-disabled"></div>
-        <SidebarItem
-          href={`/o/${slug}`}
-          icon={<PiProjectorScreenChartLight />}
-          name="Projects"
-          exact
-        />
-        <SidebarItem
-          href={`/o/${slug}/screens`}
-          icon={<PiTelevisionSimple />}
-          name="Virtual Screens"
-        />
-        {data?.cloudEnabled && (
-          <SidebarItem
-            href={`/o/${slug}/cloud`}
-            icon={<FaCloud />}
-            name="Cloud"
-            exact
-          />
-        )}
-        <SidebarItem
-          href={`/o/${slug}/media`}
-          icon={<MdPermMedia />}
-          name="Media"
-          exact
-        />
-        {experimentalFeaturesEnabled && (
-          <SidebarItem
-            href={`/o/${slug}/plugins`}
-            icon={<PiPuzzlePiece />}
-            name="Plugins"
-            exact
-          />
-        )}
-        <SidebarItem
-          href={`/o/${slug}/billing`}
-          icon={<MdCreditCard />}
-          name="Billing"
-          exact
-        />
-        <SidebarItem
-          baseUrl={`/o/${slug}/settings`}
-          href={`/o/${slug}/settings/general`}
-          icon={<IoMdSettings />}
-          name="Settings"
-        >
-          <SidebarItem href={`/o/${slug}/settings/general`} name="General" />
-          <SidebarItem href={`/o/${slug}/settings/tags`} name="Tags" />
-          <SidebarItem
-            href={`/o/${slug}/settings/categories`}
-            name="Categories"
-          />
-          <SidebarItem href={`/o/${slug}/settings/fonts`} name="Fonts" />
-          <SidebarItem href={`/o/${slug}/settings/members`} name="Members" />
-          <SidebarItem
-            href={`/o/${slug}/settings/leave`}
-            name="Leave Organization"
-          />
-          <SidebarItem
-            href={`/o/${slug}/settings/delete`}
-            name="Delete Organization"
-          />
-        </SidebarItem>
+        <GettingStarted slug={slug} />
       </div>
     ),
     [

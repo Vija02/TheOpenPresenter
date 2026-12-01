@@ -1,5 +1,6 @@
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
 import CreateProjectModal from "@/containers/CreateProjectModal";
+import { DashboardCueGuide } from "@/containers/Dashboard/DashboardCueGuide";
 import { FounderWelcome } from "@/containers/Dashboard/FounderWelcome";
 import { HostProjects } from "@/containers/Dashboard/HostProjects";
 import { ProjectCard } from "@/containers/Dashboard/ProjectCard";
@@ -10,6 +11,7 @@ import { noCategoryLabel } from "@/lib/categorySchedule";
 import { useOrganizationSlug } from "@/lib/permissionHooks/organization";
 import {
   CategoryFragment,
+  OrganizationType,
   ProjectFragment,
   useDeleteProjectMutation,
   useOrganizationDashboardIndexPageQuery,
@@ -315,6 +317,16 @@ const OrganizationPage = () => {
             initialCategoryId={initialCategoryId}
           />
         </OverlayToggle>
+        <DashboardCueGuide
+          organizationId={data?.organizationBySlug?.id}
+          organizationSlug={slug}
+          isVenue={
+            data?.organizationBySlug?.organizationType ===
+            OrganizationType.Venue
+          }
+          projectSlugs={projects?.map((p) => p.slug)}
+          refetchProjects={() => query[1]({ requestPolicy: "network-only" })}
+        />
       </FounderWelcome>
     </SharedOrgLayout>
   );

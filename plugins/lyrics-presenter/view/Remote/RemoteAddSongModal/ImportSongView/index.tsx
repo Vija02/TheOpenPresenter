@@ -117,6 +117,7 @@ export const ImportSongView = ({ mwlId }: { mwlId: number }) => {
           variant="success"
           disabled={!mwlSongQuery.data}
           onClick={submit}
+          data-cue="lyrics-add-song"
         >
           Import
         </Button>

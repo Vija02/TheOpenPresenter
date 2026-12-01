@@ -65,6 +65,7 @@ export const ProjectCard = ({
       className="project--project-card group"
       role="group"
       data-testid="project-card"
+      data-project-slug={project.slug}
     >
       <div className="flex items-center gap-2 justify-between sm:justify-start">
         <Link
