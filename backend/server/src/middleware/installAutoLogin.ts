@@ -1,9 +1,10 @@
 import { Express, RequestHandler } from "express";
 
 import { getWebsocketMiddlewares } from "../app";
+import { AUTO_LOGIN_USERNAME } from "../autoLoginUser";
 import { getRootPgPool } from "./installDatabasePools";
 
-const defaultUsername = "autologin";
+const defaultUsername = AUTO_LOGIN_USERNAME;
 const defaultPassword = "autologin_password";
 const defaultEmail = "autologin@theopenpresenter.com";
 

@@ -1066,6 +1066,8 @@ type CloudConnection {
     """The method to use when ordering `CloudSyncRun`."""
     orderBy: [CloudSyncRunsOrderBy!] = [PRIMARY_KEY_ASC]
   ): CloudSyncRunsConnection!
+  cloudUserId: UUID
+  cloudUserName: String
   createdAt: Datetime!
 
   """Reads a single `User` that is related to this `CloudConnection`."""

@@ -10,9 +10,17 @@ import type { TLSSocket } from "tls";
 import WebSocket, { RawData, WebSocketServer } from "ws";
 import * as Y from "yjs";
 
-import { getUpgradeHandlers, getWebsocketMiddlewares } from "../app";
+import {
+  getBeforePoolsCloseActions,
+  getUpgradeHandlers,
+  getWebsocketMiddlewares,
+} from "../app";
 import { hocuspocus } from "../hocuspocusInstance";
 import { serverPluginApi } from "../pluginManager";
+import {
+  ProjectRecorder,
+  isRecordingEnabled,
+} from "../recording/projectRecorder";
 import { withUserPgPool } from "../utils/withUserPgPool";
 import {
   bridgeProjectIfEligible,
@@ -66,6 +74,13 @@ const throttleHeartbeatCanBump = (key: string): boolean => {
 };
 
 export default async function installHocuspocus(app: Express) {
+  const recorder = isRecordingEnabled()
+    ? new ProjectRecorder(getRootPgPool(app))
+    : null;
+  if (recorder) {
+    getBeforePoolsCloseActions(app).push(() => recorder.flushAll());
+  }
+
   hocuspocus.configure({
     name: "Hocuspocus Server",
     onStoreDocument: async (data) => {
@@ -133,27 +148,38 @@ export default async function installHocuspocus(app: Express) {
       if (dbDocument) {
         Y.applyUpdate(data.document, dbDocument);
       }
+
+      // Before plugins load, so their changes are recorded too
+      if (recorder && !row.is_temporary) {
+        void recorder.startRecording(projectId, data.document);
+      }
       /**
        * Handle hooks & everything needed for the Yjs State
        */
       const document = data.document;
       const state = document.getMap() as YState;
 
-      YjsState.handleYjsDocumentLoad({
-        document,
-        documentName: data.documentName,
-        state,
-        serverPluginApi,
-        disposableDocumentManager,
-        organizationId,
-        projectId,
-        onPluginDeleted: (pluginId) => {
-          const mediaHandler = getMediaHandler(app);
-          mediaHandler.unlinkPlugin(pluginId, { projectId });
-        },
-      });
+      try {
+        YjsState.handleYjsDocumentLoad({
+          document,
+          documentName: data.documentName,
+          state,
+          serverPluginApi,
+          disposableDocumentManager,
+          organizationId,
+          projectId,
+          onPluginDeleted: (pluginId) => {
+            const mediaHandler = getMediaHandler(app);
+            mediaHandler.unlinkPlugin(pluginId, { projectId });
+          },
+        });
 
-      await bridgeProjectIfEligible(rootPgPool, projectId, document);
+        await bridgeProjectIfEligible(rootPgPool, projectId, document);
+      } catch (err) {
+        // A failed load is never unloaded, so its recording would run on
+        recorder?.discard(projectId);
+        throw err;
+      }
     },
     // Track how long a renderer stays open
     connected: async (data) => {
@@ -258,6 +284,9 @@ export default async function installHocuspocus(app: Express) {
             );
           });
       }
+    },
+    beforeUnloadDocument: async (data) => {
+      await recorder?.flushForUnload(data.documentName);
     },
     afterUnloadDocument: async (data) => {
       disposableDocumentManager.disposeDocument(data.documentName);
@@ -370,6 +399,7 @@ export default async function installHocuspocus(app: Express) {
             session_id: sessionId,
             screen_guest_session_id: screenGuestSessionId,
             screen_id: screenId,
+            is_cloud_bridge: url.searchParams.get("cloud_bridge") === "1",
           },
         );
 

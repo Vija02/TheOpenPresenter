@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Oj1XRwBPOTLiPWgwQG4eWMvdqLAtLzbFMpRrU4DMe9iJXHtNl5hYq4oslKL9l8Z
+\restrict mNq8ePakb4SyYirrsRFe1vu18BJaanvp1XA3lxuI5gGOZJiYlNbm2CMEbqhuMKx
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -4732,6 +4732,85 @@ CREATE TABLE app_private.organization_lifetime_purchases (
 
 
 --
+-- Name: project_document_checkpoints; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.project_document_checkpoints (
+    id bigint NOT NULL,
+    project_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    upto_update_id bigint,
+    reason text NOT NULL,
+    state bytea NOT NULL,
+    state_hash text NOT NULL,
+    CONSTRAINT project_document_checkpoints_reason_check CHECK ((reason = ANY (ARRAY['load'::text, 'interval'::text, 'unload'::text])))
+);
+
+
+--
+-- Name: TABLE project_document_checkpoints; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON TABLE app_private.project_document_checkpoints IS 'Full document state at a moment, so replays need not start from the beginning. Not synced.';
+
+
+--
+-- Name: project_document_checkpoints_id_seq; Type: SEQUENCE; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.project_document_checkpoints ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME app_private.project_document_checkpoints_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
+-- Name: project_document_updates; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.project_document_updates (
+    id bigint NOT NULL,
+    uid uuid DEFAULT gen_random_uuid() NOT NULL,
+    project_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    origin text DEFAULT 'local'::text NOT NULL,
+    source text NOT NULL,
+    author_user_id uuid,
+    author_screen_id uuid,
+    author_cloud_user_id uuid,
+    author_name text,
+    update bytea NOT NULL,
+    CONSTRAINT project_document_updates_origin_check CHECK ((origin = ANY (ARRAY['local'::text, 'synced'::text]))),
+    CONSTRAINT project_document_updates_source_check CHECK ((source = ANY (ARRAY['connection'::text, 'server'::text])))
+);
+
+
+--
+-- Name: TABLE project_document_updates; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON TABLE app_private.project_document_updates IS 'Every change to a project document, with when and by whom. Replayed on top of a checkpoint.';
+
+
+--
+-- Name: project_document_updates_id_seq; Type: SEQUENCE; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.project_document_updates ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (
+    SEQUENCE NAME app_private.project_document_updates_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1
+);
+
+
+--
 -- Name: renderer_sessions; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -5009,7 +5088,9 @@ CREATE TABLE app_public.cloud_connections (
     sync_all boolean DEFAULT false,
     creator_user_id uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    cloud_user_id uuid,
+    cloud_user_name text
 );
 
 
@@ -5379,6 +5460,30 @@ ALTER TABLE ONLY app_private.organization_lifetime_purchases
 
 ALTER TABLE ONLY app_private.organization_sponsorships
     ADD CONSTRAINT organization_sponsorships_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_document_checkpoints project_document_checkpoints_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_document_checkpoints
+    ADD CONSTRAINT project_document_checkpoints_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_document_updates project_document_updates_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_document_updates
+    ADD CONSTRAINT project_document_updates_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: project_document_updates project_document_updates_uid_key; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_document_updates
+    ADD CONSTRAINT project_document_updates_uid_key UNIQUE (uid);
 
 
 --
@@ -5805,6 +5910,41 @@ CREATE INDEX organization_lifetime_purchases_organization_id_idx ON app_private.
 --
 
 CREATE UNIQUE INDEX organization_sponsorships_one_active_idx ON app_private.organization_sponsorships USING btree (organization_id) WHERE (ended_at IS NULL);
+
+
+--
+-- Name: project_document_checkpoints_project_id_created_at_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX project_document_checkpoints_project_id_created_at_idx ON app_private.project_document_checkpoints USING btree (project_id, created_at);
+
+
+--
+-- Name: project_document_updates_author_screen_id_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX project_document_updates_author_screen_id_idx ON app_private.project_document_updates USING btree (author_screen_id);
+
+
+--
+-- Name: project_document_updates_author_user_id_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX project_document_updates_author_user_id_idx ON app_private.project_document_updates USING btree (author_user_id);
+
+
+--
+-- Name: project_document_updates_project_id_created_at_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX project_document_updates_project_id_created_at_idx ON app_private.project_document_updates USING btree (project_id, created_at);
+
+
+--
+-- Name: project_document_updates_project_id_origin_id_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX project_document_updates_project_id_origin_id_idx ON app_private.project_document_updates USING btree (project_id, origin, id);
 
 
 --
@@ -7040,6 +7180,38 @@ ALTER TABLE ONLY app_private.organization_sponsorships
 
 
 --
+-- Name: project_document_checkpoints project_document_checkpoints_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_document_checkpoints
+    ADD CONSTRAINT project_document_checkpoints_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_document_updates project_document_updates_author_screen_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_document_updates
+    ADD CONSTRAINT project_document_updates_author_screen_id_fkey FOREIGN KEY (author_screen_id) REFERENCES app_public.screens(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_document_updates project_document_updates_author_user_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_document_updates
+    ADD CONSTRAINT project_document_updates_author_user_id_fkey FOREIGN KEY (author_user_id) REFERENCES app_public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: project_document_updates project_document_updates_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_document_updates
+    ADD CONSTRAINT project_document_updates_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
 -- Name: renderer_sessions renderer_sessions_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -7622,6 +7794,18 @@ ALTER TABLE app_private.integration_intents ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE app_private.organization_sponsorships ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_document_checkpoints; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.project_document_checkpoints ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_document_updates; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.project_document_updates ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: sessions; Type: ROW SECURITY; Schema: app_private; Owner: -
@@ -10187,54 +10371,54 @@ GRANT SELECT,DELETE ON TABLE app_public.user_authentications TO theopenpresenter
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: app_hidden; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_hidden GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_hidden GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: app_hidden; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_hidden GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_hidden GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: app_public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: app_public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: -; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS FROM PUBLIC;
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Oj1XRwBPOTLiPWgwQG4eWMvdqLAtLzbFMpRrU4DMe9iJXHtNl5hYq4oslKL9l8Z
+\unrestrict mNq8ePakb4SyYirrsRFe1vu18BJaanvp1XA3lxuI5gGOZJiYlNbm2CMEbqhuMKx
 

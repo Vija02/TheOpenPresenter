@@ -55,6 +55,12 @@ export function makeShutdownActions(): ShutdownAction[] {
     });
   });
 
+  // `docker stop` sends SIGTERM
+  process.once("SIGTERM", () => {
+    process.on("SIGTERM", ignore);
+    gracefulShutdown(() => process.exit(0));
+  });
+
   process.once("exit", () => {
     callShutdownActions();
   });

@@ -1,0 +1,318 @@
+import { Pool } from "pg";
+import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import * as Y from "yjs";
+
+import { TEST_DATABASE_URL, poolFromUrl } from "../../__tests__/helpers";
+import { BRIDGE_ORIGIN } from "../src/middleware/cloudDocumentBridge/protocol";
+import { isProjectRecorded } from "../src/recording/enabled";
+import {
+  ProjectRecorder,
+  authorFromOrigin,
+  groupByAuthor,
+} from "../src/recording/projectRecorder";
+import { rebuildDocumentAt } from "../src/recording/replay";
+
+const ORG_PREFIX = "testprojectrecording";
+
+let pool: Pool;
+let orgId: string;
+let projectId: string;
+
+const query = async (text: string, params: unknown[] = []) =>
+  (await pool.query(text, params)).rows;
+
+const fromConnection = (context: Record<string, unknown>) => ({
+  source: "connection" as const,
+  connection: { context },
+});
+
+const createUser = async (username: string, name: string) => {
+  const [user] = await query(
+    `select * from app_private.really_create_user(
+       username := $1, email := $2, email_is_verified := true,
+       name := $3, avatar_url := null, password := 'aaaaaaaaaaaa')`,
+    [username, `${username}@b.c`, name],
+  );
+  const [session] = await query(
+    `insert into app_private.sessions (user_id) values ($1) returning uuid`,
+    [user.id],
+  );
+  return { userId: user.id as string, sessionId: session.uuid as string };
+};
+
+const updates = () =>
+  query(
+    `select * from app_private.project_document_updates
+      where project_id = $1 order by id`,
+    [projectId],
+  );
+
+const checkpoints = () =>
+  query(
+    `select * from app_private.project_document_checkpoints
+      where project_id = $1 order by id`,
+    [projectId],
+  );
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+beforeAll(() => {
+  pool = poolFromUrl(TEST_DATABASE_URL);
+});
+
+beforeEach(async () => {
+  [{ id: orgId }] = await query(
+    `insert into app_public.organizations (slug, name)
+     values ($1, 'Recording') returning id`,
+    [`${ORG_PREFIX}-${Date.now()}`],
+  );
+  [{ id: projectId }] = await query(
+    `insert into app_public.projects (organization_id, slug, name)
+     values ($1, 'p', 'P') returning id`,
+    [orgId],
+  );
+});
+
+afterEach(async () => {
+  delete process.env.AUTO_LOGIN;
+  await query(`delete from app_public.organizations where slug like $1`, [
+    `${ORG_PREFIX}-%`,
+  ]);
+  await query(
+    `delete from app_public.users where username like 'testrecording%' or username = 'autologin'`,
+  );
+});
+
+describe("authorFromOrigin", () => {
+  it("skips changes recorded on the other side of the bridge", () => {
+    expect(authorFromOrigin(BRIDGE_ORIGIN)).toBeNull();
+    expect(
+      authorFromOrigin(fromConnection({ is_cloud_bridge: true })),
+    ).toBeNull();
+    expect(authorFromOrigin({ source: "redis" })).toBeNull();
+  });
+
+  it("tells people from the server", () => {
+    expect(
+      authorFromOrigin(fromConnection({ session_id: "s", screen_id: null })),
+    ).toEqual({ source: "connection", sessionId: "s", screenId: null });
+    expect(authorFromOrigin({ source: "local" })).toEqual({
+      source: "server",
+      sessionId: null,
+      screenId: null,
+    });
+    expect(authorFromOrigin(null)?.source).toBe("server");
+  });
+});
+
+describe("groupByAuthor", () => {
+  it("merges runs by the same author, keeping the order and content", () => {
+    const doc = new Y.Doc();
+    const captured: Uint8Array[] = [];
+    doc.on("update", (u) => captured.push(u));
+    const text = doc.getText("t");
+    text.insert(0, "a");
+    text.insert(1, "b");
+    text.insert(2, "c");
+
+    const a = { source: "connection" as const, sessionId: "a", screenId: null };
+    const b = { source: "connection" as const, sessionId: "b", screenId: null };
+    const at = (n: number) => new Date(1000 + n);
+    const grouped = groupByAuthor([
+      { update: captured[0]!, createdAt: at(0), author: a },
+      { update: captured[1]!, createdAt: at(1), author: a },
+      { update: captured[2]!, createdAt: at(2), author: b },
+    ]);
+
+    expect(grouped.map((g) => g.author.sessionId)).toEqual(["a", "b"]);
+    expect(grouped[0]!.createdAt).toEqual(at(1));
+
+    const rebuilt = new Y.Doc();
+    grouped.forEach((g) => Y.applyUpdate(rebuilt, g.update));
+    expect(rebuilt.getText("t").toString()).toBe("abc");
+  });
+});
+
+describe("ProjectRecorder", () => {
+  it("records changes with authors and replays them at any moment", async () => {
+    const alice = await createUser("testrecording_a", "Alice");
+    const recorder = new ProjectRecorder(pool);
+
+    const doc = new Y.Doc();
+    const state = doc.getMap<string>();
+    state.set("slide", "intro");
+    await recorder.startRecording(projectId, doc);
+
+    const beforeSongs = new Date();
+    await sleep(20);
+    doc.transact(
+      () => state.set("slide", "song 1"),
+      fromConnection({ session_id: alice.sessionId }),
+    );
+    await recorder.flushAll();
+    await sleep(20);
+    const afterSong1 = new Date();
+    await sleep(20);
+    doc.transact(() => state.set("slide", "song 2"), { source: "local" });
+    doc.transact(() => state.set("other", "x"), BRIDGE_ORIGIN);
+    await recorder.flushAll();
+
+    const rows = await updates();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toMatchObject({
+      source: "connection",
+      author_user_id: alice.userId,
+      origin: "local",
+    });
+    expect(rows[1]).toMatchObject({ source: "server", author_user_id: null });
+
+    const [load] = await checkpoints();
+    expect(load.reason).toBe("load");
+
+    const at = async (time: Date) =>
+      (await rebuildDocumentAt(pool, projectId, time)).getMap().get("slide");
+    expect(await at(beforeSongs)).toBe("intro");
+    expect(await at(afterSong1)).toBe("song 1");
+
+    const now = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(now.getMap().get("slide")).toBe("song 2");
+    expect(now.getMap().get("other")).toBeUndefined();
+  });
+
+  it("merges a burst by one person into one row", async () => {
+    const alice = await createUser("testrecording_a", "Alice");
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    await recorder.startRecording(projectId, doc);
+
+    const text = doc.getText("notes");
+    for (const char of "hello") {
+      doc.transact(
+        () => text.insert(text.length, char),
+        fromConnection({ session_id: alice.sessionId }),
+      );
+    }
+    await recorder.flushAll();
+
+    expect(await updates()).toHaveLength(1);
+    const rebuilt = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(rebuilt.getText("notes").toString()).toBe("hello");
+  });
+
+  it("skips the load checkpoint when nothing changed since the last one", async () => {
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    doc.getMap().set("a", 1);
+    await recorder.startRecording(projectId, doc);
+    await recorder.flushForUnload(projectId);
+    doc.destroy();
+
+    const reopened = new Y.Doc();
+    Y.applyUpdate(reopened, Y.encodeStateAsUpdate(doc));
+    await recorder.startRecording(projectId, reopened);
+
+    expect(await checkpoints()).toHaveLength(1);
+  });
+
+  it("only copies the whole document once changes add up to a real share of it", async () => {
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    const state = doc.getMap<string>();
+    state.set("slides", "x".repeat(200_000));
+    await recorder.startRecording(projectId, doc);
+
+    for (let i = 0; i < 200; i++) {
+      state.set("slide", String(i));
+      await recorder.flushAll();
+    }
+    expect((await checkpoints()).map((c) => c.reason)).toEqual(["load"]);
+
+    state.set("imported", "y".repeat(150_000));
+    await recorder.flushAll();
+    expect((await checkpoints()).map((c) => c.reason)).toEqual([
+      "load",
+      "interval",
+    ]);
+  });
+
+  it("credits the studio's auto-login user to the cloud account", async () => {
+    process.env.AUTO_LOGIN = "1";
+    const studio = await createUser("autologin", "Anonymous");
+    const cloudUserId = "00000000-0000-4000-8000-000000000001";
+    const [{ id: connectionId }] = await query(
+      `insert into app_public.cloud_connections
+         (organization_id, host, session_cookie, session_cookie_expiry,
+          target_organization_slug, cloud_user_id, cloud_user_name)
+       values ($1, 'http://cloud.test', 'session=test',
+               now() + interval '1 day', 'cloudorg', $2, 'Michael')
+       returning id`,
+      [orgId, cloudUserId],
+    );
+    await query(
+      `update app_public.projects set cloud_connection_id = $1 where id = $2`,
+      [connectionId, projectId],
+    );
+
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    await recorder.startRecording(projectId, doc);
+    doc.transact(
+      () => doc.getMap().set("slide", "1"),
+      fromConnection({ session_id: studio.sessionId }),
+    );
+    await recorder.flushAll();
+
+    expect((await updates())[0]).toMatchObject({
+      author_user_id: studio.userId,
+      author_cloud_user_id: cloudUserId,
+      author_name: "Michael",
+    });
+  });
+});
+
+describe("load checkpoint", () => {
+  it("holds the document as loaded, dated before edits made while starting", async () => {
+    const alice = await createUser("testrecording_a", "Alice");
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    doc.getMap<string>().set("slide", "intro");
+
+    const started = recorder.startRecording(projectId, doc);
+    // Edited before the recorder has heard back from the database
+    await sleep(5);
+    doc.transact(
+      () => doc.getMap<string>().set("slide", "song 1"),
+      fromConnection({ session_id: alice.sessionId }),
+    );
+    // Flushed before the start query is back: still written after it
+    const flushed = recorder.flushAll();
+    await started;
+    await flushed;
+
+    const [load] = await checkpoints();
+    const [edit] = await updates();
+    expect(load.created_at.getTime()).toBeLessThan(edit.created_at.getTime());
+    expect(load.upto_update_id).toBeNull();
+
+    const justBeforeEdit = new Date(edit.created_at.getTime() - 1);
+    const before = await rebuildDocumentAt(pool, projectId, justBeforeEdit);
+    expect(before.getMap().get("slide")).toBe("intro");
+    const after = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(after.getMap().get("slide")).toBe("song 1");
+  });
+
+  it("keeps nothing more from a load that failed", async () => {
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    const started = recorder.startRecording(projectId, doc);
+    expect(isProjectRecorded(projectId)).toBe(true);
+
+    recorder.discard(projectId);
+    doc.getMap().set("slide", "1");
+    await started;
+    await recorder.flushAll();
+
+    expect(isProjectRecorded(projectId)).toBe(false);
+    expect(await updates()).toHaveLength(0);
+  });
+});

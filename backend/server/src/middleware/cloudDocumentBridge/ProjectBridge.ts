@@ -15,6 +15,7 @@ import {
 } from "y-protocols/awareness";
 import * as Y from "yjs";
 
+import { isProjectRecorded } from "../../recording/enabled";
 import { BRIDGE_ORIGIN, isEcho, isEmptyUpdate } from "./protocol";
 
 /**
@@ -71,6 +72,8 @@ export class ProjectBridge {
   constructor(private readonly options: BridgeOptions) {}
 
   private setStatus(status: BridgeStatus, detail?: string) {
+    // Tearing down fires a last disconnect
+    if (this.destroyed) return;
     if (this.status === status) return;
     this.status = status;
     this.options.onStatus?.(status, detail);
@@ -79,8 +82,13 @@ export class ProjectBridge {
   start(): void {
     const { host, sessionCookie, remoteProjectId, localDoc } = this.options;
 
+    // Tells the cloud not to record what's recorded here
+    const url = new URL(cloud.websocketUrl(host));
+    if (isProjectRecorded(localDoc.name)) {
+      url.searchParams.set("cloud_bridge", "1");
+    }
     this.socket = new HocuspocusProviderWebsocket({
-      url: cloud.websocketUrl(host),
+      url: url.toString(),
       WebSocketPolyfill: cloud.websocketWithCookie(sessionCookie, host),
     });
 
