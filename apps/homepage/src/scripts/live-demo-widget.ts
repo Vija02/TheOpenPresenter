@@ -77,6 +77,16 @@ function initWidgets() {
         onScroll();
       }
 
+      // On phones the widget stays hidden (via CSS) until the visitor scrolls,
+      // so the hero isn't crowded with orange on first view.
+      const onRevealScroll = () => {
+        if (window.scrollY < OPEN_AT()) return;
+        window.removeEventListener("scroll", onRevealScroll);
+        widget.dataset.revealed = "";
+      };
+      window.addEventListener("scroll", onRevealScroll, { passive: true });
+      onRevealScroll();
+
       // Collapsed is the initial state; render it without animating in.
       bubble.classList.remove(...HIDDEN);
     });

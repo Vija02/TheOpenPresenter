@@ -20,7 +20,7 @@ const { instance, openOnScroll = false } = Astro.props;
   data-live-demo-widget
   data-live-demo-instance={instance}
   data-widget-open-on-scroll={openOnScroll ? "true" : "false"}
-  class="fixed z-40 bottom-4 right-4 sm:bottom-6 sm:right-6 print:hidden"
+  class="fixed z-40 bottom-4 right-4 sm:bottom-6 sm:right-6 print:hidden transition-all duration-300 ease-out motion-reduce:transition-none max-sm:not-data-revealed:opacity-0 max-sm:not-data-revealed:translate-y-3 max-sm:not-data-revealed:pointer-events-none"
 >
   <!-- Expanded panel. Hidden until the bubble is clicked (or the optional
        scroll trigger fires). -->
