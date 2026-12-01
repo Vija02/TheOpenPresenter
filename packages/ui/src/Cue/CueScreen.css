@@ -1,0 +1,71 @@
+@reference "@repo/tailwind-config/index.css";
+
+@layer base {
+  .ui--dialog-popup.ui--cue-screen {
+    @apply h-dvh max-h-none rounded-none border-0 shadow-none;
+    @apply md:h-auto md:max-h-[92dvh] md:rounded-lg md:border md:shadow-xl;
+    @apply items-center overflow-y-auto px-4 pt-10 pb-6 md:px-10;
+  }
+
+  .ui--cue-screen__main {
+    @apply flex w-full max-w-md flex-1 flex-col items-center justify-center gap-3 text-center;
+  }
+
+  .ui--cue-screen__hero {
+    @apply flex flex-col items-center pb-3;
+    animation: ui--cue-pop 450ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+  }
+
+  .ui--cue-screen__title {
+    @apply text-2xl font-extrabold leading-tight md:text-3xl;
+  }
+
+  .ui--cue-screen__text {
+    @apply text-secondary text-base leading-relaxed md:text-lg;
+  }
+
+  /* Stays in reach when the choices run long */
+  .ui--cue-screen__actions {
+    @apply sticky -bottom-6 -mb-6 flex w-full max-w-md flex-col items-stretch gap-2 bg-surface-primary pt-4 pb-6;
+  }
+
+  /* Over the button's own size utilities */
+  .ui--cue-screen__actions > .ui--button {
+    @apply h-12! text-base! font-bold!;
+  }
+
+  .ui--cue-choice {
+    @apply flex w-full cursor-pointer items-center gap-4 rounded-md border-2 border-stroke border-b-4 bg-surface-primary p-4 text-left;
+    @apply transition-colors hover:border-accent hover:bg-surface-primary-hover;
+    @apply active:translate-y-px active:border-b-2 disabled:cursor-default;
+  }
+
+  .ui--cue-choice + .ui--cue-choice {
+    @apply mt-3;
+  }
+
+  .ui--cue-choice--busy {
+    @apply border-accent animate-pulse;
+  }
+
+  .ui--cue-choice__icon {
+    @apply grid size-12 shrink-0 place-items-center rounded-lg bg-surface-secondary text-2xl;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui--cue-screen__hero {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ui--cue-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6) translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

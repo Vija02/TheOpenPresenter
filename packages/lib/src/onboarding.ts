@@ -8,6 +8,23 @@ export const organizationKinds = [
 ] as const;
 export type OrganizationKind = (typeof organizationKinds)[number];
 
+export const guideSteps = [
+  "intro",
+  "openProject",
+  "welcome",
+  "useCase",
+  "addContent",
+  "showSong",
+  "tourScenes",
+  "tryLyric",
+  "showPreview",
+  "showPresent",
+  "done",
+] as const;
+export type GuideStep = (typeof guideSteps)[number];
+export const guideModes = ["explore", "prepare"] as const;
+export type GuideMode = (typeof guideModes)[number];
+
 /** Persisted to `users.onboarding_data` */
 export type OnboardingData = {
   organizationType?: OrganizationType;
@@ -17,6 +34,18 @@ export type OnboardingData = {
   completedAt?: string;
   skippedOrganization?: boolean;
   welcomeSeenAt?: string;
+
+  sampleOpenedAt?: string;
+  lyricShownAt?: string;
+  songAddedAt?: string;
+
+  guideStep?: GuideStep;
+  guideSkippedAt?: string;
+  guideDoneAt?: string;
+  guideUseCase?: string;
+  guideMode?: GuideMode;
+  /** The project Cue made, so the rest only shows there */
+  guideProjectSlug?: string;
 
   /** From the browser; for sending emails at the right local time and language */
   timeZone?: string;
@@ -47,6 +76,15 @@ export const parseOnboardingData = (value: unknown): OnboardingData => {
     completedAt: str(data.completedAt),
     skippedOrganization: data.skippedOrganization === true,
     welcomeSeenAt: str(data.welcomeSeenAt),
+    sampleOpenedAt: str(data.sampleOpenedAt),
+    lyricShownAt: str(data.lyricShownAt),
+    songAddedAt: str(data.songAddedAt),
+    guideStep: oneOf(guideSteps, data.guideStep),
+    guideSkippedAt: str(data.guideSkippedAt),
+    guideDoneAt: str(data.guideDoneAt),
+    guideUseCase: str(data.guideUseCase),
+    guideMode: oneOf(guideModes, data.guideMode),
+    guideProjectSlug: str(data.guideProjectSlug),
 
     timeZone: str(data.timeZone, 64),
     locale: str(data.locale, 35),
@@ -90,3 +128,19 @@ export const detectLocaleInfo = (): Pick<
     regionOf(languages[0] ?? "", true);
   return { timeZone, locale: languages[0], country };
 };
+
+/** Starts Cue over. Saving "" clears a key */
+export const restartGuidePatch = {
+  guideStep: "intro",
+  guideSkippedAt: "",
+  guideDoneAt: "",
+  guideMode: "",
+  guideProjectSlug: "",
+} as unknown as Partial<OnboardingData>;
+
+/** Cue's walkthrough runs once onboarding and the founder's note are done */
+export const isGuideActive = (data: OnboardingData) =>
+  !!data.completedAt &&
+  !!data.welcomeSeenAt &&
+  !data.guideSkippedAt &&
+  !data.guideDoneAt;

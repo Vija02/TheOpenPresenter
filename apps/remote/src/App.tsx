@@ -15,6 +15,7 @@ import { Route, Switch, useParams } from "wouter";
 
 import "./App.css";
 import CentralContainer from "./containers/CentralContainer";
+import { ProjectCueGuide } from "./containers/CueGuide/ProjectCueGuide";
 import { OrganizationFonts } from "./containers/Fonts/OrganizationFonts";
 import { GuestControlGuard } from "./containers/GuestControlGuard";
 import { PresentHereHost } from "./containers/Sidebar/PresentButton";
@@ -86,6 +87,7 @@ const Inner = () => {
       <CentralContainer />
       <PresentHereHost />
       <OrganizationFonts />
+      <ProjectCueGuide />
     </div>
   );
 };

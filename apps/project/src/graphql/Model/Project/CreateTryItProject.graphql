@@ -1,0 +1,6 @@
+mutation CreateTryItProject($organizationId: UUID!, $slug: String!) {
+  createTryItProject(input: { organizationId: $organizationId, slug: $slug }) {
+    projectId
+    projectSlug
+  }
+}

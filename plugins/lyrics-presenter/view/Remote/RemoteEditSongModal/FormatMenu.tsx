@@ -194,6 +194,8 @@ export const FormatMenu = ({
             className="rounded-r-none"
             disabled={isDisabled}
             onClick={() => void formatWithAi()}
+            data-cue="lyrics-ai-format"
+            aria-busy={isStreaming}
           >
             <FaWandMagicSparkles />
             {isStreaming ? (

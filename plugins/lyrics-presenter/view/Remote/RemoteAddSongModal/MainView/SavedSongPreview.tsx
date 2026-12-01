@@ -63,6 +63,7 @@ export const SavedSongPreview = ({
             variant="success"
             onClick={submit}
             className="shrink-0"
+            data-cue="lyrics-add-song"
           >
             Add to list
           </Button>

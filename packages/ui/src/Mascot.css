@@ -1,0 +1,62 @@
+@reference "@repo/tailwind-config/index.css";
+
+@layer base {
+  .ui--mascot-bob {
+    animation: ui--mascot-bob 3.2s ease-in-out infinite;
+  }
+
+  .ui--mascot-wave {
+    animation: ui--mascot-wave 1.2s ease-in-out 0.35s;
+    transform-box: view-box;
+  }
+
+  .ui--mascot-blink {
+    animation: ui--mascot-blink 4.5s infinite;
+    transform-origin: center;
+    transform-box: fill-box;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui--mascot-bob,
+    .ui--mascot-wave,
+    .ui--mascot-blink {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ui--mascot-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes ui--mascot-wave {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  20%,
+  60% {
+    transform: rotate(-22deg);
+  }
+  40%,
+  80% {
+    transform: rotate(6deg);
+  }
+}
+
+@keyframes ui--mascot-blink {
+  0%,
+  94%,
+  100% {
+    transform: scaleY(1);
+  }
+  97% {
+    transform: scaleY(0.1);
+  }
+}

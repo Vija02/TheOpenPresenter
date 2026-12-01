@@ -1,0 +1,57 @@
+@reference "@repo/tailwind-config/index.css";
+
+@layer base {
+  .ui--cue-dim,
+  .ui--cue-ring,
+  .ui--cue-halo {
+    @apply pointer-events-none fixed;
+    z-index: 9999;
+  }
+
+  .ui--cue-dim {
+    box-shadow: 0 0 0 300vmax rgb(0 0 0 / 0.55);
+    animation: ui--cue-fade-in 200ms ease-out;
+  }
+
+  .ui--cue-blocker {
+    @apply pointer-events-auto fixed;
+    z-index: 9999;
+  }
+
+  .ui--cue-ring {
+    border: 3px solid #fbbf4a;
+  }
+
+  .ui--cue-halo {
+    animation: ui--cue-pulse 2s ease-out infinite;
+  }
+
+  .ui--cue-spot-bubble {
+    @apply fixed pointer-events-auto;
+    z-index: 10000;
+    animation: ui--cue-fade-in 200ms ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui--cue-dim,
+    .ui--cue-halo,
+    .ui--cue-spot-bubble {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ui--cue-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(251 191 74 / 0.6);
+  }
+  100% {
+    box-shadow: 0 0 0 10px rgb(251 191 74 / 0);
+  }
+}
+
+@keyframes ui--cue-fade-in {
+  from {
+    opacity: 0;
+  }
+}
