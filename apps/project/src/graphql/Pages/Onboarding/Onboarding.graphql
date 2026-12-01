@@ -22,6 +22,7 @@ query OnboardingPage {
           name
           slug
           organizationType
+          isPractice
         }
       }
     }

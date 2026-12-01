@@ -1,0 +1,8 @@
+mutation EnsurePracticeOrganization {
+  ensurePracticeOrganization(input: {}) {
+    organization {
+      id
+      slug
+    }
+  }
+}

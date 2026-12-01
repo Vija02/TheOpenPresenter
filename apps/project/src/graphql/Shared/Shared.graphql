@@ -26,6 +26,7 @@ fragment SharedLayout_User on User {
         id
         name
         slug
+        isPractice
       }
     }
   }

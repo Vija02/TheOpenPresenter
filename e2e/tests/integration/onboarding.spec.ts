@@ -248,7 +248,25 @@ test.describe("Onboarding", () => {
 
     await page.waitForURL(new RegExp(`/o/${org.slug}`));
     await closeWelcome(page);
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(page.getByTestId("cue-intro")).toBeVisible();
+  });
+
+  test("creating an organization also makes one practice space", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const e2eCommand = new E2ECommandAPI(page, request);
+    await startOnboarding(page, e2eCommand, testInfo);
+
+    const org = orgFor(testInfo, "practice");
+    await createOrganization(page, org.name);
+    await inviteBackButton(page).click();
+    await churchSkipBottom(page).click();
+    await page.waitForURL(/\/o\/practice-space-/);
+
+    await page.goto("/org/overview");
+    await expect(page.getByText(org.name)).toBeVisible();
+    await expect(page.getByText("Practice space")).toHaveCount(1);
   });
 
   test("invite step can go back to the find step", async ({
@@ -286,7 +304,7 @@ test.describe("Onboarding", () => {
     await page.waitForLoadState("networkidle");
 
     await page.reload();
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(page.getByTestId("cue-intro")).toBeVisible();
     await expect(welcome).toHaveCount(0);
   });
 
@@ -424,7 +442,7 @@ test.describe("Onboarding", () => {
 
     await page.waitForURL(new RegExp(`/o/${org.slug}`));
     await closeWelcome(page);
-    await expect(page.getByRole("heading", { name: "Projects" })).toBeVisible();
+    await expect(page.getByTestId("cue-intro")).toBeVisible();
   });
 
   test("finished onboarding is not shown again", async ({
@@ -447,9 +465,23 @@ test.describe("Onboarding", () => {
     await expect(churchStep(page)).toHaveCount(0);
   });
 
+  test("skipping makes a church space, even after picking non-religious", async ({
+    page,
+    request,
+  }, testInfo) => {
+    const e2eCommand = new E2ECommandAPI(page, request);
+    await startOnboarding(page, e2eCommand, testInfo, { kind: "venue" });
+
+    await churchSkipBottom(page).click();
+    await page.waitForURL(/\/o\/practice-space-/);
+    await expect(page.getByTestId("setup-welcome")).toContainText(
+      "your first Sunday",
+    );
+  });
+
   test.describe("Skipping the church step", () => {
     // Both skip buttons run the same handler, so both must land on the
-    // dashboard rather than the invite step: a personal space has no team to
+    // dashboard rather than the invite step: a practice space has no team to
     // invite anyone to.
     for (const [label, locator] of [
       ["next to create", churchSkipInline],
@@ -470,12 +502,10 @@ test.describe("Onboarding", () => {
 
         await locator(page).click();
 
-        // The personal space is named after the user.
-        await page.waitForURL(new RegExp(`/o/${usernameFor(testInfo)}-space-`));
+        // Skipping lands in their practice space
+        await page.waitForURL(/\/o\/practice-space-/);
         await closeWelcome(page);
-        await expect(
-          page.getByRole("heading", { name: "Projects" }),
-        ).toBeVisible();
+        await expect(page.getByTestId("cue-intro")).toBeVisible();
         await expect(inviteStep(page)).toHaveCount(0);
       });
     }
