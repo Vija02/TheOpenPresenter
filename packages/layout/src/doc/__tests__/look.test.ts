@@ -87,7 +87,9 @@ describe("resolvePluginLook", () => {
     expect(name("slides")).toBe("built-in");
     expect(name("timer")).toBeUndefined();
     expect(rootLookKey(projectLooks, "confidence-2")).toBe("confidence");
-    expect(newProjectLookKey(projectLooks, "confidence")).toBe("confidence-3");
+    const key = newProjectLookKey(projectLooks, "confidence");
+    expect(key).toMatch(/^confidence-[a-z0-9]+$/);
+    expect(projectLooks).not.toHaveProperty(key);
   });
 
   it("stops on a look that is its own base", () => {

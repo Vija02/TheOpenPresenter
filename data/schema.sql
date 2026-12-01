@@ -1882,6 +1882,28 @@ $$;
 
 
 --
+-- Name: tg_organization_looks__notify(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_organization_looks__notify() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  perform pg_notify(
+    'organization_looks',
+    json_build_object(
+      'organizationId', NEW.organization_id,
+      'key', NEW.key,
+      'projectId', nullif(current_setting('app.look_source_project', true), '')
+    )::text
+  );
+  return null;
+end;
+$$;
+
+
+--
 -- Name: tg_organizations__create_default_category(); Type: FUNCTION; Schema: app_private; Owner: -
 --
 
@@ -2839,6 +2861,34 @@ begin
   end if;
 end;
 $$;
+
+
+--
+-- Name: delete_organization_look(uuid, text); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.delete_organization_look(organization_id uuid, key text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+#variable_conflict use_column
+begin
+  if not (delete_organization_look.organization_id in (select app_public.current_user_member_organization_ids())) then
+    raise exception 'Only members can delete looks' using errcode = 'DNIED';
+  end if;
+
+  insert into app_public.organization_looks (organization_id, key, look, deleted_at)
+  values (delete_organization_look.organization_id, delete_organization_look.key, '{}', now())
+  on conflict (organization_id, key) do update set deleted_at = now();
+end;
+$$;
+
+
+--
+-- Name: FUNCTION delete_organization_look(organization_id uuid, key text); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) IS 'Deletes a look from every project in the organization.';
 
 
 --
@@ -4058,6 +4108,37 @@ COMMENT ON FUNCTION app_public.resend_email_verification_code(email_id uuid) IS 
 
 
 --
+-- Name: save_organization_look(uuid, text, jsonb, uuid); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid DEFAULT NULL::uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+#variable_conflict use_column
+begin
+  if not (save_organization_look.organization_id in (select app_public.current_user_member_organization_ids())) then
+    raise exception 'Only members can change looks' using errcode = 'DNIED';
+  end if;
+
+  perform set_config('app.look_source_project', coalesce(save_organization_look.project_id::text, ''), true);
+  insert into app_public.organization_looks (organization_id, key, look)
+  values (save_organization_look.organization_id, save_organization_look.key, save_organization_look.look)
+  on conflict (organization_id, key) do update set look = excluded.look
+  where organization_looks.deleted_at is null;
+  perform set_config('app.look_source_project', '', true);
+end;
+$$;
+
+
+--
+-- Name: FUNCTION save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid) IS 'Saves a look for every project in the organization. `project_id` is the project it was edited in, which already has it.';
+
+
+--
 -- Name: screen_by_code(text); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4146,10 +4227,10 @@ Subscribe or unsubscribe using the link from an email, without logging in.';
 
 
 --
--- Name: set_existing_project_to_screen(uuid, uuid); Type: FUNCTION; Schema: app_public; Owner: -
+-- Name: set_existing_project_to_screen(uuid, uuid, text); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
-CREATE FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid DEFAULT NULL::uuid) RETURNS app_public.screens
+CREATE FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid DEFAULT NULL::uuid, renderer_id text DEFAULT NULL::text) RETURNS app_public.screens
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
@@ -4176,14 +4257,26 @@ begin
     end if;
   end if;
 
-  update app_public.screens
-  set current_project_id = project_id
-  where id = screen_id
+  update app_public.screens s
+  set current_project_id = project_id,
+    current_renderer_id = case
+      when nullif(renderer_id, '') is not null then renderer_id
+      when project_id is not distinct from s.current_project_id then s.current_renderer_id
+      else '1'
+    end
+  where s.id = screen_id
   returning * into result;
 
   return result;
 end;
 $$;
+
+
+--
+-- Name: FUNCTION set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) IS 'Shows a project on a screen. With `renderer_id`, also picks which output; otherwise a new project starts on Main.';
 
 
 --
@@ -5294,6 +5387,42 @@ CREATE TABLE app_public.organization_join_requests (
 
 
 --
+-- Name: organization_looks; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.organization_looks (
+    organization_id uuid NOT NULL,
+    key text NOT NULL,
+    look jsonb NOT NULL,
+    deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT organization_looks_look_check CHECK ((jsonb_typeof(look) = 'object'::text))
+);
+
+
+--
+-- Name: TABLE organization_looks; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON TABLE app_public.organization_looks IS 'An organization''s looks, copied into each project by the server.';
+
+
+--
+-- Name: COLUMN organization_looks.look; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organization_looks.look IS 'As in a project''s `state.looks`.';
+
+
+--
+-- Name: COLUMN organization_looks.deleted_at; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organization_looks.deleted_at IS 'Kept, so projects opened later drop their copy.';
+
+
+--
 -- Name: project_medias; Type: TABLE; Schema: app_public; Owner: -
 --
 
@@ -5729,6 +5858,14 @@ ALTER TABLE ONLY app_public.organization_join_requests
 
 ALTER TABLE ONLY app_public.organization_join_requests
     ADD CONSTRAINT organization_join_requests_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: organization_looks organization_looks_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.organization_looks
+    ADD CONSTRAINT organization_looks_pkey PRIMARY KEY (organization_id, key);
 
 
 --
@@ -6797,6 +6934,13 @@ CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.medias FOR 
 
 
 --
+-- Name: organization_looks _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.organization_looks FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
+
+
+--
 -- Name: project_tags _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -7186,6 +7330,13 @@ CREATE TRIGGER _900_cloud_sync_hint_update AFTER UPDATE ON app_public.medias FOR
 --
 
 CREATE TRIGGER _900_cloud_sync_hint_update AFTER UPDATE ON app_public.projects FOR EACH ROW WHEN ((((((old.name IS DISTINCT FROM new.name) OR (old.target_date IS DISTINCT FROM new.target_date)) OR (old.target_time IS DISTINCT FROM new.target_time)) OR (old.category_id IS DISTINCT FROM new.category_id)) OR (old.is_temporary IS DISTINCT FROM new.is_temporary))) EXECUTE FUNCTION app_private.tg__cloud_sync_hint('organization_id');
+
+
+--
+-- Name: organization_looks _900_notify; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _900_notify AFTER INSERT OR UPDATE ON app_public.organization_looks FOR EACH ROW EXECUTE FUNCTION app_private.tg_organization_looks__notify();
 
 
 --
@@ -7648,6 +7799,14 @@ ALTER TABLE ONLY app_public.organization_join_requests
 
 ALTER TABLE ONLY app_public.organization_join_requests
     ADD CONSTRAINT organization_join_requests_user_id_fkey FOREIGN KEY (user_id) REFERENCES app_public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: organization_looks organization_looks_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.organization_looks
+    ADD CONSTRAINT organization_looks_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
 
 
 --
@@ -8232,6 +8391,12 @@ ALTER TABLE app_public.organization_invitations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_public.organization_join_requests ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: organization_looks; Type: ROW SECURITY; Schema: app_public; Owner: -
+--
+
+ALTER TABLE app_public.organization_looks ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: organization_memberships; Type: ROW SECURITY; Schema: app_public; Owner: -
 --
 
@@ -8467,6 +8632,13 @@ CREATE POLICY select_own ON app_public.organization_active_devices FOR SELECT US
 --
 
 CREATE POLICY select_own ON app_public.organization_client_plugins FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: organization_looks select_own; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY select_own ON app_public.organization_looks FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
 
 
 --
@@ -9103,6 +9275,13 @@ REVOKE ALL ON FUNCTION app_private.tg_media_dependencies__forbid_if_medias_withi
 
 
 --
+-- Name: FUNCTION tg_organization_looks__notify(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_organization_looks__notify() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION tg_organizations__create_default_category(); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -9438,6 +9617,14 @@ GRANT ALL ON FUNCTION app_public.current_user_member_organization_ids() TO theop
 
 REVOKE ALL ON FUNCTION app_public.delete_organization(organization_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.delete_organization(organization_id uuid) TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION delete_organization_look(organization_id uuid, key text); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) TO theopenpresenter_visitor;
 
 
 --
@@ -9894,6 +10081,14 @@ GRANT ALL ON FUNCTION app_public.resend_email_verification_code(email_id uuid) T
 
 
 --
+-- Name: FUNCTION save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid) TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION screen_by_code(p_code text); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -9918,11 +10113,11 @@ GRANT ALL ON FUNCTION app_public.set_email_subscription_by_token(token text, cat
 
 
 --
--- Name: FUNCTION set_existing_project_to_screen(screen_id uuid, project_id uuid); Type: ACL; Schema: app_public; Owner: -
+-- Name: FUNCTION set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text); Type: ACL; Schema: app_public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid) TO theopenpresenter_visitor;
+REVOKE ALL ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) TO theopenpresenter_visitor;
 
 
 --
@@ -10339,6 +10534,13 @@ GRANT INSERT(enabled),UPDATE(enabled) ON TABLE app_public.organization_client_pl
 --
 
 GRANT SELECT ON TABLE app_public.organization_join_requests TO theopenpresenter_visitor;
+
+
+--
+-- Name: TABLE organization_looks; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT ON TABLE app_public.organization_looks TO theopenpresenter_visitor;
 
 
 --

@@ -1,6 +1,8 @@
 import "@fontsource-variable/inter";
 import "@fontsource-variable/source-sans-3";
+import "@repo/layout/editor/css";
 import "@repo/media-picker/client/css";
+import "@repo/layout/looks/css";
 import { captureException } from "@repo/observability/initAnalytics";
 import { ErrorAlert } from "@repo/ui";
 import "@repo/ui/css";

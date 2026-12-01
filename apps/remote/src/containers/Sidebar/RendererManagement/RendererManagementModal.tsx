@@ -27,6 +27,7 @@ import { VscAdd } from "react-icons/vsc";
 import LayoutEditorModal from "./Layout/LayoutEditorModal";
 import LookEditorModal from "./Layout/LookEditorModal";
 import LooksModal from "./Looks/LooksModal";
+import { RemoteLooksProvider } from "./Looks/RemoteLooksProvider";
 import OutputRow from "./OutputRow";
 import { OUTPUT_KINDS, OutputKind, uniqueName } from "./outputKinds";
 import { useOutputs } from "./useOutputs";
@@ -124,28 +125,33 @@ const RendererManagementModal = () => {
 
   if (lookEditor) {
     return (
-      <LookEditorModal
-        isOpen={isOpen ?? false}
-        lookKey={lookEditor.lookKey}
-        pluginName={lookEditor.pluginName}
-        onClose={() => setLookEditor(null)}
-      />
+      <RemoteLooksProvider outputs={outputs}>
+        <LookEditorModal
+          isOpen={isOpen ?? false}
+          lookKey={lookEditor.lookKey}
+          pluginName={lookEditor.pluginName}
+          onClose={() => setLookEditor(null)}
+        />
+      </RemoteLooksProvider>
     );
   }
 
   if (showLooks) {
     return (
-      <LooksModal
-        isOpen={isOpen ?? false}
+      <RemoteLooksProvider
         outputs={outputs}
-        selectedKey={selectedLookKey}
-        onSelect={setSelectedLookKey}
         onEditLook={(lookKey, pluginName) =>
           setLookEditor({ lookKey, pluginName })
         }
-        onBack={() => setShowLooks(false)}
-        onDone={() => onToggle?.()}
-      />
+      >
+        <LooksModal
+          isOpen={isOpen ?? false}
+          selectedKey={selectedLookKey}
+          onSelect={setSelectedLookKey}
+          onBack={() => setShowLooks(false)}
+          onDone={() => onToggle?.()}
+        />
+      </RemoteLooksProvider>
     );
   }
 
@@ -160,108 +166,110 @@ const RendererManagementModal = () => {
   }
 
   return (
-    <Dialog open={isOpen ?? false} onOpenChange={onToggle ?? (() => {})}>
-      <DialogContent size="3xl">
-        <DialogHeader className="px-3 pt-4 sm:px-6 sm:pt-6">
-          <DialogTitle>Outputs</DialogTitle>
-          <p className="text-sm text-secondary">
-            Each output is a type of view you can show on a display
-          </p>
-        </DialogHeader>
-        <DialogBody className="px-3 sm:px-6">
-          <div className="flex flex-col gap-3 py-2">
-            <ul className="flex flex-col gap-2" aria-label="Outputs">
-              {outputIds.map((outputId) => (
-                <OutputRow
-                  key={outputId}
-                  outputId={outputId}
-                  output={outputs[outputId]!}
-                  isExpanded={expandedId === outputId}
-                  onToggle={() =>
-                    setExpandedId((current) =>
-                      current === outputId ? null : outputId,
-                    )
-                  }
-                  autoFocusName={justAddedId === outputId}
-                  onEditLayout={setLayoutEditorOutputId}
-                  onManageLooks={(lookKey) => {
-                    setSelectedLookKey(lookKey ?? null);
-                    setShowLooks(true);
-                  }}
-                />
-              ))}
-            </ul>
+    <RemoteLooksProvider outputs={outputs}>
+      <Dialog open={isOpen ?? false} onOpenChange={onToggle ?? (() => {})}>
+        <DialogContent size="3xl">
+          <DialogHeader className="px-3 pt-4 sm:px-6 sm:pt-6">
+            <DialogTitle>Outputs</DialogTitle>
+            <p className="text-sm text-secondary">
+              Each output is a type of view you can show on a display
+            </p>
+          </DialogHeader>
+          <DialogBody className="px-3 sm:px-6">
+            <div className="flex flex-col gap-3 py-2">
+              <ul className="flex flex-col gap-2" aria-label="Outputs">
+                {outputIds.map((outputId) => (
+                  <OutputRow
+                    key={outputId}
+                    outputId={outputId}
+                    output={outputs[outputId]!}
+                    isExpanded={expandedId === outputId}
+                    onToggle={() =>
+                      setExpandedId((current) =>
+                        current === outputId ? null : outputId,
+                      )
+                    }
+                    autoFocusName={justAddedId === outputId}
+                    onEditLayout={setLayoutEditorOutputId}
+                    onManageLooks={(lookKey) => {
+                      setSelectedLookKey(lookKey ?? null);
+                      setShowLooks(true);
+                    }}
+                  />
+                ))}
+              </ul>
 
-            {isAdding ? (
-              <section
-                className="flex flex-col gap-2 rounded-sm border border-dashed border-stroke p-3"
-                aria-label="Add an output"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium">Add an output</h3>
-                  <Button
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => setIsAdding(false)}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {PRESETS.map((preset) => {
-                    const Icon = OUTPUT_KINDS[preset.kind].icon;
-                    return (
-                      <Option
-                        key={preset.title}
-                        size="sm"
-                        testId={`add-output-${preset.kind}`}
-                        onClick={() => addOutput(preset)}
-                        className={cx(
-                          "bg-surface-primary",
-                          preset.kind === "confidence" && "sm:col-span-2",
-                        )}
-                        icon={<Icon />}
-                        title={
-                          <span className="flex items-center gap-2">
-                            <span>{preset.title}</span>
-                            {preset.kind === "confidence" && (
-                              <span className="rounded-sm bg-fill-muted px-1.5 py-0.5 text-[10px] font-medium text-fill-muted-fg">
-                                Most common
-                              </span>
-                            )}
-                          </span>
-                        }
-                        description={preset.description}
-                      />
-                    );
-                  })}
-                </div>
-              </section>
-            ) : (
-              <Button
-                variant="outline"
-                className="self-start"
-                onClick={() => setIsAdding(true)}
-              >
-                <VscAdd />
-                Add output
-              </Button>
-            )}
-          </div>
-        </DialogBody>
-        <DialogFooter className="px-3 pb-4 sm:px-6 sm:pb-6">
-          <Button
-            variant="ghost"
-            className="mr-auto"
-            onClick={() => setShowLooks(true)}
-          >
-            <MdPalette />
-            Looks
-          </Button>
-          <Button onClick={onToggle}>Done</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+              {isAdding ? (
+                <section
+                  className="flex flex-col gap-2 rounded-sm border border-dashed border-stroke p-3"
+                  aria-label="Add an output"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium">Add an output</h3>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => setIsAdding(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {PRESETS.map((preset) => {
+                      const Icon = OUTPUT_KINDS[preset.kind].icon;
+                      return (
+                        <Option
+                          key={preset.title}
+                          size="sm"
+                          testId={`add-output-${preset.kind}`}
+                          onClick={() => addOutput(preset)}
+                          className={cx(
+                            "bg-surface-primary",
+                            preset.kind === "confidence" && "sm:col-span-2",
+                          )}
+                          icon={<Icon />}
+                          title={
+                            <span className="flex items-center gap-2">
+                              <span>{preset.title}</span>
+                              {preset.kind === "confidence" && (
+                                <span className="rounded-sm bg-fill-muted px-1.5 py-0.5 text-[10px] font-medium text-fill-muted-fg">
+                                  Most common
+                                </span>
+                              )}
+                            </span>
+                          }
+                          description={preset.description}
+                        />
+                      );
+                    })}
+                  </div>
+                </section>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="self-start"
+                  onClick={() => setIsAdding(true)}
+                >
+                  <VscAdd />
+                  Add output
+                </Button>
+              )}
+            </div>
+          </DialogBody>
+          <DialogFooter className="px-3 pb-4 sm:px-6 sm:pb-6">
+            <Button
+              variant="ghost"
+              className="mr-auto"
+              onClick={() => setShowLooks(true)}
+            >
+              <MdPalette />
+              Looks
+            </Button>
+            <Button onClick={onToggle}>Done</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </RemoteLooksProvider>
   );
 };
 

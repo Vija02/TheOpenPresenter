@@ -228,14 +228,16 @@ export const rootLookKey = (
   return key;
 };
 
-/** A key for a project's own look that no other look uses */
+/** Random, since looks are shared across projects */
 export const newProjectLookKey = (
   projectLooks: ProjectLooks | null | undefined,
   base: string,
 ): string => {
-  let n = 2;
-  while (projectLooks?.[`${base}-${n}`]) n += 1;
-  return `${base}-${n}`;
+  let key: string;
+  do {
+    key = `${base}-${Math.random().toString(36).slice(2, 10)}`;
+  } while (projectLooks?.[key]);
+  return key;
 };
 
 export type LookSummary = {

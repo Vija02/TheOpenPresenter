@@ -261,6 +261,7 @@ export function SharedOrgLayout({
               name="Categories"
             />
             <SidebarItem href={`/o/${slug}/settings/fonts`} name="Fonts" />
+            <SidebarItem href={`/o/${slug}/settings/looks`} name="Looks" />
             <SidebarItem href={`/o/${slug}/settings/members`} name="Members" />
             <SidebarItem
               href={`/o/${slug}/settings/leave`}

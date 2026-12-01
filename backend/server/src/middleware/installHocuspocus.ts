@@ -16,6 +16,10 @@ import {
   getWebsocketMiddlewares,
 } from "../app";
 import { hocuspocus } from "../hocuspocusInstance";
+import {
+  forgetOrganizationSync,
+  loadOrganizationSync,
+} from "../organizationSync";
 import { serverPluginApi } from "../pluginManager";
 import {
   ProjectRecorder,
@@ -174,10 +178,20 @@ export default async function installHocuspocus(app: Express) {
           },
         });
 
+        await loadOrganizationSync(
+          rootPgPool,
+          data.documentName,
+          document,
+          organizationId,
+          row.name,
+        );
+
         await bridgeProjectIfEligible(rootPgPool, projectId, document);
       } catch (err) {
-        // A failed load is never unloaded, so its recording would run on
+        // A failed load is never unloaded, so its recording would run on, and
+        // its organization sync would keep it registered
         recorder?.discard(projectId);
+        await forgetOrganizationSync(data.documentName, document);
         throw err;
       }
     },
@@ -290,6 +304,7 @@ export default async function installHocuspocus(app: Express) {
     },
     afterUnloadDocument: async (data) => {
       disposableDocumentManager.disposeDocument(data.documentName);
+      await forgetOrganizationSync(data.documentName);
 
       await unbridgeProject(data.documentName);
 

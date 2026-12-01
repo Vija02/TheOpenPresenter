@@ -1,11 +1,11 @@
 import { MAIN_OUTPUT_ID } from "@repo/layout";
-import { useData, usePluginMetaData } from "@repo/shared";
 import { cx } from "class-variance-authority";
 import { RefObject, useEffect, useRef, useState } from "react";
-import { useSearch } from "wouter";
+
+import { useLooksContext } from "./context";
 
 /** A look with a plugin's made-up content */
-const LookPreview = ({
+export const LookPreview = ({
   lookKey,
   pluginName = null,
   style = null,
@@ -17,9 +17,12 @@ const LookPreview = ({
   style?: string | null;
   className?: string;
 }) => {
-  const { orgSlug, projectSlug } = usePluginMetaData();
-  const projectLooks = useData().looks;
-  const search = useSearch();
+  const {
+    looks: projectLooks,
+    previewPath,
+    previewSearch = "",
+    livePreview = false,
+  } = useLooksContext();
   const frameRef = useRef<HTMLIFrameElement>(null);
   // Only the first one is in the address, so changing it doesn't reload
   const [initialPluginName, setInitialPluginName] = useState(pluginName);
@@ -29,7 +32,7 @@ const LookPreview = ({
   const latest = useRef({ pluginName, projectLooks });
   latest.current = { pluginName, projectLooks };
 
-  const params = new URLSearchParams(search);
+  const params = new URLSearchParams(previewSearch);
   params.set("renderer", MAIN_OUTPUT_ID);
   params.set("preview", "1");
   if (initialPluginName) {
@@ -48,7 +51,7 @@ const LookPreview = ({
       }),
     );
   }
-  const url = `/render/${orgSlug}/${projectSlug}?${params.toString()}`;
+  const url = `${previewPath}?${params.toString()}`;
 
   const send = () =>
     frameRef.current?.contentWindow?.postMessage(
@@ -83,7 +86,12 @@ const LookPreview = ({
       )}
     >
       {/* Only near the screen: each one is a whole renderer */}
-      {isNear && (
+      {!initialPluginName && !livePreview && (
+        <span className="absolute inset-0 grid place-items-center text-xs text-white/60">
+          No preview
+        </span>
+      )}
+      {isNear && (initialPluginName || livePreview) && (
         <iframe
           ref={frameRef}
           src={url}
@@ -96,8 +104,6 @@ const LookPreview = ({
     </div>
   );
 };
-
-export default LookPreview;
 
 const useIsNearView = (ref: RefObject<HTMLElement | null>) => {
   const [isNear, setIsNear] = useState(false);

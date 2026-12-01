@@ -1,0 +1,7 @@
+mutation DeleteOrganizationLook($organizationId: UUID!, $key: String!) {
+  deleteOrganizationLook(
+    input: { organizationId: $organizationId, key: $key }
+  ) {
+    clientMutationId
+  }
+}

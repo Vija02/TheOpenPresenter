@@ -118,6 +118,7 @@ function Root() {
         orgSlug={orgSlug!}
         projectSlug={projectSlug!}
         type="renderer"
+        projectOptional
       >
         <OrganizationFonts />
         <ErrorProvider>

@@ -4,21 +4,19 @@ import {
   pluginStyles,
   rootLookKey,
 } from "@repo/layout";
-import { useData } from "@repo/shared";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 import { cx } from "class-variance-authority";
 import { useMemo, useState } from "react";
 import { MdExpandMore } from "react-icons/md";
 import { VscEdit } from "react-icons/vsc";
 
-import { useRegisteredPluginMeta } from "../Layout/useRegisteredPluginMeta";
-import LookPreview from "./LookPreview";
+import { LookPreview } from "./LookPreview";
+import { useLooksContext } from "./context";
 import { useLooks } from "./useLooks";
 
 type LookPluginListProps = {
   lookKey: string;
   lookName: string;
-  onEditLook: (lookKey: string, pluginName: string) => void;
 };
 
 const choiceName = (choice: PluginLookChoice) =>
@@ -28,26 +26,21 @@ const choiceName = (choice: PluginLookChoice) =>
       ? choice.style.name
       : "As on main";
 
-const LookPluginList = ({
-  lookKey,
-  lookName,
-  onEditLook,
-}: LookPluginListProps) => {
-  const data = useData();
-  const { titleByPlugin, samplePlugins } = useRegisteredPluginMeta();
+export const LookPluginList = ({ lookKey, lookName }: LookPluginListProps) => {
+  const { looks, titleByPlugin, samplePlugins } = useLooksContext();
 
   const names = useMemo(() => {
     const ordered: string[] = [];
     for (const pluginName of [
       ...samplePlugins,
-      ...Object.keys(data.looks?.[lookKey]?.plugins ?? {}),
+      ...Object.keys(looks?.[lookKey]?.plugins ?? {}),
     ]) {
       if (titleByPlugin.has(pluginName) && !ordered.includes(pluginName)) {
         ordered.push(pluginName);
       }
     }
     return ordered;
-  }, [samplePlugins, data.looks, lookKey, titleByPlugin]);
+  }, [samplePlugins, looks, lookKey, titleByPlugin]);
 
   return (
     <section className="flex flex-col gap-2" aria-label="How each plugin shows">
@@ -61,7 +54,6 @@ const LookPluginList = ({
             pluginName={pluginName}
             title={titleByPlugin.get(pluginName) ?? pluginName}
             hasSample={samplePlugins.includes(pluginName)}
-            onEditLook={onEditLook}
           />
         ))}
       </ul>
@@ -69,33 +61,28 @@ const LookPluginList = ({
   );
 };
 
-export default LookPluginList;
-
 const PluginTile = ({
   lookKey,
   lookName,
   pluginName,
   title,
   hasSample,
-  onEditLook,
 }: {
   lookKey: string;
   lookName: string;
   pluginName: string;
   title: string;
   hasSample: boolean;
-  onEditLook: (lookKey: string, pluginName: string) => void;
 }) => {
-  const data = useData();
-  const { looks: registered } = useRegisteredPluginMeta();
+  const { looks, registered, onEditLook } = useLooksContext();
   const { setPluginStyle } = useLooks();
   const [open, setOpen] = useState(false);
 
-  const choice = pluginLookChoice(registered, data.looks, pluginName, lookKey);
+  const choice = pluginLookChoice(registered, looks, pluginName, lookKey);
   const styles = pluginStyles(
     registered,
     pluginName,
-    rootLookKey(data.looks, lookKey),
+    rootLookKey(looks, lookKey),
   );
   const isOwn = choice.kind === "own";
   const canChoose = styles.length > 1 || (isOwn && styles.length > 0);
@@ -196,16 +183,18 @@ const PluginTile = ({
             </span>
           )}
         </span>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-7 shrink-0"
-          aria-label={`${isOwn ? "Edit" : "Customize"} ${title} on ${lookName}`}
-          title={isOwn ? "Edit" : "Customize"}
-          onClick={() => onEditLook(lookKey, pluginName)}
-        >
-          <VscEdit />
-        </Button>
+        {onEditLook && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0"
+            aria-label={`${isOwn ? "Edit" : "Customize"} ${title} on ${lookName}`}
+            title={isOwn ? "Edit" : "Customize"}
+            onClick={() => onEditLook(lookKey, pluginName)}
+          >
+            <VscEdit />
+          </Button>
+        )}
       </div>
     </li>
   );

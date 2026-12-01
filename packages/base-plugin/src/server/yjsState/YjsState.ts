@@ -16,7 +16,7 @@ import {
 import { ServerPluginApiPrivate } from "../serverPlugin";
 import { DisposableDocumentManager } from "./DisposableDocumentManager";
 
-const toYjs = (value: any): any => {
+export const toYjs = (value: any): any => {
   if (Array.isArray(value)) {
     const arr = new Y.Array();
     arr.push(value.map(toYjs));

@@ -1,0 +1,17 @@
+mutation SaveOrganizationLook(
+  $organizationId: UUID!
+  $key: String!
+  $look: JSON!
+  $projectId: UUID
+) {
+  saveOrganizationLook(
+    input: {
+      organizationId: $organizationId
+      key: $key
+      look: $look
+      projectId: $projectId
+    }
+  ) {
+    clientMutationId
+  }
+}
