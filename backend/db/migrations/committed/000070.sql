@@ -1,3 +1,20 @@
+--! Previous: sha1:c62a0b74e530d0a1869852a3dddce1f06602dfc8
+--! Hash: sha1:8619cc5e5b7a96a3215c26f23d23e246409f5e3f
+
+--! split: 1-current.sql
+-- Enter migration here
+
+--! split: 100-reset.sql
+drop trigger if exists _250_reset_auto_created_through on app_public.categories;
+drop function if exists app_private.tg_categories__reset_auto_created_through();
+
+alter table app_public.categories
+  drop column if exists auto_create_projects,
+  drop column if exists auto_created_through;
+
+comment on table app_public.categories is E'Categories data\n@cloudSync';
+
+--! split: 300-category-auto-create.sql
 -- (drops live in 100-reset.sql)
 alter table app_public.categories
   add column auto_create_projects boolean not null default false,

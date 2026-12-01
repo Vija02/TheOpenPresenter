@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict NavmQAu7oO8vpSAvZbciirWc3y6ldr7Ki7IXPjnxotiw4qa6rjKSpf5HKAEb3Zq
+\restrict Oj1XRwBPOTLiPWgwQG4eWMvdqLAtLzbFMpRrU4DMe9iJXHtNl5hYq4oslKL9l8Z
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -1777,6 +1777,21 @@ begin
   ) then
     raise exception 'The default project must belong to the same organization' using errcode = 'CRORG';
   end if;
+  return NEW;
+end;
+$$;
+
+
+--
+-- Name: tg_categories__reset_auto_created_through(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_categories__reset_auto_created_through() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  NEW.auto_created_through = null;
   return NEW;
 end;
 $$;
@@ -3792,6 +3807,8 @@ CREATE TABLE app_public.categories (
     sort_order integer NOT NULL,
     show_in_filter boolean DEFAULT true NOT NULL,
     is_default boolean DEFAULT false NOT NULL,
+    auto_create_projects boolean DEFAULT false NOT NULL,
+    auto_created_through date,
     CONSTRAINT categories_duration_minutes_check CHECK (((duration_minutes IS NULL) OR ((duration_minutes >= 1) AND (duration_minutes <= 1440)))),
     CONSTRAINT categories_recurrence_check CHECK (((recurrence IS NULL) OR ((recurrence ~ '^FREQ='::text) AND (length(recurrence) <= 200))))
 );
@@ -3802,7 +3819,8 @@ CREATE TABLE app_public.categories (
 --
 
 COMMENT ON TABLE app_public.categories IS 'Categories data
-@cloudSync';
+@cloudSync
+@cloudSyncOmit auto_created_through';
 
 
 --
@@ -3860,6 +3878,21 @@ COMMENT ON COLUMN app_public.categories.show_in_filter IS 'Whether this category
 --
 
 COMMENT ON COLUMN app_public.categories.is_default IS 'New projects start in this category when none is picked. At most one per organization.';
+
+
+--
+-- Name: COLUMN categories.auto_create_projects; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.categories.auto_create_projects IS 'Make the next project in this category the day after the last one, from its schedule.';
+
+
+--
+-- Name: COLUMN categories.auto_created_through; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.categories.auto_created_through IS '@omit
+The latest date a project was made for automatically, so one that was deleted isn''t made again.';
 
 
 --
@@ -6664,6 +6697,13 @@ CREATE TRIGGER _200_forbid_template_from_other_org BEFORE INSERT OR UPDATE OF te
 
 
 --
+-- Name: categories _250_reset_auto_created_through; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _250_reset_auto_created_through BEFORE UPDATE OF recurrence, recurrence_anchor ON app_public.categories FOR EACH ROW WHEN (((old.recurrence IS DISTINCT FROM new.recurrence) OR (old.recurrence_anchor IS DISTINCT FROM new.recurrence_anchor))) EXECUTE FUNCTION app_private.tg_categories__reset_auto_created_through();
+
+
+--
 -- Name: client_plugin_versions _300_autoinstall_for_owner; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -8751,6 +8791,13 @@ REVOKE ALL ON FUNCTION app_private.tg_categories__forbid_template_from_other_org
 
 
 --
+-- Name: FUNCTION tg_categories__reset_auto_created_through(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_categories__reset_auto_created_through() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION tg_categories__single_default(); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -9524,6 +9571,13 @@ GRANT INSERT(is_default),UPDATE(is_default) ON TABLE app_public.categories TO th
 
 
 --
+-- Name: COLUMN categories.auto_create_projects; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(auto_create_projects),UPDATE(auto_create_projects) ON TABLE app_public.categories TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION reorder_categories(category_ids uuid[]); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -10182,5 +10236,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict NavmQAu7oO8vpSAvZbciirWc3y6ldr7Ki7IXPjnxotiw4qa6rjKSpf5HKAEb3Zq
+\unrestrict Oj1XRwBPOTLiPWgwQG4eWMvdqLAtLzbFMpRrU4DMe9iJXHtNl5hYq4oslKL9l8Z
 
