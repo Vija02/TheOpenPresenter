@@ -124,6 +124,15 @@ const OrganizationMediaPage = () => {
 
   const emptyMedia = useMemo(() => mediaList.length === 0, [mediaList.length]);
 
+  const totalSize = useMemo(
+    () =>
+      mediaList.reduce((sum, m) => {
+        const parsed = parseInt(m.fileSize, 10);
+        return Number.isSafeInteger(parsed) ? sum + parsed : sum;
+      }, 0),
+    [mediaList],
+  );
+
   const handleUploadComplete = useCallback(() => {
     refetch({ requestPolicy: "network-only" });
   }, [refetch]);
@@ -137,12 +146,22 @@ const OrganizationMediaPage = () => {
       <div className="space-y-6">
         {/* Header */}
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
             <h1 className="text-2xl sm:text-3xl font-bold text-primary">
               Media Library
             </h1>
+            {!emptyMedia && (
+              <span
+                className="inline-flex items-center gap-1 text-sm font-medium text-secondary"
+                title="Total size of the files shown"
+              >
+                <VscDatabase className="w-4 h-4" />
+                {prettyBytes(totalSize)} · {mediaList.length}{" "}
+                {mediaList.length === 1 ? "file" : "files"}
+              </span>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-3 sm:gap-4">
+          <div className="flex flex-wrap items-center gap-3 sm:shrink-0 sm:flex-nowrap sm:gap-4">
             <Button onClick={() => setIsUploadModalOpen(true)}>
               <VscCloudUpload className="w-4 h-4" />
               Upload
