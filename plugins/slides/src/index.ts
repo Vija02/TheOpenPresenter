@@ -27,6 +27,7 @@ import { createImporters } from "./importers";
 import { getCanvaOAuthConfig } from "./importers/canva/oauth";
 import { createCanvaRouter } from "./importers/canva/router";
 import { registerCanvaRoutes } from "./importers/canva/routes";
+import { loadSlidesHtml } from "./importers/googleSlides/htmlMedia";
 import { getGoogleOAuthConfig } from "./importers/googleSlides/oauth";
 import { createGoogleSlidesRouter } from "./importers/googleSlides/router";
 import { registerGoogleSlidesRoutes } from "./importers/googleSlides/routes";
@@ -164,7 +165,7 @@ export const init = (
   serverPluginApi.registerPrivateRoute(
     pluginName,
     "gslide/proxy",
-    (req, res) => {
+    async (req, res) => {
       if (!req.query?.pluginId || !req.query?.importId) {
         res.sendStatus(400);
         return;
@@ -187,12 +188,18 @@ export const init = (
         return;
       }
 
-      res.send(
-        importData.html?.replace(
-          /nonce="(.+?)"/g,
-          `nonce="${res.locals.nonce}"`,
-        ) ?? "",
-      );
+      let html: string;
+      try {
+        html = await loadSlidesHtml(serverPluginApi, importData);
+      } catch (err) {
+        logger.error(
+          { err, pluginId, importId },
+          "Slides: failed to load HTML",
+        );
+        res.sendStatus(500);
+        return;
+      }
+      res.send(html.replace(/nonce="(.+?)"/g, `nonce="${res.locals.nonce}"`));
     },
   );
 
