@@ -94,8 +94,25 @@ const Onboarding = () => {
     [currentUser?.id, updateOnboardingData],
   );
 
-  const existingMembership = currentUser?.organizationMemberships.nodes[0];
-  const existingOrganization = existingMembership?.organization;
+  const memberships = currentUser?.organizationMemberships.nodes ?? [];
+  const existingOrganization = memberships.find(
+    (m) => !m.organization?.isPractice,
+  )?.organization;
+  const savedPractice = memberships.find(
+    (m) => m.organization?.isPractice,
+  )?.organization;
+  const [createdPractice, setCreatedPractice] =
+    useState<ChurchStepResult | null>(null);
+  const practiceOrganization =
+    createdPractice ??
+    (savedPractice
+      ? {
+          organizationId: savedPractice.id,
+          organizationSlug: savedPractice.slug,
+        }
+      : null);
+  const landingSlug =
+    existingOrganization?.slug ?? practiceOrganization?.organizationSlug;
 
   // A user who lands here mid-flow (social login, refresh, a bookmark) resumes
   // rather than restarts.
@@ -105,8 +122,8 @@ const Onboarding = () => {
       navigate("/register", { replace: true });
       return;
     }
-    if (answers.completedAt && existingOrganization && !finishing && !restart) {
-      navigate(`/o/${existingOrganization.slug}`, { replace: true });
+    if (answers.completedAt && landingSlug && !finishing && !restart) {
+      navigate(`/o/${landingSlug}`, { replace: true });
       return;
     }
     if (!hasResumed.current) {
@@ -124,6 +141,7 @@ const Onboarding = () => {
     fetching,
     currentUser,
     existingOrganization,
+    landingSlug,
     answers.completedAt,
     finishing,
     restart,
@@ -151,8 +169,8 @@ const Onboarding = () => {
     }
   }, [primaryEmailId, resendEmailVerification]);
 
-  /** Both church-step exits that hand back a personal org end the flow here. */
-  const finishWithPersonalOrg = useCallback(
+  /** Skipping, or the demo, ends the flow in their practice space */
+  const finishInPractice = useCallback(
     (result: ChurchStepResult) => {
       setFinishing(true);
       persist({
@@ -247,21 +265,14 @@ const Onboarding = () => {
           organizationType={organizationType}
           organizationKind={answers.organizationKind}
           onChangeKind={() => setStep("about")}
-          userName={currentUser?.name}
-          existingOrganization={
-            targetOrganizationId && targetOrganizationSlug
-              ? {
-                  organizationId: targetOrganizationId,
-                  organizationSlug: targetOrganizationSlug,
-                }
-              : null
-          }
+          practiceOrganization={practiceOrganization}
+          onPracticeCreated={setCreatedPractice}
           onDemoCreated={(result) => {
-            finishWithPersonalOrg(result);
+            finishInPractice(result);
             captureEvent("onboarding_demo_created");
           }}
           onSkipped={(result) => {
-            finishWithPersonalOrg(result);
+            finishInPractice(result);
             captureEvent("onboarding_completed", {
               organization_type: organizationType,
               organization_kind: answers.organizationKind,

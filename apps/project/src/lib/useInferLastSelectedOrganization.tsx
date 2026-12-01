@@ -31,8 +31,12 @@ export const useInferLastSelectedOrganization = ([{ data }]: UseQueryResponse<
     }
   }
 
-  if ((data?.currentUser?.organizationMemberships.nodes ?? []).length > 0) {
-    return data?.currentUser?.organizationMemberships.nodes[0]?.organization;
+  const memberships = data?.currentUser?.organizationMemberships.nodes ?? [];
+  // Their real organization before their practice space
+  const membership =
+    memberships.find((m) => !m.organization?.isPractice) ?? memberships[0];
+  if (membership) {
+    return membership.organization;
   }
 
   return null;

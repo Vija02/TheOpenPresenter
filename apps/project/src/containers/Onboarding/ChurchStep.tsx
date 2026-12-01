@@ -3,6 +3,7 @@ import { useCreateSampleProject } from "@/lib/useCreateSampleProject";
 import {
   OrganizationType,
   useCreateOrganizationMutation,
+  useEnsurePracticeOrganizationMutation,
   useRequestJoinToOrganizationMutation,
   useSearchPublicOrganizationsQuery,
 } from "@repo/graphql";
@@ -12,7 +13,10 @@ import {
   getCodeFromError,
   titleCaseOrganizationName,
 } from "@repo/lib";
-import { captureEvent } from "@repo/observability/initAnalytics";
+import {
+  captureEvent,
+  captureException,
+} from "@repo/observability/initAnalytics";
 import {
   Alert,
   Button,
@@ -40,10 +44,9 @@ export type ChurchStepProps = {
   organizationKind?: OrganizationKind;
   /** Goes back to pick a different kind */
   onChangeKind: () => void;
-  /** To create their personal org */
-  userName?: string | null;
-  /** Reused instead of creating another one on a second pass through. */
-  existingOrganization?: ChurchStepResult | null;
+  /** Everyone gets one; reused if they already have it */
+  practiceOrganization?: ChurchStepResult | null;
+  onPracticeCreated: (result: ChurchStepResult) => void;
   onDone: (result: ChurchStepResult) => void;
   onDemoCreated: (result: ChurchStepResult) => void;
   onSkipped: (result: ChurchStepResult) => void;
@@ -53,8 +56,8 @@ export const ChurchStep = ({
   organizationType,
   organizationKind,
   onChangeKind,
-  userName,
-  existingOrganization,
+  practiceOrganization,
+  onPracticeCreated,
   onDone,
   onDemoCreated,
   onSkipped,
@@ -73,6 +76,8 @@ export const ChurchStep = ({
   );
 
   const [, createOrganization] = useCreateOrganizationMutation();
+  const [, ensurePracticeOrganization] =
+    useEnsurePracticeOrganizationMutation();
   const [, requestJoinToOrganization] = useRequestJoinToOrganizationMutation();
   const createSampleProject = useCreateSampleProject();
 
@@ -96,12 +101,7 @@ export const ChurchStep = ({
 
   /** Throws on failure so callers can surface the error. */
   const createOrg = useCallback(
-    async (
-      rawName: string,
-      isPublic: boolean,
-      slugSuffix?: string,
-      type: OrganizationType = organizationType,
-    ) => {
+    async (rawName: string, isPublic: boolean, slugSuffix?: string) => {
       const name = titleCaseOrganizationName(rawName);
       const slug =
         slugify(name, { lower: true, strict: true }) +
@@ -109,7 +109,7 @@ export const ChurchStep = ({
       const data = await createOrganization({
         name,
         slug,
-        organizationType: type,
+        organizationType,
         isPublic,
       });
       const organization = data?.createOrganization?.organization;
@@ -117,27 +117,28 @@ export const ChurchStep = ({
         throw new Error("Could not create the organization, please try again");
       }
       captureEvent("organization_created", {
-        organization_type: type,
+        organization_type: organizationType,
         from_onboarding: true,
-        is_personal: !isPublic,
       });
-      await createSampleProject(organization.id);
       return organization;
     },
-    [createOrganization, createSampleProject, organizationType],
+    [createOrganization, organizationType],
   );
 
-  /** A private space of their own, named after them. */
-  const createPersonalOrg = useCallback(
-    () =>
-      createOrg(
-        userName ? `${userName} space` : "My space",
-        false,
-        Math.random().toString(36).slice(2, 8),
-        OrganizationType.Church,
-      ),
-    [createOrg, userName],
-  );
+  const ensurePractice = useCallback(async () => {
+    if (practiceOrganization) return practiceOrganization;
+    const data = await ensurePracticeOrganization({});
+    const organization = data?.ensurePracticeOrganization?.organization;
+    if (!organization) {
+      throw new Error("Could not create your practice space, please try again");
+    }
+    const result = {
+      organizationSlug: organization.slug,
+      organizationId: organization.id,
+    };
+    onPracticeCreated(result);
+    return result;
+  }, [practiceOrganization, ensurePracticeOrganization, onPracticeCreated]);
 
   const handleJoin = useCallback(
     async (organizationId: string, organizationName: string) => {
@@ -168,6 +169,8 @@ export const ChurchStep = ({
       setError(null);
       setBusy(true);
       try {
+        // Nice to have, so it doesn't stop them making their church
+        await ensurePractice().catch((e) => captureException(e));
         const organization = await createOrg(name, isPublic, slugSuffix);
         onDone({
           organizationSlug: organization.slug,
@@ -179,41 +182,37 @@ export const ChurchStep = ({
         setBusy(false);
       }
     },
-    [createOrg, onDone],
+    [ensurePractice, createOrg, onDone],
   );
 
-  /** Makes a personal space only if they don't already have an organization (eg: through back button) */
-  const withPersonalOrg = useCallback(
+  const withPractice = useCallback(
     async (then: (result: ChurchStepResult) => void | Promise<void>) => {
       setError(null);
       setBusy(true);
       try {
-        if (existingOrganization) {
-          await then(existingOrganization);
-          return;
-        }
-        const organization = await createPersonalOrg();
-        await then({
-          organizationSlug: organization.slug,
-          organizationId: organization.id,
-        });
+        await then(await ensurePractice());
       } catch (e: any) {
         setError(e);
       } finally {
         setBusy(false);
       }
     },
-    [existingOrganization, createPersonalOrg],
+    [ensurePractice],
   );
 
   const handleSkip = useCallback(
-    () => withPersonalOrg(onSkipped),
-    [withPersonalOrg, onSkipped],
+    () => withPractice(onSkipped),
+    [withPractice, onSkipped],
   );
 
+  // Only the demo gets the sample project: it's what they asked for
   const handleDemo = useCallback(
-    () => withPersonalOrg(onDemoCreated),
-    [withPersonalOrg, onDemoCreated],
+    () =>
+      withPractice(async (result) => {
+        await createSampleProject(result.organizationId);
+        onDemoCreated(result);
+      }),
+    [withPractice, createSampleProject, onDemoCreated],
   );
 
   const copy = getFindStepCopy(organizationKind);
