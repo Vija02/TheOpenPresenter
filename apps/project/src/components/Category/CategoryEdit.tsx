@@ -3,7 +3,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { CategoryFragment } from "@repo/graphql";
 import {
   CategoryCadence,
-  WEEKDAYS_FROM_MONDAY,
   WEEKDAY_NAMES,
   WEEK_OF_MONTH_NAMES,
   WeekOfMonth,
@@ -54,10 +53,12 @@ import {
   useState,
 } from "react";
 import { useForm, useWatch } from "react-hook-form";
+import { FaRegCalendarCheck } from "react-icons/fa";
 import { CombinedError } from "urql";
 import { z } from "zod";
 
 import "./CategoryEdit.css";
+import { WeekdayPicker } from "./WeekdayPicker";
 
 export type CategoryValues = {
   name: string;
@@ -166,6 +167,14 @@ const unnamedCategory = (taken: string[]) => {
 };
 
 const DURATIONS = [30, 45, 60, 75, 90, 120, 150, 180];
+/** "10:00" plus 90 minutes -> "11:30" */
+const addMinutes = (time: string, minutes: number) => {
+  const [h = 0, m = 0] = time.split(":").map(Number);
+  const total = (h * 60 + m + minutes) % (24 * 60);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
+};
+
 const formatDuration = (minutes: number) => {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
@@ -226,44 +235,6 @@ const toFormInputs = (category: Partial<CategoryFragment>): FormInputs => {
     templateProjectId: category.templateProjectId ?? BLANK,
   };
 };
-
-const WeekdayPicker = ({
-  value,
-  onChange,
-  multiple,
-}: {
-  value: number[];
-  onChange: (value: number[]) => void;
-  multiple: boolean;
-}) => (
-  <div className="flex gap-1.5" role="group" aria-label="Repeat on">
-    {WEEKDAYS_FROM_MONDAY.map((day) => {
-      const selected = value.includes(day);
-      return (
-        <button
-          key={day}
-          type="button"
-          aria-label={WEEKDAY_NAMES[day]}
-          aria-pressed={selected}
-          className={
-            "size-8 rounded-full text-xs font-medium transition-colors " +
-            (selected
-              ? "bg-fill-default text-fill-default-fg"
-              : "bg-surface-secondary text-secondary hover:bg-surface-primary-hover")
-          }
-          onClick={() => {
-            if (!multiple) return onChange([day]);
-            onChange(
-              selected ? value.filter((d) => d !== day) : [...value, day],
-            );
-          }}
-        >
-          {WEEKDAY_NAMES[day][0]}
-        </button>
-      );
-    })}
-  </div>
-);
 
 export function CategoryEdit({
   initialCategory = {},
@@ -719,16 +690,28 @@ export function CategoryEdit({
                       </div>
 
                       {cadence && preview.length > 0 && (
-                        <p className="text-sm text-secondary">
-                          {describeCadence(cadence)}
-                          {values.startTime
-                            ? ` at ${formatTimeLabel(values.startTime)}`
-                            : ""}
-                          . Next:{" "}
-                          {preview
-                            .map((d) => format(d, "EEE d MMM"))
-                            .join(", ")}
-                        </p>
+                        <div
+                          className="flex items-start gap-3 rounded-md bg-surface-secondary p-3"
+                          data-testid="category-schedule-summary"
+                        >
+                          <FaRegCalendarCheck className="mt-0.5 shrink-0 text-fill-success" />
+                          <div className="stack-col items-stretch gap-0.5 min-w-0">
+                            <p className="text-sm font-semibold">
+                              {describeCadence(cadence)}
+                              {values.startTime &&
+                                `, ${formatTimeLabel(values.startTime)}`}
+                              {values.startTime &&
+                                values.durationMinutes &&
+                                ` to ${formatTimeLabel(addMinutes(values.startTime, values.durationMinutes))}`}
+                            </p>
+                            <p className="text-sm text-secondary">
+                              Next:{" "}
+                              {preview
+                                .map((d) => format(d, "EEE d MMM"))
+                                .join(", ")}
+                            </p>
+                          </div>
+                        </div>
                       )}
                       {values.unit === "custom" && (
                         <p className="text-sm text-secondary">

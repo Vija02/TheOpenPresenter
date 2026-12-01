@@ -126,9 +126,9 @@ test.describe("Categories", () => {
       .first()
       .click();
     await page.keyboard.type("1030");
-    await expect(
-      page.getByText(/Every Sunday at 10:30 AM\. Next:/),
-    ).toBeVisible();
+    await expect(page.getByTestId("category-schedule-summary")).toContainText(
+      "Every Sunday, 10:30 AM",
+    );
     await page.getByRole("tab", { name: "Template" }).click();
     await select("templateProjectId", "TestProject");
     await page.getByRole("button", { name: "Save", exact: true }).click();
@@ -209,9 +209,9 @@ test.describe("Categories", () => {
     await select("schedule", "Custom…");
     await dialog.getByRole("button", { name: "Saturday" }).click();
     await dialog.getByRole("button", { name: "Sunday" }).click();
-    await expect(
-      dialog.getByText("Every Saturday at 10:00 AM. Next:"),
-    ).toBeVisible();
+    await expect(dialog.getByTestId("category-schedule-summary")).toContainText(
+      "Every Saturday, 10:00 AM",
+    );
     await dialog.getByRole("button", { name: "Next" }).click();
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     const youth = categoryCard(page, "Youth");
