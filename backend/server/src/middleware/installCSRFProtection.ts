@@ -1,6 +1,7 @@
 import csrf from "csurf";
 import { Express } from "express";
 
+import { APPLE_CALLBACK_PATH } from "./installAppleSignIn";
 import { EMAIL_UNSUBSCRIBE_PATH } from "./installEmailUnsubscribe";
 
 export default (app: Express) => {
@@ -28,6 +29,9 @@ export default (app: Express) => {
       next();
     } else if (req.method === "POST" && req.path === "/stripe/webhook") {
       // Bypass CSRF for Stripe webhook
+      next();
+    } else if (req.method === "POST" && req.path === APPLE_CALLBACK_PATH) {
+      // Bypass CSRF for Apple's sign-in reply; the GET it redirects to checks it
       next();
     } else if (req.method === "POST" && req.path === EMAIL_UNSUBSCRIBE_PATH) {
       // Bypass CSRF for one-click unsubscribe from mail apps (token in URL)

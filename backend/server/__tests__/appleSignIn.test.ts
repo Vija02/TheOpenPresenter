@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { generateKeyPairSync, sign } from "crypto";
 import express from "express";
 import session from "express-session";
@@ -33,12 +34,15 @@ const appleToken = (claims: Record<string, unknown> = {}) => {
 
 let server: Server | null = null;
 afterEach(() => {
+  vi.unstubAllEnvs();
   server?.close();
   server = null;
 });
 
 /** The database calls signInWithIdentity makes, answered by `linkResult` */
-const start = async (linkResult: () => object) => {
+const start = async (linkResult: () => object, webClientId?: string) => {
+  if (webClientId) vi.stubEnv("APPLE_WEB_CLIENT_ID", webClientId);
+  else vi.stubEnv("APPLE_WEB_CLIENT_ID", "");
   const query = vi.fn(async (sql: string) => {
     if (sql.includes("link_or_register_user")) return { rows: [linkResult()] };
     if (sql.includes("insert into app_private.sessions")) {
@@ -63,7 +67,56 @@ const start = async (linkResult: () => object) => {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-  return { post, query };
+  return { post, query, base: `http://127.0.0.1:${port}` };
+};
+
+/** Follows the website flow by hand, keeping cookies like a browser */
+const webFlow = async (
+  base: string,
+  makeToken: (nonce: string) => string,
+  next = "/o/church",
+) => {
+  const jar = new Map<string, string>();
+  const keep = (res: Response) => {
+    for (const c of res.headers.getSetCookie()) {
+      const [pair] = c.split(";");
+      const [k, v] = pair!.split("=");
+      if (v) jar.set(k!, v);
+      else jar.delete(k!);
+    }
+    return res;
+  };
+  const cookie = () => [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+
+  const start = keep(
+    await fetch(`${base}/auth/apple?next=${encodeURIComponent(next)}`, {
+      redirect: "manual",
+    }),
+  );
+  const appleUrl = new URL(start.headers.get("location")!);
+  const state = appleUrl.searchParams.get("state")!;
+  const nonce = appleUrl.searchParams.get("nonce")!;
+
+  // Apple's cross-site POST carries none of our cookies
+  const posted = keep(
+    await fetch(`${base}/auth/apple/callback`, {
+      method: "POST",
+      redirect: "manual",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        state,
+        id_token: makeToken(nonce),
+        user: JSON.stringify({ name: { firstName: "Ada", lastName: "L" } }),
+      }),
+    }),
+  );
+  const done = keep(
+    await fetch(`${base}${posted.headers.get("location")}`, {
+      redirect: "manual",
+      headers: { cookie: cookie() },
+    }),
+  );
+  return { appleUrl, posted, done, jar };
 };
 
 describe("Sign in with Apple from the app", () => {
@@ -115,5 +168,43 @@ describe("Sign in with Apple from the app", () => {
       error: "An account with this email exists.",
       code: "EMLNK",
     });
+  });
+});
+
+describe("Sign in with Apple on the website", () => {
+  const WEB_ID = "com.theopenpresenter.web";
+
+  it("is off without a Services ID", async () => {
+    const { base } = await start(() => ({ id: "user-1" }));
+    const res = await fetch(`${base}/auth/apple`, { redirect: "manual" });
+    expect(res.status).toBe(404);
+  });
+
+  it("signs in through Apple's page and returns to next", async () => {
+    const { base, query } = await start(() => ({ id: "user-1" }), WEB_ID);
+    const { appleUrl, posted, done, jar } = await webFlow(base, (nonce) =>
+      appleToken({ aud: WEB_ID, nonce }),
+    );
+    expect(appleUrl.origin).toBe("https://appleid.apple.com");
+    expect(appleUrl.searchParams.get("client_id")).toBe(WEB_ID);
+    expect(posted.status).toBe(303);
+    expect(done.headers.get("location")).toBe("/o/church");
+    expect(jar.has("apple_auth")).toBe(false);
+
+    const link = query.mock.calls.find(([sql]) =>
+      sql.includes("link_or_register_user"),
+    ) as unknown as [string, unknown[]];
+    expect(JSON.parse(link[1][3] as string).name).toBe("Ada L");
+  });
+
+  it("rejects a token with the wrong nonce or audience", async () => {
+    const { base, query } = await start(() => ({ id: "user-1" }), WEB_ID);
+    const badNonce = await webFlow(base, () =>
+      appleToken({ aud: WEB_ID, nonce: "other" }),
+    );
+    expect(badNonce.done.headers.get("location")).toBe("/login");
+    const badAud = await webFlow(base, (nonce) => appleToken({ nonce }));
+    expect(badAud.done.headers.get("location")).toBe("/login");
+    expect(query).not.toHaveBeenCalled();
   });
 });

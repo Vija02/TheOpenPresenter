@@ -43,7 +43,7 @@ declare module "express-session" {
  * Stores where to redirect the user to on authentication success.
  * Tries to avoid redirect loops or malicious redirects.
  */
-const setReturnTo: RequestHandler = (req, _res, next) => {
+export const setReturnTo: RequestHandler = (req, _res, next) => {
   const BLOCKED_REDIRECT_PATHS = /^\/+(|auth.*|logout)(\?.*)?$/;
   if (!req.session) {
     next();
