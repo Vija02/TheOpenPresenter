@@ -28,7 +28,10 @@ export type ScreenGuestSession = NonNullable<
   RemoteBasePluginQuery["currentScreenGuestSession"]
 >;
 
-export type CurrentUser = NonNullable<RemoteBasePluginQuery["currentUser"]>;
+type RemoteUser = NonNullable<RemoteBasePluginQuery["currentUser"]>;
+// Only the remote asks for onboardingData
+export type CurrentUser = Omit<RemoteUser, "onboardingData"> &
+  Partial<Pick<RemoteUser, "onboardingData">>;
 
 type PluginMetaDataProviderType = {
   pluginMeta: PluginMeta | null;
