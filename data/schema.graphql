@@ -214,6 +214,10 @@ Categories data
 @cloudSync
 """
 type Category {
+  """
+  Make the next project in this category the day after the last one, from its schedule.
+  """
+  autoCreateProjects: Boolean!
   createdAt: Datetime!
 
   """Usual length in minutes."""
@@ -341,6 +345,11 @@ input CategoryFilter {
 
 """An input for mutations affecting `Category`"""
 input CategoryInput {
+  """
+  Make the next project in this category the day after the last one, from its schedule.
+  """
+  autoCreateProjects: Boolean
+
   """Usual length in minutes."""
   durationMinutes: Int
 
@@ -376,6 +385,11 @@ input CategoryInput {
 Represents an update to a `Category`. Fields that are set will be updated.
 """
 input CategoryPatch {
+  """
+  Make the next project in this category the day after the last one, from its schedule.
+  """
+  autoCreateProjects: Boolean
+
   """Usual length in minutes."""
   durationMinutes: Int
 

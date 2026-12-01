@@ -67,6 +67,7 @@ export type CategoryValues = {
   recurrenceAnchor: string | null;
   startTime: string | null;
   durationMinutes: number | null;
+  autoCreateProjects: boolean;
   templateProjectId: string | null;
 };
 
@@ -108,6 +109,7 @@ const formSchema = z
     anchor: z.string().nullable(),
     startTime: z.string(),
     durationMinutes: z.number().nullable(),
+    autoCreateProjects: z.boolean(),
     templateProjectId: z.string(),
   })
   .refine((v) => !v.repeats || v.unit !== "week" || v.weekdays.length > 0, {
@@ -141,6 +143,7 @@ const SECTIONS: {
       "anchor",
       "startTime",
       "durationMinutes",
+      "autoCreateProjects",
     ],
   },
   { value: "template", label: "Template", fields: ["templateProjectId"] },
@@ -219,6 +222,7 @@ const toFormInputs = (category: Partial<CategoryFragment>): FormInputs => {
         ? ""
         : "10:00",
     durationMinutes: category.durationMinutes ?? null,
+    autoCreateProjects: category.autoCreateProjects ?? false,
     templateProjectId: category.templateProjectId ?? BLANK,
   };
 };
@@ -306,6 +310,18 @@ export function CategoryEdit({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anchorOptions, values.anchor, cadenceKey, endsAt]);
 
+  // The same weeks keep the saved date, so saving isn't a schedule change
+  const savedAnchor = initialCategory.recurrenceAnchor;
+  const anchorToSave = useMemo(() => {
+    if (!cadence || !anchor || !savedAnchor) return anchor;
+    const next = nextOccurrence(cadence, {
+      anchor: fromDateValue(savedAnchor),
+      endsAt,
+    });
+    return next && toDateValue(next) === anchor ? savedAnchor : anchor;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor, savedAnchor, cadenceKey, endsAt]);
+
   useEffect(() => {
     if (values.unit !== "custom" && anchor !== values.anchor) {
       form.setValue("anchor", anchor);
@@ -357,14 +373,15 @@ export function CategoryEdit({
           : c
             ? formatCadence(c)
             : null,
-        recurrenceAnchor: custom ? v.anchor : anchor,
+        recurrenceAnchor: custom ? v.anchor : anchorToSave,
         startTime: v.repeats && v.startTime ? v.startTime : null,
         durationMinutes: v.repeats ? v.durationMinutes : null,
+        autoCreateProjects: v.repeats && v.autoCreateProjects,
         templateProjectId:
           v.templateProjectId === BLANK ? null : v.templateProjectId,
       });
     },
-    [onCreate, anchor, initialCategory.recurrence, takenNames],
+    [onCreate, anchorToSave, initialCategory.recurrence, takenNames],
   );
 
   // Creating walks through the sections one step at a time
@@ -522,8 +539,8 @@ export function CategoryEdit({
                           />
                         </FormControl>
                         <FormDescription>
-                          Fills in the date and time of new projects
-                          automatically.
+                          Your new projects will have the dates and time filled
+                          in automatically.
                         </FormDescription>
                       </FormItem>
                     )}
@@ -720,6 +737,13 @@ export function CategoryEdit({
                           be edited here.
                         </p>
                       )}
+
+                      <CheckboxControl
+                        control={form.control}
+                        name="autoCreateProjects"
+                        label="Automatically create my projects"
+                        description="Your project will be created the day after your previous one."
+                      />
                     </>
                   )}
                 </TabsContent>
