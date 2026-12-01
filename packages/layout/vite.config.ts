@@ -18,6 +18,8 @@ export default defineConfig({
     tailwindcss(),
     dts({
       exclude: ["**/*.test.ts", "**/*.test.tsx"],
+      // Keeps the looks entry's imports of the other entries
+      aliasesExclude: [/^@repo\/layout/],
     }),
   ],
   build: {
@@ -32,6 +34,7 @@ export default defineConfig({
         react: resolve(__dirname, "src/react/index.ts"),
         editor: resolve(__dirname, "src/editor/index.ts"),
         ai: resolve(__dirname, "src/ai/index.ts"),
+        looks: resolve(__dirname, "src/looks/index.ts"),
       },
       formats: ["es", "cjs"],
     },
@@ -57,8 +60,9 @@ export default defineConfig({
           ...Object.keys(peerDependencies),
         ];
         if (id === "react/jsx-runtime") return true;
-        // The core entry owns the font registry; see src/fonts/registry.ts
-        if (id === "@repo/layout") return true;
+        // Other entries import the core one (it owns the font registry; see
+        // src/fonts/registry.ts), and looks imports the others, as the app has them
+        if (id === "@repo/layout" || id.startsWith("@repo/layout/")) return true;
         return deps.some((dep) => id === dep || id.startsWith(dep + "/"));
       },
     },

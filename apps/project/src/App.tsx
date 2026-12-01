@@ -25,6 +25,7 @@ import OrganizationSlugSettingsDeletePage from "./pages/o/[slug]/settings/delete
 import OrganizationSlugSettingsFontsPage from "./pages/o/[slug]/settings/fonts";
 import OrganizationSlugSettingsGeneralPage from "./pages/o/[slug]/settings/general";
 import OrganizationSlugSettingsLeavePage from "./pages/o/[slug]/settings/leave";
+import OrganizationSlugSettingsLooksPage from "./pages/o/[slug]/settings/looks";
 import OrganizationSlugSettingsMembersPage from "./pages/o/[slug]/settings/members";
 import OrganizationSlugSettingsTagsPage from "./pages/o/[slug]/settings/tags";
 import OrgCreateOrganizationPage from "./pages/org/create-organization";
@@ -98,6 +99,9 @@ function App() {
                   </Route>
                   <Route path="/o/:slug/settings/leave">
                     <OrganizationSlugSettingsLeavePage />
+                  </Route>
+                  <Route path="/o/:slug/settings/looks">
+                    <OrganizationSlugSettingsLooksPage />
                   </Route>
                   <Route path="/o/:slug/settings/members">
                     <OrganizationSlugSettingsMembersPage />

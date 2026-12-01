@@ -75,14 +75,7 @@ export const lookName = (
   BUILT_IN_LOOK_KEYS.find((look) => look.key === lookKey)?.name ??
   lookKey;
 
-/** "Confidence monitor", then "Confidence monitor 2", ... */
-export const uniqueName = (taken: string[], base: string): string => {
-  const names = new Set(taken.map((name) => name.trim().toLowerCase()));
-  if (!names.has(base.toLowerCase())) return base;
-  let n = 2;
-  while (names.has(`${base} ${n}`.toLowerCase())) n += 1;
-  return `${base} ${n}`;
-};
+export { uniqueName } from "@repo/layout/looks";
 
 export const outputKind = (
   looks: ProjectLooks | null | undefined,

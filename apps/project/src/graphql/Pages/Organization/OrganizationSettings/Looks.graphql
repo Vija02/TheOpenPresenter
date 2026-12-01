@@ -1,0 +1,36 @@
+query OrganizationSettingsLooksPage($slug: String!) {
+  ...BaseOrganizationSettingsPage
+
+  organizationBySlug(slug: $slug) {
+    id
+    organizationLooks {
+      nodes {
+        key
+        look
+        deletedAt
+      }
+    }
+  }
+  pluginMeta {
+    sceneCreator {
+      title
+      pluginName
+    }
+    registeredLooks {
+      pluginName
+      looks
+    }
+    registeredSamples {
+      pluginName
+      sample
+    }
+    registeredDerivationFields {
+      pluginName
+      fields
+    }
+    registeredDataBindings {
+      pluginName
+      bindings
+    }
+  }
+}

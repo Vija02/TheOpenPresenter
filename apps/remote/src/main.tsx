@@ -2,6 +2,7 @@ import "@repo/base-plugin/client/css";
 import "@repo/layout/editor/css";
 import { preloader } from "@repo/lib";
 import "@repo/media-picker/client/css";
+import "@repo/layout/looks/css";
 import { captureException } from "@repo/observability/initAnalytics";
 import { ErrorAlert } from "@repo/ui";
 import "@repo/ui/css";

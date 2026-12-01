@@ -309,6 +309,11 @@ test.describe("Screen looks", () => {
 
       // And back to where it started
       await page
+        .getByRole("button", {
+          name: "Edit Slides on Confidence monitor copy",
+        })
+        .click();
+      await page
         .getByRole("button", { name: "Reset to Presenter view" })
         .click();
       await expect(nextLabel.first()).toBeVisible();
@@ -448,7 +453,6 @@ test.describe("Screen looks", () => {
         .click();
       await page.keyboard.press("Delete");
       await page.getByRole("button", { name: "Save", exact: true }).click();
-      await page.getByRole("button", { name: "Back", exact: true }).click();
 
       // Nothing shows it yet
       await expect(nextLabel(back).first()).toBeVisible();
@@ -601,6 +605,10 @@ test.describe("Screen looks", () => {
     await expect(page.getByRole("button", { name: "Duplicate" })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Delete/ })).toBeDisabled();
     await page.keyboard.press("Escape");
+    // Closed, not just closing
+    await expect(page.getByRole("button", { name: "Duplicate" })).toHaveCount(
+      0,
+    );
 
     // Main is always on: shown, but can't be turned off
     const main = page
@@ -613,6 +621,9 @@ test.describe("Screen looks", () => {
     await page.getByRole("button", { name: "More for Main" }).click();
     await expect(page.getByRole("button", { name: "Edit" })).toBeDisabled();
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Duplicate" })).toHaveCount(
+      0,
+    );
 
     // In use: says where
     await page.getByRole("button", { name: "Back to outputs" }).click();
@@ -626,6 +637,9 @@ test.describe("Screen looks", () => {
       page.getByText("Pick another look on Confidence monitor first"),
     ).toBeVisible();
     await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Duplicate" })).toHaveCount(
+      0,
+    );
 
     await page.getByRole("button", { name: "Back to outputs" }).click();
     await page.getByRole("button", { name: /^Look: / }).click();

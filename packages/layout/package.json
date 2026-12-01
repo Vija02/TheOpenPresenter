@@ -44,8 +44,19 @@
         "default": "./dist/ai.cjs"
       }
     },
+    "./looks": {
+      "import": {
+        "types": "./dist/looks/index.d.ts",
+        "default": "./dist/looks.js"
+      },
+      "require": {
+        "types": "./dist/looks/index.d.ts",
+        "default": "./dist/looks.cjs"
+      }
+    },
     "./react/css": "./dist/react.css",
-    "./editor/css": "./dist/editor.css"
+    "./editor/css": "./dist/editor.css",
+    "./looks/css": "./dist/looks.css"
   },
   "sideEffects": [
     "**/*.css"
@@ -69,6 +80,7 @@
     "@repo/lib": "*",
     "@repo/ui": "*",
     "@repo/video": "*",
+    "class-variance-authority": "^0.7.1",
     "ohash": "^2.0.11",
     "react-icons": "^5.4.0",
     "react-moveable": "^0.56.0",

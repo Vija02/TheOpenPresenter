@@ -1,11 +1,10 @@
+import { LookPreview, useLooks } from "@repo/layout/looks";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 import { cx } from "class-variance-authority";
 import { useState } from "react";
 import { MdExpandMore } from "react-icons/md";
 
 import { OUTPUT_KINDS, SIMPLE_KINDS } from "../outputKinds";
-import LookPreview from "./LookPreview";
-import { useLooks } from "./useLooks";
 import { useSamplePlugins } from "./useSamplePlugins";
 
 type LookPickerProps = {

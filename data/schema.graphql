@@ -2390,6 +2390,31 @@ input DeleteOrganizationInput {
   organizationId: UUID!
 }
 
+"""All input for the `deleteOrganizationLook` mutation."""
+input DeleteOrganizationLookInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  key: String!
+  organizationId: UUID!
+}
+
+"""The output of our `deleteOrganizationLook` mutation."""
+type DeleteOrganizationLookPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """The output of our `deleteOrganization` mutation."""
 type DeleteOrganizationPayload {
   """
@@ -4394,6 +4419,14 @@ type Mutation {
     input: DeleteOrganizationClientPluginInput!
   ): DeleteOrganizationClientPluginPayload
 
+  """Deletes a look from every project in the organization."""
+  deleteOrganizationLook(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: DeleteOrganizationLookInput!
+  ): DeleteOrganizationLookPayload
+
   """Deletes a single `Project` using a unique key."""
   deleteProject(
     """
@@ -4625,6 +4658,16 @@ type Mutation {
     """
     input: RespondToScreenControlRequestInput!
   ): RespondToScreenControlRequestPayload
+
+  """
+  Saves a look for every project in the organization. `project_id` is the project it was edited in, which already has it.
+  """
+  saveOrganizationLook(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SaveOrganizationLookInput!
+  ): SaveOrganizationLookPayload
 
   """Trigger a key press on the project currently assigned to a screen"""
   screenKeyPress(
@@ -5116,6 +5159,40 @@ type Organization {
     """The method to use when ordering `OrganizationJoinRequest`."""
     orderBy: [OrganizationJoinRequestsOrderBy!] = [PRIMARY_KEY_ASC]
   ): OrganizationJoinRequestsConnection!
+
+  """Reads and enables pagination through a set of `OrganizationLook`."""
+  organizationLooks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: OrganizationLookCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: OrganizationLookFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrganizationLook`."""
+    orderBy: [OrganizationLooksOrderBy!] = [PRIMARY_KEY_ASC]
+  ): OrganizationLooksConnection!
 
   """
   Reads and enables pagination through a set of `OrganizationMembership`.
@@ -5695,6 +5772,88 @@ enum OrganizationJoinRequestsOrderBy {
   PRIMARY_KEY_DESC
   USER_ID_ASC
   USER_ID_DESC
+}
+
+"""An organization's looks, copied into each project by the server."""
+type OrganizationLook {
+  createdAt: Datetime!
+
+  """Kept, so projects opened later drop their copy."""
+  deletedAt: Datetime
+  key: String!
+
+  """As in a project's `state.looks`."""
+  look: JSON!
+
+  """
+  Reads a single `Organization` that is related to this `OrganizationLook`.
+  """
+  organization: Organization
+  organizationId: UUID!
+  updatedAt: Datetime!
+}
+
+"""
+A condition to be used against `OrganizationLook` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input OrganizationLookCondition {
+  """Checks for equality with the object’s `organizationId` field."""
+  organizationId: UUID
+}
+
+"""
+A filter to be used against `OrganizationLook` object types. All fields are combined with a logical ‘and.’
+"""
+input OrganizationLookFilter {
+  """Checks for all expressions in this list."""
+  and: [OrganizationLookFilter!]
+
+  """Negates the expression."""
+  not: OrganizationLookFilter
+
+  """Checks for any expressions in this list."""
+  or: [OrganizationLookFilter!]
+
+  """Filter by the object’s `organizationId` field."""
+  organizationId: UUIDFilter
+}
+
+"""A connection to a list of `OrganizationLook` values."""
+type OrganizationLooksConnection {
+  """
+  A list of edges which contains the `OrganizationLook` and cursor to aid in pagination.
+  """
+  edges: [OrganizationLooksEdge!]!
+
+  """A list of `OrganizationLook` objects."""
+  nodes: [OrganizationLook!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `OrganizationLook` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `OrganizationLook` edge in the connection."""
+type OrganizationLooksEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `OrganizationLook` at the end of the edge."""
+  node: OrganizationLook!
+}
+
+"""Methods to use when ordering `OrganizationLook`."""
+enum OrganizationLooksOrderBy {
+  NATURAL
+  ORGANIZATION_ID_ASC
+  ORGANIZATION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
 }
 
 type OrganizationMembership {
@@ -7047,6 +7206,41 @@ type Query {
     """The method to use when ordering `OrganizationJoinRequest`."""
     orderBy: [OrganizationJoinRequestsOrderBy!] = [PRIMARY_KEY_ASC]
   ): OrganizationJoinRequestsConnection
+  organizationLook(key: String!, organizationId: UUID!): OrganizationLook
+
+  """Reads and enables pagination through a set of `OrganizationLook`."""
+  organizationLooks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: OrganizationLookCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: OrganizationLookFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `OrganizationLook`."""
+    orderBy: [OrganizationLooksOrderBy!] = [PRIMARY_KEY_ASC]
+  ): OrganizationLooksConnection
   organizationMembership(id: UUID!): OrganizationMembership
 
   """Reads and enables pagination through a set of `Organization`."""
@@ -7775,6 +7969,33 @@ input RespondToScreenControlRequestInput {
 type RespondToScreenControlRequestPayload {
   activeController: ScreenActiveController
   request: ScreenControlRequest!
+}
+
+"""All input for the `saveOrganizationLook` mutation."""
+input SaveOrganizationLookInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  key: String!
+  look: JSON!
+  organizationId: UUID!
+  projectId: UUID
+}
+
+"""The output of our `saveOrganizationLook` mutation."""
+type SaveOrganizationLookPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 type SceneCreator {

@@ -71,10 +71,13 @@ export function PluginMetaDataProvider({
   orgSlug,
   projectSlug,
   type,
+  projectOptional = false,
 }: React.PropsWithChildren<{
   orgSlug: string;
   projectSlug: string;
   type: "remote" | "renderer";
+  /** For pages that don't read the project, eg. look previews in settings */
+  projectOptional?: boolean;
 }>) {
   const useFunc =
     type === "remote" ? useRemoteBasePluginQuery : useRendererBasePluginQuery;
@@ -113,11 +116,16 @@ export function PluginMetaDataProvider({
     ) {
       return pluginMetaData?.organizationBySlug?.id;
     }
-    return pluginMetaData?.publicOrGuestProject?.organizationId ?? null;
+    return (
+      pluginMetaData?.publicOrGuestProject?.organizationId ??
+      (projectOptional ? pluginMetaData?.organizationBySlug?.id : null) ??
+      null
+    );
   }, [
     pluginMetaData?.organizationBySlug?.id,
     pluginMetaData?.organizationBySlug?.projects.nodes,
     pluginMetaData?.publicOrGuestProject,
+    projectOptional,
   ]);
 
   const isMember =
@@ -184,8 +192,8 @@ export function PluginMetaDataProvider({
     return <LoadingFull />;
   }
 
-  // Handle project doesn't exist
-  if (!projectId) {
+  // Handle project doesn't exist. Without one, the organization still has to
+  if (!projectId && !(projectOptional && organizationId)) {
     window.location.href = `/o/${orgSlug}`;
     return <p>Project does not exist. Redirecting...</p>;
   }
@@ -205,7 +213,7 @@ export function PluginMetaDataProvider({
           pluginMetaData?.organizationBySlug?.experimentalFeaturesEnabled ??
           false,
         projectSlug,
-        projectId: projectId,
+        projectId: projectId ?? "",
         currentUser,
         screenGuestSession,
         isPublicAccess,
