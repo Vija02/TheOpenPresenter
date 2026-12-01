@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { captureEvent } from "../lib/analytics";
 import { categoryNextDate } from "../lib/categorySchedule";
 import {
   Category,
@@ -172,6 +173,14 @@ export default function CreateProjectSheet({
         targetDate: date,
         targetTime: time,
         templateProjectId: category?.templateProjectId ?? null,
+      });
+      captureEvent("project_created", {
+        // Same properties as the website's
+        has_name: name.trim() !== "",
+        has_category: !!category,
+        has_target_date: Boolean(date),
+        has_target_time: Boolean(date) && Boolean(time),
+        from_template: !!category?.templateProjectId,
       });
       onCreated({
         slug: project.slug,

@@ -14,6 +14,26 @@ const isReplayEnabled = (surface: AnalyticsSurface) =>
     ? appData.getAnalyticsRendererReplayEnabled()
     : appData.getAnalyticsReplayEnabled();
 
+// Set by the phone app before the page loads, when it shows the remote
+const nativeAppProperties = () => {
+  const app = (
+    window as {
+      __TOP_NATIVE_APP__?: {
+        platform?: string;
+        version?: string;
+        connection?: string;
+      };
+    }
+  ).__TOP_NATIVE_APP__;
+  if (!app) return {};
+  return {
+    native_app: true,
+    native_app_platform: app.platform,
+    native_app_version: app.version,
+    native_app_connection: app.connection,
+  };
+};
+
 // Only true once PostHog has actually been initialised
 let isAnalyticsEnabled = false;
 
@@ -53,6 +73,7 @@ export const initAnalytics = ({ surface, env }: InitAnalyticsOptions) => {
           ...event.properties,
           surface,
           deployment_env: env,
+          ...nativeAppProperties(),
         },
       };
     },

@@ -2,6 +2,8 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import NitroCookies from "react-native-nitro-cookies";
 
+import { resetAnalytics } from "./analytics";
+
 // The cookie store is shared with the WebView, but the OS or a WebView update
 // can wipe it, so we keep a copy in the keychain too
 
@@ -57,6 +59,7 @@ export async function restoreSession(serverUrl: string) {
 }
 
 export async function clearSession(serverUrl: string) {
+  resetAnalytics();
   await SecureStore.deleteItemAsync(secureKey(serverUrl)).catch(() => {});
   // Not clearAll: keep other sites' cookies (e.g. Google sign-in in the remote)
   await writeCookie(serverUrl, "", new Date(0));

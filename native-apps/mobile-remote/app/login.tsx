@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { BrandHeader } from "../components/BrandHeader";
 import { Button, Divider, Field, Notice } from "../components/ui";
+import { captureEvent } from "../lib/analytics";
 import {
   isAppleSignInAvailable,
   loginWithApple,
@@ -45,7 +46,8 @@ export default function Login() {
     isAppleSignInAvailable().then(setAppleAvailable);
   }, []);
 
-  const done = () => {
+  const done = (method: "password" | "browser" | "apple") => {
+    captureEvent("user_logged_in", { method });
     queryClient.clear();
     router.replace("/projects");
   };
@@ -59,7 +61,7 @@ export default function Login() {
     setBusy("password");
     try {
       await loginWithPassword(email.trim(), password);
-      done();
+      done("password");
     } catch (e: any) {
       setError(e?.message ?? "Sign in failed. Try again.");
     } finally {
@@ -76,7 +78,7 @@ export default function Login() {
       setError(null);
       setBusy(kind);
       try {
-        if ((await login()) === "success") done();
+        if ((await login()) === "success") done(kind);
       } catch (e: any) {
         setError(e?.message ?? "Sign in failed. Try again.");
       } finally {

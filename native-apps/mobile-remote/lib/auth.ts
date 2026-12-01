@@ -3,6 +3,7 @@ import * as WebBrowser from "expo-web-browser";
 import { Platform } from "react-native";
 import EventSource from "react-native-sse";
 
+import { identifyUser } from "./analytics";
 import { ApiError, gql } from "./api";
 import { getServerUrl } from "./server";
 import { clearSession, readSessionCookie, saveSession } from "./session";
@@ -45,6 +46,7 @@ export async function fetchCurrentUser() {
   const data = await gql<{ currentUser: CurrentUser | null }>(
     CURRENT_USER_QUERY,
   );
+  if (data.currentUser) identifyUser(data.currentUser);
   return data.currentUser;
 }
 

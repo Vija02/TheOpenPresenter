@@ -18,6 +18,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import CreateProjectSheet from "../components/CreateProjectSheet";
 import { Button, Notice } from "../components/ui";
+import { setAnalyticsOrganization } from "../lib/analytics";
 import { fetchCurrentUser, openWebsiteSignedIn } from "../lib/auth";
 import {
   LastProject,
@@ -72,6 +73,10 @@ export default function Projects() {
     });
   }, [orgs]);
   const org = orgs.find((o) => o.slug === orgSlug) ?? null;
+  useEffect(() => {
+    setAnalyticsOrganization(org);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [org?.id]);
 
   const projectsQuery = useQuery({
     queryKey: ["projects", server, orgSlug],

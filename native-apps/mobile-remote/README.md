@@ -112,6 +112,15 @@ If the app is set to a different server, these links open in the browser instead
 - **When the app isn't installed**: `/open/...` shows a short "open this on your phone" page.
 - **Custom scheme**: `theopenpresenter-mobile://open/join?peer=…` works too, but some Android camera apps won't offer to open it.
 
+## Analytics
+
+PostHog (`lib/analytics.ts`), off unless `EXPO_PUBLIC_ANALYTICS_KEY` is set at build or update time (`EXPO_PUBLIC_ANALYTICS_HOST` defaults to `https://eu.i.posthog.com`). It's also off in dev builds.
+
+- Sends screens (as route patterns like `/remote/[org]/[project]`), taps, app open/background, JS errors, `user_logged_in` and `project_created`.
+- Identifies with the same user id as the website, and groups by organization, so web and app activity land on one person.
+- Only sends while the app uses the default server. Switching to a self-hosted server opts out.
+- The remote inside the WebView is the website, so it reports through the server's own analytics, not this.
+
 ## Over-the-air updates
 
 `expo-updates` is set up with EAS Update (channels: development, preview, production). `runtimeVersion` uses the `fingerprint` policy, which includes the Rust sources (`fingerprint.config.js`). An update only reaches builds with the same native code, so a native change needs a new store build.

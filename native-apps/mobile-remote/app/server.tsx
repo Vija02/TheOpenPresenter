@@ -13,6 +13,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button, Field, Notice } from "../components/ui";
+import { syncAnalyticsToServer } from "../lib/analytics";
 import { pingServer } from "../lib/api";
 import { clearRemembered } from "../lib/projects";
 import { queryClient } from "../lib/queryClient";
@@ -66,6 +67,7 @@ export default function ServerScreen() {
     }
     if (url !== current) {
       await setServerUrl(url);
+      syncAnalyticsToServer();
       await clearRemembered();
       queryClient.clear();
     }
