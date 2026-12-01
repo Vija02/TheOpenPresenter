@@ -29,6 +29,7 @@ import { createCanvaRouter } from "./importers/canva/router";
 import { registerCanvaRoutes } from "./importers/canva/routes";
 import { loadSlidesHtml } from "./importers/googleSlides/htmlMedia";
 import { getGoogleOAuthConfig } from "./importers/googleSlides/oauth";
+import { canViewProject } from "./importers/googleSlides/proxyAccess";
 import { createGoogleSlidesRouter } from "./importers/googleSlides/router";
 import { registerGoogleSlidesRoutes } from "./importers/googleSlides/routes";
 import { createImportHelpers } from "./importers/helpers";
@@ -170,15 +171,26 @@ export const init = (
         res.sendStatus(400);
         return;
       }
-      // TODO: Authentication
 
       const pluginId = req.query.pluginId as string;
       const importId = req.query.importId as string;
 
       const loadedPlugin = loadedPlugins[pluginId];
+      const context = loadedContext[pluginId];
 
-      if (!loadedPlugin) {
+      if (!loadedPlugin || !context) {
         res.sendStatus(404);
+        return;
+      }
+      // 404 rather than 403, so it doesn't say the project exists
+      try {
+        if (!(await canViewProject(serverPluginApi, req, context.projectId))) {
+          res.sendStatus(404);
+          return;
+        }
+      } catch (err) {
+        logger.error({ err, pluginId }, "Slides: failed to check access");
+        res.sendStatus(500);
         return;
       }
 
