@@ -143,7 +143,7 @@ const InvitationSignIn: FC<{ preview: InvitationPreview; next: string }> = ({
           <Link asChild>
             <WouterLink
               href={preferLogin ? registerHref : loginHref}
-              className="text-sm"
+              className="text-sm text-center"
             >
               {preferLogin
                 ? "Don't have an account yet? Sign up"

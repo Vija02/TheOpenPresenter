@@ -76,7 +76,7 @@ export function SocialLoginOptions({
 
   return (
     <div className="stack-col gap-2 w-full">
-      <div className="stack-row gap-2 w-full">
+      <div className="stack-row flex-wrap gap-2 w-full">
         {socialProviders
           .filter(
             (provider) =>

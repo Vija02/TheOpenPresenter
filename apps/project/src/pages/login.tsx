@@ -173,7 +173,7 @@ function LoginForm({
             label="Password"
             labelSuffix={
               <Link asChild>
-                <WouterLink href="/forgot" className="text-sm">
+                <WouterLink href="/forgot" className="text-sm text-right">
                   Forgot password?
                 </WouterLink>
               </Link>
@@ -241,7 +241,7 @@ function LoginForm({
                       ? "/register"
                       : `/register?next=${encodeURIComponent(onSuccessRedirectTo)}`
                   }
-                  className="text-sm"
+                  className="text-sm text-center"
                 >
                   Don't have an account yet? Sign up
                 </WouterLink>
