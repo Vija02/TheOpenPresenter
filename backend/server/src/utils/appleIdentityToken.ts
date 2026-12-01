@@ -8,6 +8,8 @@ export type AppleIdentity = {
   sub: string;
   email?: string;
   emailVerified: boolean;
+  /** Echoes the nonce sent with a web sign-in request */
+  nonce?: string;
 };
 
 type AppleKey = JsonWebKey & { kid: string };
@@ -77,6 +79,7 @@ export async function verifyAppleIdentityToken(
     // A string in some tokens, a boolean in others
     emailVerified:
       claims.email_verified === true || claims.email_verified === "true",
+    nonce: typeof claims.nonce === "string" ? claims.nonce : undefined,
   };
 }
 

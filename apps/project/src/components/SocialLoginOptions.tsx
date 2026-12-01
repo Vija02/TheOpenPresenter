@@ -1,6 +1,7 @@
+import { appData } from "@repo/lib";
 import { Button, OverlayToggle } from "@repo/ui";
 import { useEffect, useRef } from "react";
-import { BsGithub, BsQrCodeScan } from "react-icons/bs";
+import { BsApple, BsGithub, BsQrCodeScan } from "react-icons/bs";
 import { FcGoogle } from "react-icons/fc";
 import { IconType } from "react-icons/lib";
 
@@ -11,6 +12,7 @@ type SocialProvider = {
   label: string;
   icon: IconType;
   iconClassName?: string;
+  enabled?: () => boolean;
 };
 
 export const socialProviders: SocialProvider[] = [
@@ -24,6 +26,13 @@ export const socialProviders: SocialProvider[] = [
     label: "GitHub",
     icon: BsGithub,
     iconClassName: "text-primary",
+  },
+  {
+    service: "apple",
+    label: "Apple",
+    icon: BsApple,
+    iconClassName: "text-primary",
+    enabled: () => appData.getCustomEnv("APPLE_SIGN_IN_ENABLED") === "1",
   },
 ];
 
@@ -70,7 +79,9 @@ export function SocialLoginOptions({
       <div className="stack-row gap-2 w-full">
         {socialProviders
           .filter(
-            (provider) => !services || services.includes(provider.service),
+            (provider) =>
+              (!services || services.includes(provider.service)) &&
+              (provider.enabled?.() ?? true),
           )
           .map((provider) => (
             <Button

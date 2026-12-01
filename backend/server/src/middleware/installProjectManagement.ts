@@ -98,6 +98,7 @@ function transformer(html: string, req: Request) {
       STRIPE_PRICE_ID_MONTHLY: process.env.STRIPE_PRICE_ID_MONTHLY,
       STRIPE_PRICE_ID_ANNUAL: process.env.STRIPE_PRICE_ID_ANNUAL,
       TURNSTILE_SITE_KEY: process.env.TURNSTILE_SITE_KEY,
+      APPLE_SIGN_IN_ENABLED: process.env.APPLE_WEB_CLIENT_ID ? "1" : undefined,
     } as Record<string, string>,
   ].reduce((acc, val) => ({ ...acc, ...val }), {} as Record<string, string>);
 

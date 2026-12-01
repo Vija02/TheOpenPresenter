@@ -139,6 +139,18 @@ exports.updateDotenv = function updateDotenv(add, answers) {
 # Client Secret:`,
   );
 
+  add(
+    "APPLE_WEB_CLIENT_ID",
+    null,
+    `\
+# To enable Sign in with Apple on the website, create a Services ID whose
+# primary App ID is the phone app's, with this return URL:
+#
+#   https://<your site>/auth/apple/callback
+#
+# Services ID:`,
+  );
+
   const nodeVersion = parseInt(
     process.version.replace(/\..*$/, "").replace(/[^0-9]/g, ""),
     10,
