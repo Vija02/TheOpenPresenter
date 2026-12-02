@@ -1,0 +1,12 @@
+query OrganizationRecordingsPage($slug: String!) {
+  ...SharedOrganization
+
+  organizationBySlug(slug: $slug) {
+    id
+    billingInfo {
+      subscriptionStatus
+      lifetimeRoomCount
+      isSponsored
+    }
+  }
+}

@@ -456,11 +456,13 @@ async function runCommand(
 
     const projectsToPopulate: { id: string; scenes: LoginScene[] }[] = [];
     const publicProjectIds: string[] = [];
+    const experimentalOrgIds: string[] = [];
     // Another worker's cleanup cascades through the same membership rows, so
     // this can lose a deadlock too; a retry starts the transaction afresh.
     await retryOnDeadlock(async () => {
       projectsToPopulate.length = 0;
       publicProjectIds.length = 0;
+      experimentalOrgIds.length = 0;
       const client = await rootPgPool.connect();
       try {
         await client.query("begin");
@@ -481,6 +483,7 @@ async function runCommand(
                 owner = true,
                 organizationType,
                 isPublic,
+                experimentalFeatures,
               }: {
                 name: string;
                 slug: string;
@@ -488,6 +491,7 @@ async function runCommand(
                 owner?: boolean;
                 organizationType?: OrganizationType;
                 isPublic?: boolean;
+                experimentalFeatures?: boolean;
               }) => {
                 if (!owner) {
                   await setSession(otherSession);
@@ -499,6 +503,9 @@ async function runCommand(
                   organizationType,
                   isPublic,
                 );
+                if (experimentalFeatures) {
+                  experimentalOrgIds.push(organization.id);
+                }
                 if (!owner) {
                   await client.query(
                     "select app_public.invite_to_organization($1::uuid, $2::citext, null::citext)",
@@ -548,6 +555,13 @@ async function runCommand(
       await rootPgPool.query(
         "update app_public.projects set document = $1 where id = $2",
         [update, id],
+      );
+    }
+
+    if (experimentalOrgIds.length > 0) {
+      await rootPgPool.query(
+        "update app_public.organizations set experimental_features_enabled = true where id = any($1::uuid[])",
+        [experimentalOrgIds],
       );
     }
 

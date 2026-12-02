@@ -30,6 +30,7 @@ import installPluginStatic from "./installPluginStatic";
 import installPostGraphile from "./installPostGraphile";
 import installProjectImportExport from "./installProjectImportExport";
 import installProjectManagement from "./installProjectManagement";
+import installProjectRecording from "./installProjectRecording";
 import installProxyCache from "./installProxyCache";
 import installRemote from "./installRemote";
 import installRenderer from "./installRenderer";
@@ -74,6 +75,7 @@ export {
   installPostGraphile,
   installProjectImportExport,
   installProjectManagement,
+  installProjectRecording,
   installProxyCache,
   installRemote,
   installRenderer,

@@ -142,6 +142,7 @@ export default defineConfig({
       env: {
         AI_BASE_URL: `http://localhost:${FAKE_AI_PORT}/v1`,
         AI_API_KEY: "fake-e2e-key",
+        PROJECT_RECORDING_ENABLED: "1",
         AI_MODEL: "fake-model",
         PLUGIN_LYRICS_PCO_CLIENT_ID: "fake-pco-client",
         PLUGIN_LYRICS_PCO_CLIENT_SECRET: "fake-pco-secret",
