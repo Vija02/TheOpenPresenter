@@ -1,0 +1,157 @@
+import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "wouter";
+
+import { ActivityPanel } from "./ActivityPanel";
+import { ReplayPlayer } from "./ReplayPlayer";
+import {
+  type OrganizationSession,
+  SessionList,
+  sessionKey,
+} from "./SessionList";
+import { useReplay } from "./useReplay";
+
+/** The most the server replays in one go */
+const MAX_REPLAY_MS = 12 * 60 * 60_000;
+
+const replayEnd = (session: OrganizationSession) =>
+  new Date(
+    Math.min(
+      new Date(session.endedAt).getTime(),
+      new Date(session.startedAt).getTime() + MAX_REPLAY_MS,
+    ),
+  ).toISOString();
+
+const useOrganizationSessions = (slug: string) => {
+  const [sessions, setSessions] = useState<OrganizationSession[] | null>(null);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetch(
+      `/projectRecording/organizationSessions?organizationSlug=${encodeURIComponent(slug)}`,
+    )
+      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
+      .then((body: { sessions: OrganizationSession[] }) => {
+        if (!cancelled) setSessions(body.sessions);
+      })
+      .catch(() => {
+        if (!cancelled) setError(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [slug]);
+  return { sessions, error };
+};
+
+const Replay = ({
+  session,
+  orgSlug,
+  startAt,
+  outputId,
+  onOutputChange,
+}: {
+  session: OrganizationSession;
+  orgSlug: string;
+  startAt?: number;
+  outputId: string;
+  onOutputChange: (outputId: string) => void;
+}) => {
+  const replay = useReplay(
+    session.startedAt,
+    replayEnd(session),
+    startAt,
+    outputId,
+  );
+  const seek = (at: number) => replay.send({ type: "replay:seek", at });
+
+  return (
+    <>
+      <div className="stack-col min-h-0 items-stretch gap-2">
+        <ReplayPlayer
+          replay={replay}
+          title={session.projectName || "Untitled"}
+          projectHref={`/app/${orgSlug}/${session.projectSlug}`}
+          outputId={outputId}
+          onOutputChange={onOutputChange}
+        />
+        {replayEnd(session) !== session.endedAt && (
+          <p className="text-xs text-secondary">
+            This session is longer than 12 hours. Only the first 12 play.
+          </p>
+        )}
+      </div>
+      <ActivityPanel
+        loaded={replay.loaded}
+        position={replay.position}
+        onSeek={seek}
+      />
+    </>
+  );
+};
+
+export const RecordingsPage = ({ orgSlug }: { orgSlug: string }) => {
+  const { sessions, error } = useOrganizationSessions(orgSlug);
+  const [params, setParams] = useSearchParams();
+
+  const projectId = params.get("project");
+  const start = params.get("start");
+  const t = params.get("t");
+  const output = params.get("output") ?? "1";
+
+  const selected = useMemo(
+    () =>
+      sessions?.find(
+        (s) =>
+          s.projectId === projectId &&
+          new Date(s.startedAt).getTime() === new Date(start ?? "").getTime(),
+      ) ?? null,
+    [sessions, projectId, start],
+  );
+
+  // Nothing picked: open the latest
+  useEffect(() => {
+    if (!projectId && sessions?.[0]) {
+      setParams(
+        { project: sessions[0].projectId, start: sessions[0].startedAt },
+        { replace: true },
+      );
+    }
+  }, [projectId, sessions, setParams]);
+
+  return (
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:h-[calc(100dvh-8rem)] lg:min-h-[560px] lg:grid-cols-[300px_minmax(0,1fr)_320px]">
+      <SessionList
+        sessions={sessions}
+        error={error}
+        selected={selected ? sessionKey(selected) : null}
+        onSelect={(s) =>
+          setParams({ project: s.projectId, start: s.startedAt })
+        }
+      />
+      {selected ? (
+        <Replay
+          key={sessionKey(selected)}
+          session={selected}
+          orgSlug={orgSlug}
+          startAt={t ? Number(t) : undefined}
+          outputId={output}
+          onOutputChange={(next) =>
+            setParams(
+              (current) => {
+                current.set("output", next);
+                return current;
+              },
+              { replace: true },
+            )
+          }
+        />
+      ) : (
+        <div className="flex items-center justify-center rounded-sm border border-dashed border-stroke p-6 text-center text-sm text-secondary lg:col-span-2">
+          {sessions?.length === 0
+            ? "Nothing recorded yet. Projects are recorded as they're used."
+            : "Pick a recording to watch it again."}
+        </div>
+      )}
+    </div>
+  );
+};

@@ -24,6 +24,7 @@ import { IoMdArrowBack, IoMdSettings } from "react-icons/io";
 import { LuChevronsUpDown } from "react-icons/lu";
 import { MdCreditCard, MdPermMedia } from "react-icons/md";
 import {
+  PiClockCounterClockwise,
   PiProjectorScreenChartLight,
   PiPuzzlePiece,
   PiTelevisionSimple,
@@ -107,11 +108,13 @@ function OrgSwitcherMenu({
 export function SharedOrgLayout({
   sharedOrgQuery,
   rightPanel,
+  contentMaxWidth,
   ...props
 }: Omit<SharedLayoutProps, "forbidWhen" | "noPad" | "children" | "query"> & {
   children: React.ReactNode;
   sharedOrgQuery: UseQueryResponse<SharedOrganizationFragment>;
   rightPanel?: React.ReactNode;
+  contentMaxWidth?: number;
 }) {
   const slug = useOrganizationSlug();
   const result = sharedOrgQuery[0];
@@ -231,6 +234,14 @@ export function SharedOrgLayout({
               exact
             />
           )}
+          {experimentalFeaturesEnabled && (
+            <SidebarItem
+              href={`/o/${slug}/recordings`}
+              icon={<PiClockCounterClockwise />}
+              name="Recordings"
+              exact
+            />
+          )}
           <SidebarItem
             href={`/o/${slug}/billing`}
             icon={<MdCreditCard />}
@@ -314,7 +325,10 @@ export function SharedOrgLayout({
           {organizationLoadingElement || (
             <div className="flex" style={{ minHeight: contentMinHeight }}>
               {!isMobile && navbar}
-              <StandardWidth style={{ width: "100%", minWidth: 0 }}>
+              <StandardWidth
+                style={{ width: "100%", minWidth: 0 }}
+                customMaxWidth={contentMaxWidth}
+              >
                 {props.children}
               </StandardWidth>
               {!isMobile && rightPanel && (

@@ -43,6 +43,7 @@ export class E2ECommandAPI {
       organizationType?: OrganizationType;
       /** Makes the org findable by `organizationsPublicSearch` */
       isPublic?: boolean;
+      experimentalFeatures?: boolean;
       projects?: {
         name: string;
         slug: string;

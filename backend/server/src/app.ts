@@ -172,6 +172,7 @@ export async function makeApp({
   await middleware.installStripe(app);
   await middleware.installEmailUnsubscribe(app);
   await middleware.installProjectImportExport(app);
+  await middleware.installProjectRecording(app);
   await middleware.installTrpc(app);
   await middleware.installInitDemo(app);
   await middleware.installPostGraphile(app);

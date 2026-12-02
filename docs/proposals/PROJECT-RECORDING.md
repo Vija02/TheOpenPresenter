@@ -1,6 +1,8 @@
 # Proposal: Project recording and replay
 
-Status: Phase 1 recording implemented (local only); cloud sync and clock check next · 2026-12-01
+Status: Phase 1 recording in PR #503. Phases 2, 3 and a basic
+player built on `feat/recording-replay`, behind experimental features. Cloud
+sync and the clock check still to do · 2026-12-02
 
 ## Goal
 
@@ -353,17 +355,52 @@ doc at a time. The tests use it; Phase 2's endpoint will too.
 
 ## Later phases (not committed yet)
 
-**Phase 2: Rebuild endpoint (~1 day).** `GET /replay/:projectId?from&to`
-returns the checkpoint plus updates for a time range. It uses the same access
-check as `onAuthenticate`.
+**Phase 2: Replay endpoints (built).**
+`backend/server/src/middleware/installProjectRecording.ts`:
+- `GET /projectRecording/organizationSessions?organizationSlug` lists the
+  sessions of the 50 most recently used projects (changes split by 30 minutes
+  of quiet), with duration, change count and who took part.
+- `GET /projectRecording/window?projectId&from&to` returns the document just
+  before `from`, rebuilt on the server as one state, then every change up to
+  `to` (base64), at most 12h and 20,000 changes. A reopen just before `from` is
+  sent as the first change, so changes made while closed show as such.
+- Members of the organization only, even for public projects, and only when it
+  has experimental features on.
 
-**Phase 3: Renderer replay mode (~2–4 days).** The renderer gets its doc from
-a live `HocuspocusProvider` (`apps/shared/src/contexts/PluginDataProvider.tsx`).
-Add a mode that uses a local, read-only `Y.Doc` with no connection. About 8
-places use `provider.*` directly and need a "no provider" path. Start with the
-renderer only (what the audience saw), not the remote.
+**Phase 3: Renderer replay mode (built).** `/render/:org/:project?replay=1`
+(`apps/renderer/src/replay/`):
+- Runs on `LocalPluginDataProvider` with no connection, driven by the parent
+  page over `postMessage` (`protocol.ts`): load, seek, play, pause.
+- Fetches the window itself. Seeking rebuilds the document and remounts the
+  plugins; playing applies changes as their time comes.
+- Overrides `Date.now()` with the replayed time, so timers and video positions
+  read the recorded moment. This covers much of Phase 4 without changing
+  plugins; `new Date()` and `performance.now()` still read real time.
+- Writes the renderer makes itself (eg. a video's duration) land in the local
+  document and aren't replayed back out.
+- The clock stops while paused, so anything in a plugin waiting on time to
+  pass (a debounce) waits too. It didn't matter in testing.
 
-**Phase 4: Shared clock (~2–3 days).** Plugins that work out elapsed time from
+**Player (built).** Dashboard sidebar "Recordings", shown with experimental
+features on (`apps/project/src/containers/Recordings/`), laid out like a
+session replay tool:
+- Left: every session in the organization, newest first, with how long ago,
+  duration, number of changes and who took part. Searchable by project or
+  person.
+- Middle: the screen, a timeline with a coloured mark per change, and
+  controls: previous/next change, ±10s, play, speed (1–16×), skip quiet parts
+  (jumps gaps over 5s), full screen. Keyboard: Space, ← →, Shift ← →, F.
+- Right: each change in words ("Showed Worship", "Lyrics: Amazing Grace",
+  "Slides: slide 3", "Black screen", "Edited Lyrics in Worship"), filterable
+  by on screen or edits, searchable, following playback, click to jump.
+  Worked out in the renderer (`replay/describe.ts`) by applying each change to
+  a scratch copy and reading what moved.
+- An output picker (Main, Confidence monitor, any added) switches which
+  screen is shown, using the same list as the remote.
+- The URL holds the session and output, and "Copy link to this moment" adds
+  the time.
+
+**Phase 4: Shared clock (partly done by the `Date.now()` override).** Plugins that work out elapsed time from
 `Date.now()` while drawing would be wrong in a replay (a timer would show "26
 hours"). Add a `getNow()` / `useNow()` in `@repo/lib` that returns the playback
 time during a replay, and switch over every rendering use of `Date.now()`.

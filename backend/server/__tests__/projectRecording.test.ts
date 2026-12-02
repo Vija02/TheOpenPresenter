@@ -10,7 +10,11 @@ import {
   authorFromOrigin,
   groupByAuthor,
 } from "../src/recording/projectRecorder";
-import { rebuildDocumentAt } from "../src/recording/replay";
+import {
+  listOrganizationSessions,
+  loadReplayWindow,
+  rebuildDocumentAt,
+} from "../src/recording/replay";
 
 const ORG_PREFIX = "testprojectrecording";
 
@@ -314,5 +318,152 @@ describe("load checkpoint", () => {
 
     expect(isProjectRecorded(projectId)).toBe(false);
     expect(await updates()).toHaveLength(0);
+  });
+});
+
+describe("replay queries", () => {
+  const insertUpdate = async (at: string, update: Uint8Array) =>
+    query(
+      `insert into app_private.project_document_updates
+         (project_id, created_at, source, update)
+       values ($1, $2, 'server', $3)`,
+      [projectId, at, Buffer.from(update)],
+    );
+
+  const changes = (values: string[]) => {
+    const doc = new Y.Doc();
+    const captured: Uint8Array[] = [];
+    doc.on("update", (u: Uint8Array) => captured.push(u));
+    for (const value of values) doc.getMap<string>().set("slide", value);
+    return captured;
+  };
+
+  it("includes changes made while the project was closed", async () => {
+    const [a] = changes(["1"]);
+    await insertUpdate("2026-12-06T09:00:00Z", a!);
+    const closed = new Y.Doc();
+    closed.getMap().set("imported", "deck");
+    await query(
+      `insert into app_private.project_document_checkpoints
+         (project_id, created_at, reason, state, state_hash)
+       values ($1, '2026-12-06T09:10:00Z', 'load', $2, 'x')`,
+      [projectId, Buffer.from(Y.encodeStateAsUpdate(closed))],
+    );
+
+    const window = await loadReplayWindow(
+      pool,
+      projectId,
+      new Date("2026-12-06T09:00:00Z"),
+      new Date("2026-12-06T09:20:00Z"),
+    );
+    expect(window.updates.map((u) => u.source)).toEqual([
+      "server",
+      "checkpoint",
+    ]);
+    const doc = new Y.Doc();
+    for (const { update } of window.updates) Y.applyUpdate(doc, update);
+    expect(doc.getMap().get("slide")).toBe("1");
+    expect(doc.getMap().get("imported")).toBe("deck");
+  });
+
+  it("shows a reopen just before the session as its first change", async () => {
+    const insertCheckpoint = (at: string, reason: string, doc: Y.Doc) =>
+      query(
+        `insert into app_private.project_document_checkpoints
+           (project_id, created_at, reason, state, state_hash)
+         values ($1, $2, $3, $4, $5)`,
+        [projectId, at, reason, Buffer.from(Y.encodeStateAsUpdate(doc)), at],
+      );
+    const doc = new Y.Doc();
+    doc.getMap().set("slide", "1");
+    await insertCheckpoint("2026-12-06T08:00:00Z", "unload", doc);
+    // Imported while closed, then reopened
+    doc.getMap().set("imported", "deck");
+    await insertCheckpoint("2026-12-06T09:59:00Z", "load", doc);
+    const [edit] = changes(["2"]);
+    await insertUpdate("2026-12-06T10:00:00Z", edit!);
+
+    const window = await loadReplayWindow(
+      pool,
+      projectId,
+      new Date("2026-12-06T10:00:00Z"),
+      new Date("2026-12-06T10:00:00Z"),
+    );
+    expect(window.updates.map((u) => u.source)).toEqual([
+      "checkpoint",
+      "server",
+    ]);
+    const start = new Y.Doc();
+    Y.applyUpdate(start, window.checkpoint!.state);
+    expect(start.getMap().get("imported")).toBeUndefined();
+  });
+
+  it("lists sessions across the organization with who took part", async () => {
+    const alice = await createUser("testrecording_a", "Alice");
+    const [a, b] = changes(["1", "2"]);
+    await query(
+      `insert into app_private.project_document_updates
+         (project_id, created_at, source, author_user_id, update)
+       values ($1, '2026-12-06T09:00:00Z', 'connection', $2, $3),
+              ($1, '2026-12-06T09:05:00Z', 'server', null, $4)`,
+      [projectId, alice.userId, Buffer.from(a!), Buffer.from(b!)],
+    );
+    const [{ organization_id }] = await query(
+      `select organization_id from app_public.projects where id = $1`,
+      [projectId],
+    );
+
+    const sessions = await listOrganizationSessions(pool, organization_id, 10);
+    expect(sessions).toMatchObject([
+      { projectId, projectName: "P", changes: 2, authors: ["Alice"] },
+    ]);
+  });
+
+  it("groups changes into sessions split by quiet gaps", async () => {
+    const [a, b, c] = changes(["1", "2", "3"]);
+    await insertUpdate("2026-12-06T09:00:00Z", a!);
+    await insertUpdate("2026-12-06T09:20:00Z", b!);
+    await insertUpdate("2026-12-07T10:00:00Z", c!);
+
+    const [{ organization_id }] = await query(
+      `select organization_id from app_public.projects where id = $1`,
+      [projectId],
+    );
+    const sessions = await listOrganizationSessions(pool, organization_id, 10);
+    expect(
+      sessions.map((s) => [
+        s.startedAt.toISOString(),
+        s.endedAt.toISOString(),
+        s.changes,
+      ]),
+    ).toEqual([
+      ["2026-12-07T10:00:00.000Z", "2026-12-07T10:00:00.000Z", 1],
+      ["2026-12-06T09:00:00.000Z", "2026-12-06T09:20:00.000Z", 2],
+    ]);
+  });
+
+  it("returns what's needed to rebuild at the start and play to the end", async () => {
+    const [a, b, c] = changes(["1", "2", "3"]);
+    await insertUpdate("2026-12-06T09:00:00Z", a!);
+    await insertUpdate("2026-12-06T09:05:00Z", b!);
+    await insertUpdate("2026-12-06T09:10:00Z", c!);
+
+    const window = await loadReplayWindow(
+      pool,
+      projectId,
+      new Date("2026-12-06T09:05:00Z"),
+      new Date("2026-12-06T09:07:00Z"),
+    );
+    // Before the start arrives as one state; the first change plays; 09:10 is past the end
+    expect(window.updates.map((u) => u.at.toISOString())).toEqual([
+      "2026-12-06T09:05:00.000Z",
+    ]);
+    expect(window.truncated).toBe(false);
+
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, window.checkpoint!.state);
+    expect(doc.getMap().get("slide")).toBe("1");
+    Y.applyUpdate(doc, window.updates[0]!.update);
+    expect(doc.getMap().get("slide")).toBe("2");
   });
 });

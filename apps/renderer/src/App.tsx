@@ -20,6 +20,7 @@ import { OrganizationFonts } from "./OrganizationFonts";
 import { OutputPresenceReporter } from "./OutputPresence";
 import { Screen } from "./Screen";
 import { LookSample } from "./preview/LookSample";
+import { ReplayRoot } from "./replay/ReplayRoot";
 
 void detectWebPSupport();
 
@@ -76,6 +77,11 @@ function Root() {
       : null;
   }, [search]);
 
+  const isReplay = useMemo(
+    () => new URLSearchParams(search).get("replay") === "1",
+    [search],
+  );
+
   useEffect(() => {
     if (!hostElementId && !hostSpec && !lookSample) return;
 
@@ -88,6 +94,23 @@ function Root() {
       body.style.backgroundColor = "";
     };
   }, [hostElementId, hostSpec, lookSample]);
+
+  if (isReplay) {
+    return (
+      <PluginMetaDataProvider
+        orgSlug={orgSlug!}
+        projectSlug={projectSlug!}
+        type="renderer"
+      >
+        <OrganizationFonts />
+        <ErrorProvider>
+          <AudioCheckProvider>
+            <ReplayRoot rendererId={rendererId} />
+          </AudioCheckProvider>
+        </ErrorProvider>
+      </PluginMetaDataProvider>
+    );
+  }
 
   if (lookSample) {
     return (

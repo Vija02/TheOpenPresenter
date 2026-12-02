@@ -42,6 +42,7 @@ function Alert({
   titleProps,
   subtitleProps,
   bodyProps,
+  action,
   children,
   className,
   ...props
@@ -53,6 +54,7 @@ function Alert({
     titleProps?: React.ComponentProps<"div">;
     subtitleProps?: React.ComponentProps<"div">;
     bodyProps?: React.ComponentProps<"div">;
+    action?: React.ReactNode;
     children?: React.ReactNode;
   }) {
   return (
@@ -83,6 +85,7 @@ function Alert({
             {subtitle}
           </span>
         </div>
+        {action && <div className="ml-auto shrink-0">{action}</div>}
       </div>
       {children && (
         <div
