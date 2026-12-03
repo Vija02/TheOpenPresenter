@@ -221,6 +221,8 @@ export async function loginWithBrowser(): Promise<"success" | "cancelled"> {
     `${serverUrl}/qr-auth/login?token=${encodeURIComponent(token)}&persist-session=1&next=${encodeURIComponent("/native-app/return")}`,
     { headers: { "x-top-csrf-protection": "1" } },
   );
+  if (res.status === 400)
+    throw new ApiError("Sign-in didn't go through. Try again.");
   const sid = await saveSession(serverUrl, res.headers.get("set-cookie"));
   if (!sid)
     throw new ApiError("Signed in, but the app couldn't save it. Try again.");
