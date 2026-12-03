@@ -1,14 +1,22 @@
 import { MAIN_LOOK_KEY } from "@repo/base-plugin";
 import {
+  useDeleteOrganizationOutputMutation,
+  useSaveOrganizationOutputMutation,
+} from "@repo/graphql";
+import {
   LayoutDoc,
+  MAIN_OUTPUT_ID,
   Output,
   Outputs,
   cloneDoc,
   setHostLook,
 } from "@repo/layout";
 import { useReadOutputs } from "@repo/layout/react";
-import { useData, usePluginData } from "@repo/shared";
+import { useData, usePluginData, usePluginMetaData } from "@repo/shared";
 import { useCallback } from "react";
+import { toast } from "react-toastify";
+
+import { debounceSave, saveFailed } from "./organizationSave";
 
 export const useOutputs = () => {
   const data = useData();
@@ -27,7 +35,30 @@ export const useOutputs = () => {
     return mainState.outputs as Outputs;
   }, [mainState, outputs]);
 
-  return { outputs, writableOutputs };
+  const { orgId, projectId } = usePluginMetaData();
+  const [, saveOrganizationOutput] = useSaveOrganizationOutputMutation();
+  const saveOutput = useCallback(
+    (outputId: string) =>
+      debounceSave(`output:${outputId}`, async () => {
+        const output = mainState.outputs?.[outputId];
+        // Numbered ones never synced, so stay in this project
+        if (
+          !output ||
+          (outputId !== MAIN_OUTPUT_ID && /^\d+$/.test(outputId))
+        ) {
+          return;
+        }
+        await saveOrganizationOutput({
+          organizationId: orgId,
+          key: outputId,
+          output: JSON.parse(JSON.stringify(output)),
+          projectId,
+        }).catch((error) => saveFailed(error, "output"));
+      }),
+    [mainState, orgId, projectId, saveOrganizationOutput],
+  );
+
+  return { outputs, writableOutputs, saveOutput };
 };
 
 /** Every look an output's boxes show */
@@ -43,15 +74,18 @@ export const outputsUsingLook = (outputs: Outputs, lookKey: string): string[] =>
     .map((output) => output.name);
 
 export const useOutputActions = () => {
-  const { writableOutputs } = useOutputs();
+  const { writableOutputs, saveOutput } = useOutputs();
+  const { orgId } = usePluginMetaData();
+  const [, deleteOrganizationOutput] = useDeleteOrganizationOutputMutation();
 
   const editLayout = useCallback(
     (outputId: string, edit: (layout: LayoutDoc) => LayoutDoc) => {
       const target = writableOutputs()[outputId];
       if (!target) return;
       target.layout = cloneDoc(edit(cloneDoc(target.layout)));
+      saveOutput(outputId);
     },
-    [writableOutputs],
+    [writableOutputs, saveOutput],
   );
 
   const setLook = useCallback(
@@ -65,16 +99,27 @@ export const useOutputActions = () => {
   const rename = useCallback(
     (outputId: string, name: string) => {
       const target = writableOutputs()[outputId];
-      if (target) target.name = name;
+      if (!target) return;
+      target.name = name;
+      saveOutput(outputId);
     },
-    [writableOutputs],
+    [writableOutputs, saveOutput],
   );
 
   const deleteOutput = useCallback(
-    (outputId: string) => {
+    async (outputId: string) => {
+      try {
+        await deleteOrganizationOutput({
+          organizationId: orgId,
+          key: outputId,
+        });
+      } catch {
+        toast.error("Couldn't delete the output");
+        return;
+      }
       delete writableOutputs()[outputId];
     },
-    [writableOutputs],
+    [writableOutputs, deleteOrganizationOutput, orgId],
   );
 
   return { editLayout, setLook, rename, deleteOutput };

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict mbPEjD6mQ8jSf66hLAg7i4gE71ezGb9DB0Mwahrc3anOeqyXvjOdlfGIYsGYD1s
+\restrict qPSU6XL2e5RtdaSfTc9p7rATy1a3t7lxMLJ1346abExnGLjwDRrUC49q7iA4V3I
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -1904,6 +1904,28 @@ $$;
 
 
 --
+-- Name: tg_organization_outputs__notify(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_organization_outputs__notify() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  perform pg_notify(
+    'organization_outputs',
+    json_build_object(
+      'organizationId', NEW.organization_id,
+      'key', NEW.key,
+      'projectId', nullif(current_setting('app.output_source_project', true), '')
+    )::text
+  );
+  return null;
+end;
+$$;
+
+
+--
 -- Name: tg_organizations__create_default_category(); Type: FUNCTION; Schema: app_private; Owner: -
 --
 
@@ -2889,6 +2911,37 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) IS 'Deletes a look from every project in the organization.';
+
+
+--
+-- Name: delete_organization_output(uuid, text); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.delete_organization_output(organization_id uuid, key text) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+#variable_conflict use_column
+begin
+  if not (delete_organization_output.organization_id in (select app_public.current_user_member_organization_ids())) then
+    raise exception 'Only members can delete outputs' using errcode = 'DNIED';
+  end if;
+  if delete_organization_output.key = '1' then
+    raise exception 'Main can''t be deleted' using errcode = 'DNIED';
+  end if;
+
+  insert into app_public.organization_outputs (organization_id, key, output, deleted_at)
+  values (delete_organization_output.organization_id, delete_organization_output.key, '{}', now())
+  on conflict (organization_id, key) do update set deleted_at = now();
+end;
+$$;
+
+
+--
+-- Name: FUNCTION delete_organization_output(organization_id uuid, key text); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.delete_organization_output(organization_id uuid, key text) IS 'Deletes an output from every project in the organization. Main can''t be deleted.';
 
 
 --
@@ -4136,6 +4189,37 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid) IS 'Saves a look for every project in the organization. `project_id` is the project it was edited in, which already has it.';
+
+
+--
+-- Name: save_organization_output(uuid, text, jsonb, uuid); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid DEFAULT NULL::uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+#variable_conflict use_column
+begin
+  if not (save_organization_output.organization_id in (select app_public.current_user_member_organization_ids())) then
+    raise exception 'Only members can change outputs' using errcode = 'DNIED';
+  end if;
+
+  perform set_config('app.output_source_project', coalesce(save_organization_output.project_id::text, ''), true);
+  insert into app_public.organization_outputs (organization_id, key, output)
+  values (save_organization_output.organization_id, save_organization_output.key, save_organization_output.output)
+  on conflict (organization_id, key) do update set output = excluded.output
+  where organization_outputs.deleted_at is null;
+  perform set_config('app.output_source_project', '', true);
+end;
+$$;
+
+
+--
+-- Name: FUNCTION save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid) IS 'Saves an output for every project in the organization. `project_id` is the project it was edited in, which already has it.';
 
 
 --
@@ -5423,6 +5507,43 @@ COMMENT ON COLUMN app_public.organization_looks.deleted_at IS 'Kept, so projects
 
 
 --
+-- Name: organization_outputs; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.organization_outputs (
+    organization_id uuid NOT NULL,
+    key text NOT NULL,
+    output jsonb NOT NULL,
+    deleted_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT organization_outputs_check CHECK (((deleted_at IS NULL) OR (key <> '1'::text))),
+    CONSTRAINT organization_outputs_output_check CHECK ((jsonb_typeof(output) = 'object'::text))
+);
+
+
+--
+-- Name: TABLE organization_outputs; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON TABLE app_public.organization_outputs IS 'An organization''s outputs, copied into each project by the server. Main is key `1`.';
+
+
+--
+-- Name: COLUMN organization_outputs.output; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organization_outputs.output IS 'As in a project''s `state.outputs`.';
+
+
+--
+-- Name: COLUMN organization_outputs.deleted_at; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organization_outputs.deleted_at IS 'Kept, so projects opened later drop their copy.';
+
+
+--
 -- Name: project_medias; Type: TABLE; Schema: app_public; Owner: -
 --
 
@@ -5882,6 +6003,14 @@ ALTER TABLE ONLY app_public.organization_memberships
 
 ALTER TABLE ONLY app_public.organization_memberships
     ADD CONSTRAINT organization_memberships_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: organization_outputs organization_outputs_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.organization_outputs
+    ADD CONSTRAINT organization_outputs_pkey PRIMARY KEY (organization_id, key);
 
 
 --
@@ -6941,6 +7070,13 @@ CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.organizatio
 
 
 --
+-- Name: organization_outputs _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.organization_outputs FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
+
+
+--
 -- Name: project_tags _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -7337,6 +7473,13 @@ CREATE TRIGGER _900_cloud_sync_hint_update AFTER UPDATE ON app_public.projects F
 --
 
 CREATE TRIGGER _900_notify AFTER INSERT OR UPDATE ON app_public.organization_looks FOR EACH ROW EXECUTE FUNCTION app_private.tg_organization_looks__notify();
+
+
+--
+-- Name: organization_outputs _900_notify; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _900_notify AFTER INSERT OR UPDATE ON app_public.organization_outputs FOR EACH ROW EXECUTE FUNCTION app_private.tg_organization_outputs__notify();
 
 
 --
@@ -7823,6 +7966,14 @@ ALTER TABLE ONLY app_public.organization_memberships
 
 ALTER TABLE ONLY app_public.organization_memberships
     ADD CONSTRAINT organization_memberships_user_id_fkey FOREIGN KEY (user_id) REFERENCES app_public.users(id) ON DELETE CASCADE;
+
+
+--
+-- Name: organization_outputs organization_outputs_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.organization_outputs
+    ADD CONSTRAINT organization_outputs_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
 
 
 --
@@ -8403,6 +8554,12 @@ ALTER TABLE app_public.organization_looks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_public.organization_memberships ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: organization_outputs; Type: ROW SECURITY; Schema: app_public; Owner: -
+--
+
+ALTER TABLE app_public.organization_outputs ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: organizations; Type: ROW SECURITY; Schema: app_public; Owner: -
 --
 
@@ -8639,6 +8796,13 @@ CREATE POLICY select_own ON app_public.organization_client_plugins FOR SELECT US
 --
 
 CREATE POLICY select_own ON app_public.organization_looks FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: organization_outputs select_own; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY select_own ON app_public.organization_outputs FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
 
 
 --
@@ -9282,6 +9446,13 @@ REVOKE ALL ON FUNCTION app_private.tg_organization_looks__notify() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION tg_organization_outputs__notify(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_organization_outputs__notify() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION tg_organizations__create_default_category(); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -9625,6 +9796,14 @@ GRANT ALL ON FUNCTION app_public.delete_organization(organization_id uuid) TO th
 
 REVOKE ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION delete_organization_output(organization_id uuid, key text); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.delete_organization_output(organization_id uuid, key text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.delete_organization_output(organization_id uuid, key text) TO theopenpresenter_visitor;
 
 
 --
@@ -10089,6 +10268,14 @@ GRANT ALL ON FUNCTION app_public.save_organization_look(organization_id uuid, ke
 
 
 --
+-- Name: FUNCTION save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid) TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION screen_by_code(p_code text); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -10544,6 +10731,13 @@ GRANT SELECT ON TABLE app_public.organization_looks TO theopenpresenter_visitor;
 
 
 --
+-- Name: TABLE organization_outputs; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT ON TABLE app_public.organization_outputs TO theopenpresenter_visitor;
+
+
+--
 -- Name: TABLE project_medias; Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -10673,54 +10867,54 @@ GRANT SELECT,DELETE ON TABLE app_public.user_authentications TO theopenpresenter
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: app_hidden; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_hidden GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_hidden GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: app_hidden; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_hidden GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_hidden GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: app_public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: app_public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: -; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM PUBLIC;
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict mbPEjD6mQ8jSf66hLAg7i4gE71ezGb9DB0Mwahrc3anOeqyXvjOdlfGIYsGYD1s
+\unrestrict qPSU6XL2e5RtdaSfTc9p7rATy1a3t7lxMLJ1346abExnGLjwDRrUC49q7iA4V3I
 

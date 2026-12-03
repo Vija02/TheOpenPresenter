@@ -5,7 +5,7 @@ import {
   createLayoutDoc,
   createProgramBox,
   createSimpleOutputLayout,
-  nextOutputId,
+  newOutputId,
   sortedOutputIds,
 } from "@repo/layout";
 import {
@@ -76,7 +76,7 @@ const PRESETS: Preset[] = [
 const RendererManagementModal = () => {
   const { isOpen, onToggle } = useOverlayToggle();
 
-  const { outputs, writableOutputs } = useOutputs();
+  const { outputs, writableOutputs, saveOutput } = useOutputs();
 
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [justAddedId, setJustAddedId] = useState<string | null>(null);
@@ -107,20 +107,22 @@ const RendererManagementModal = () => {
   const addOutput = useCallback(
     (preset: Preset) => {
       const target = writableOutputs();
-      const id = nextOutputId(target);
+      const id = newOutputId();
       target[id] = {
         name: uniqueName(
           Object.values(target).map((output) => output.name),
           preset.name,
         ),
         layout: preset.layout(),
+        createdAt: Date.now(),
       };
+      saveOutput(id);
       setIsAdding(false);
       setExpandedId(id);
       setJustAddedId(id);
       if (preset.kind === "custom") setLayoutEditorOutputId(id);
     },
-    [writableOutputs],
+    [writableOutputs, saveOutput],
   );
 
   if (lookEditor) {

@@ -1,5 +1,9 @@
 import { expect, test } from "../../../fixtures/screenFixture";
-import { addOutput, openManageOutputs } from "../../../helpers/outputs";
+import {
+  addOutput,
+  openManageOutputs,
+  outputIdByName,
+} from "../../../helpers/outputs";
 import { WORKER_TAG } from "../../../helpers/workerData";
 import { ProjectPage } from "../../../pages/ProjectPage";
 import { RendererScreenPage } from "../../../pages/Renderer/RendererScreenPage";
@@ -188,7 +192,9 @@ test.describe("Present in a new window", () => {
       storageState: await context.storageState(),
     });
     const opener = await otherDevice.newPage();
-    await opener.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=2`);
+    await opener.goto(
+      `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG)}`,
+    );
     const tabPromise = opener.waitForEvent("popup");
     await opener.evaluate(
       (url) => window.open(url, "_blank"),

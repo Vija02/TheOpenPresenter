@@ -1,0 +1,7 @@
+mutation DeleteOrganizationOutput($organizationId: UUID!, $key: String!) {
+  deleteOrganizationOutput(
+    input: { organizationId: $organizationId, key: $key }
+  ) {
+    clientMutationId
+  }
+}

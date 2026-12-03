@@ -5,10 +5,12 @@ import { layoutElementValidator } from "../../schema/element";
 import { setHostSource } from "../edit";
 import {
   createSimpleOutputLayout,
+  newOutputId,
   nextOutputId,
   outputProgramId,
   readOutputs,
   simpleOutputInfo,
+  sortedOutputIds,
 } from "../outputs";
 
 // Stored before outputs: host elements had no look or followOverlay
@@ -104,6 +106,21 @@ describe("readOutputs", () => {
       followOverlay: false,
     });
     expect(nextOutputId(outputs)).toBe("5");
+  });
+});
+
+describe("sortedOutputIds", () => {
+  it("puts Main first, then the oldest", () => {
+    const layout = createSimpleOutputLayout();
+    const [a, b] = [newOutputId(), newOutputId()];
+    expect(a).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(
+      sortedOutputIds({
+        [a]: { name: "Newer", layout, createdAt: 20 },
+        [b]: { name: "Older", layout, createdAt: 10 },
+        "1": { name: "Main", layout, createdAt: 30 },
+      }),
+    ).toEqual(["1", b, a]);
   });
 });
 

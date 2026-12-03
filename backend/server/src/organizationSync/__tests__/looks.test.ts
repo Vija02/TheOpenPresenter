@@ -40,14 +40,14 @@ const ORG = "org";
 /** Stand-in database */
 const pool = {
   query: async (sql: string, params: any[]) => {
-    if (sql.includes("select key, look")) {
+    if (sql.includes("select key, look as value")) {
       const key = params[1];
       return {
         rows: [...rows]
           .filter(([k]) => key === null || k === key)
           .map(([k, row]) => ({
             key: k,
-            look: structuredClone(row.look),
+            value: structuredClone(row.look),
             deleted: row.deleted,
           })),
       };

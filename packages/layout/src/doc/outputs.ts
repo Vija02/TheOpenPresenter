@@ -12,6 +12,7 @@ import { readRendererLayoutDoc } from "./rendererLayout";
 export type Output = {
   name: string;
   layout: LayoutDoc;
+  createdAt?: number;
 };
 
 export type Outputs = Record<string, Output>;
@@ -145,13 +146,29 @@ export const createConfidenceOutput = (
 });
 
 export const sortedOutputIds = (outputs: Outputs): string[] =>
-  Object.keys(outputs).sort(byNumericId);
+  Object.keys(outputs).sort((a, b) => {
+    if (a === MAIN_OUTPUT_ID || b === MAIN_OUTPUT_ID) {
+      return a === MAIN_OUTPUT_ID ? -1 : 1;
+    }
+    const byAge = (outputs[a]?.createdAt ?? 0) - (outputs[b]?.createdAt ?? 0);
+    return byAge || byNumericId(a, b);
+  });
 
+/** For the defaults of a project not synced yet */
 export const nextOutputId = (outputs: Outputs): string => {
   const numeric = Object.keys(outputs)
     .map((id) => parseInt(id, 10))
     .filter((id) => !Number.isNaN(id));
   return String(Math.max(0, ...numeric) + 1);
+};
+
+export const newOutputId = (): string => {
+  // randomUUID needs https; the remote may be on http on the LAN
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = [...bytes].map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
 export const outputProgramId = (outputs: Outputs, outputId: string): string => {

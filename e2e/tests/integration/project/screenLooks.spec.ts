@@ -11,6 +11,7 @@ import {
   addOutput,
   expandOutput,
   openManageOutputs,
+  outputIdByName,
   showAdvanced,
 } from "../../../helpers/outputs";
 import { WORKER_TAG } from "../../../helpers/workerData";
@@ -163,7 +164,9 @@ test.describe("Screen looks", () => {
     const monitor = await context.newPage();
     const main = await context.newPage();
     try {
-      await monitor.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=2`);
+      await monitor.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG)}`,
+      );
       const monitorText = monitor.locator(".lay--text-content");
       await expect(
         monitorText.filter({ hasText: "Live line marker" }).first(),
@@ -201,7 +204,9 @@ test.describe("Screen looks", () => {
     await page.goto(`/app/${ORG_SLUG}/${PROJECT_SLUG}`);
     const monitor = await context.newPage();
     try {
-      await monitor.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=2`);
+      await monitor.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG)}`,
+      );
       const text = monitor.locator(".lay--text-content");
 
       // Slides: live, next, the notes and where we are
@@ -281,7 +286,9 @@ test.describe("Screen looks", () => {
 
     const monitor = await context.newPage();
     try {
-      await monitor.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=2`);
+      await monitor.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG)}`,
+      );
       const nextLabel = monitor
         .locator(".lay--text-content")
         .filter({ hasText: /^Next$/ });
@@ -333,7 +340,9 @@ test.describe("Screen looks", () => {
     const monitor = await context.newPage();
     const main = await context.newPage();
     try {
-      await monitor.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=2`);
+      await monitor.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG)}`,
+      );
       await main.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=1`);
       await expect(
         main
@@ -382,7 +391,9 @@ test.describe("Screen looks", () => {
 
     const output = await context.newPage();
     try {
-      await output.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=3`);
+      await output.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG, "Custom")}`,
+      );
       const text = output.locator(".lay--text-content");
       for (const expected of [
         "Live line marker",
@@ -436,8 +447,12 @@ test.describe("Screen looks", () => {
     const front = await context.newPage();
     const back = await context.newPage();
     try {
-      await front.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=2`);
-      await back.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=3`);
+      await front.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG)}`,
+      );
+      await back.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG, "Back stage")}`,
+      );
       const nextLabel = (monitor: typeof front) =>
         monitor.locator(".lay--text-content").filter({ hasText: /^Next$/ });
       await expect(nextLabel(back).first()).toBeVisible();
@@ -562,7 +577,9 @@ test.describe("Screen looks", () => {
 
     const monitor = await context.newPage();
     try {
-      await monitor.goto(`/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=2`);
+      await monitor.goto(
+        `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=${await outputIdByName(e2eCommand, ORG_SLUG)}`,
+      );
       const text = (label: string | RegExp) =>
         monitor.locator(".lay--text-content").filter({ hasText: label });
       await expect(text("Deck slide one").first()).toBeVisible();

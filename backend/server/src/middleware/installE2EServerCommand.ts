@@ -307,6 +307,18 @@ async function runCommand(
       [slug],
     );
     return { success: true };
+  } else if (command === "organizationOutputId") {
+    const { orgSlug, name } = payload || {};
+    const {
+      rows: [row],
+    } = await rootPgPool.query(
+      `select oo.key from app_public.organization_outputs oo
+         join app_public.organizations o on o.id = oo.organization_id
+        where o.slug = $1 and oo.output->>'name' = $2 and oo.deleted_at is null
+        order by oo.created_at limit 1`,
+      [orgSlug, name],
+    );
+    return { success: true, id: row?.key ?? null };
   } else if (command === "seedProjectScenes") {
     // Replaces an existing project's Y.Doc with the given scenes.
     //

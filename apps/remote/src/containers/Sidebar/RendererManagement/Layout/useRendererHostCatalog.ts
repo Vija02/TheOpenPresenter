@@ -146,6 +146,8 @@ export const useRendererHostCatalog = (outputId: string): LayoutHostCatalog => {
       derivationFields,
       dataBindings,
       looks: listLooks(data.looks).filter((look) => !look.hidden),
+      componentNote:
+        "This output is in every project of the organization. A component only shows in projects that have it, like ones made from the same template.",
     };
   }, [
     data.renderer,
