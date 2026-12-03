@@ -14,6 +14,12 @@ const SESSION_DAYS = 400;
 const secureKey = (serverUrl: string) =>
   `session.${serverUrl.replace(/[^a-zA-Z0-9]/g, "_")}`;
 
+// iOS would also add its stored cookies, comma-joined with ours, which breaks the session
+export const ownCookieCredentials = (
+  sid: string | null,
+): RequestCredentials | undefined =>
+  sid && Platform.OS === "ios" ? "omit" : undefined;
+
 export async function readSessionCookie(serverUrl: string) {
   try {
     const cookies = await NitroCookies.get(serverUrl);

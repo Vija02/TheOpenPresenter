@@ -6,7 +6,12 @@ import EventSource from "react-native-sse";
 import { identifyUser } from "./analytics";
 import { ApiError, gql } from "./api";
 import { getServerUrl } from "./server";
-import { clearSession, readSessionCookie, saveSession } from "./session";
+import {
+  clearSession,
+  ownCookieCredentials,
+  readSessionCookie,
+  saveSession,
+} from "./session";
 
 export type CurrentUser = {
   id: string;
@@ -230,6 +235,7 @@ export async function openWebsiteSignedIn(path: string) {
     const sid = await readSessionCookie(serverUrl);
     const res = await fetch(`${serverUrl}/qr-auth/handoff`, {
       method: "POST",
+      credentials: ownCookieCredentials(sid),
       headers: {
         "x-top-csrf-protection": "1",
         ...(sid ? { cookie: `connect.sid=${sid}` } : {}),

@@ -1,5 +1,9 @@
 import { getServerUrl } from "./server";
-import { readSessionCookie, saveSession } from "./session";
+import {
+  ownCookieCredentials,
+  readSessionCookie,
+  saveSession,
+} from "./session";
 
 export class ApiError extends Error {
   constructor(
@@ -28,6 +32,7 @@ export async function gql<T>(
     res = await fetch(`${serverUrl}/graphql`, {
       method: "POST",
       signal: controller.signal,
+      credentials: ownCookieCredentials(sid),
       headers: {
         "content-type": "application/json",
         accept: "application/json",
