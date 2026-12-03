@@ -15,7 +15,8 @@ import type { QueryResult, QueryResultRow } from "pg";
  * Optional tags, one per line after `@cloudSync`:
  *
  *   @cloudSyncConflict copy|cloudWins   override the default
- *   @cloudSyncCopyLabel <column>        text column suffixed on a kept copy
+ *   @cloudSyncCopyLabel <column>        text column suffixed on a kept copy,
+ *                                       or <column>.<field> in a jsonb column
  *   @cloudSyncOmit <column> [...]       columns each side keeps to itself
  */
 export type ConflictStrategy = "copy" | "cloudWins";
@@ -180,13 +181,14 @@ export const resolveCloudSyncTable = (
   }
 
   // A copy needs its own key, which only a generated primary key can give,
-  // and no other unique constraint it would collide with.
+  // and no other unique constraint it would collide with. The key may be
+  // scoped by organization, e.g. `(organization_id, key)`.
+  const rowKey = key.columns.filter((c) => c !== organizationColumn);
   const canCopy =
     raw.unique_keys.length === 1 &&
     key.primary &&
-    key.columns.length === 1 &&
-    key.columns[0] !== organizationColumn &&
-    raw.defaulted_columns.includes(key.columns[0]!);
+    rowKey.length === 1 &&
+    raw.defaulted_columns.includes(rowKey[0]!);
 
   const tags = parseTags(raw.comment);
   const requested = tags.get("cloudSyncConflict");
@@ -203,9 +205,11 @@ export const resolveCloudSyncTable = (
     };
   }
 
+  // `column`, or `column.field` for a field of a jsonb column
   const copyLabelColumn = tags.get("cloudSyncCopyLabel") || null;
-  if (copyLabelColumn && !raw.columns.includes(copyLabelColumn)) {
-    return { error: `has no column "${copyLabelColumn}" to label copies with` };
+  const labelColumn = copyLabelColumn?.split(".")[0];
+  if (labelColumn && !raw.columns.includes(labelColumn)) {
+    return { error: `has no column "${labelColumn}" to label copies with` };
   }
 
   const omitted = (tags.get("cloudSyncOmit") ?? "")

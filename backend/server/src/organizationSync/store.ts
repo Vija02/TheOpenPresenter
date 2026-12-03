@@ -11,7 +11,10 @@ type StoreOptions = {
   table: string;
   column: string;
   docKey: string;
-  /** Root map key: the organization last synced with */
+  /**
+   * Root map key prefix, as `<prefix>:<organizationId>`: one per organization,
+   * since a cloud-synced doc is synced by both sides' organizations
+   */
   syncedKey: string;
   channel: string;
   label: string;
@@ -103,7 +106,8 @@ export const createOrganizationStore = ({
     try {
       const rows = await fetchRows(organizationId);
       let entries = read(document);
-      const isFirstSync = document.getMap().get(syncedKey) !== organizationId;
+      const synced = `${syncedKey}:${organizationId}`;
+      const isFirstSync = document.getMap().get(synced) !== true;
       if (isFirstSync && firstSync) {
         entries = await firstSync({
           pool: rootPool,
@@ -120,7 +124,7 @@ export const createOrganizationStore = ({
       const { set, remove, adopt: own } = planLoad(entries, rows, isFirstSync);
       write(document, set, remove);
       await adopt(organizationId, own);
-      if (isFirstSync) document.getMap().set(syncedKey, organizationId);
+      if (isFirstSync) document.getMap().set(synced, true);
     } catch (err) {
       logger.error({ err }, `organization ${label}: sync on load failed`);
     }

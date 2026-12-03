@@ -15,7 +15,7 @@ const store = createOrganizationStore({
   table: "organization_outputs",
   column: "output",
   docKey: "outputs",
-  syncedKey: "outputsOrganizationId",
+  syncedKey: "outputsSynced",
   channel: "organization_outputs",
   label: "outputs",
 });

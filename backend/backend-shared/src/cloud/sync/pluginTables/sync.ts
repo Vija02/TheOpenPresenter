@@ -374,7 +374,7 @@ const applyCloudPluginRows = async (
               -- Edited on both sides, or differing with no sync on record.
               else 'conflict'
             end as action,
-            ${table.conflict === "copy" ? `l.${quoteIdent(table.keyColumns[0]!)}::text` : "null"} as local_id
+            ${table.conflict === "copy" ? `l.${quoteIdent(table.rowKeyColumns[0]!)}::text` : "null"} as local_id
           from ${incomingRows}
           left join ${target} l on ${keyMatch}
           left join app_private.cloud_sync_rows s
@@ -391,6 +391,7 @@ const applyCloudPluginRows = async (
           pgClient,
           table,
           target,
+          cloudConnection.organization_id,
           conflicts.map((x) => x.local_id!),
         );
       }
@@ -488,25 +489,31 @@ const keepLocalCopies = async (
   pgClient: Parameters<Parameters<WithPgClient>[0]>[0],
   table: CloudSyncTable,
   target: string,
+  organizationId: string,
   localIds: string[],
 ) => {
-  const keyColumn = table.keyColumns[0]!;
+  const keyColumn = table.rowKeyColumns[0]!;
+  const [labelColumn, labelField] = table.copyLabelColumn?.split(".") ?? [];
+  const suffix = quoteLiteral(CONFLICT_COPY_SUFFIX);
   // Left to defaults: a new key, and trigger-stamped timestamps.
   const copyColumns = table.columns.filter(
     (c) => c !== keyColumn && c !== "created_at" && c !== "updated_at",
   );
-  const select = copyColumns.map((c) =>
-    c === table.copyLabelColumn
-      ? `${quoteIdent(c)} || ${quoteLiteral(CONFLICT_COPY_SUFFIX)}`
-      : quoteIdent(c),
-  );
+  const select = copyColumns.map((c) => {
+    const column = quoteIdent(c);
+    if (c !== labelColumn) return column;
+    if (!labelField) return `${column} || ${suffix}`;
+    const field = quoteLiteral(labelField);
+    return `jsonb_set(${column}, array[${field}], to_jsonb(coalesce(${column}->>${field}, '') || ${suffix}))`;
+  });
   await pgClient.query(
     `
       insert into ${target} (${copyColumns.map(quoteIdent).join(", ")})
       select ${select.join(", ")} from ${target}
-      where ${quoteIdent(keyColumn)}::text = any($1)
+      where ${quoteIdent(table.organizationColumn)} = $1
+        and ${quoteIdent(keyColumn)}::text = any($2)
     `,
-    [localIds],
+    [organizationId, localIds],
   );
 };
 
