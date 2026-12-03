@@ -31,6 +31,10 @@ const queryClient = new QueryClient({
 
 preloader.initPreloader();
 
+if (navigator.userAgent.includes("TheOpenPresenterMobile")) {
+  document.documentElement.classList.add("rt--in-mobile-app");
+}
+
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <ErrorBoundary FallbackComponent={ErrorAlert} onError={captureException}>

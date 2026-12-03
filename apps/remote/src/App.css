@@ -3,3 +3,9 @@
   padding: env(safe-area-inset-top) env(safe-area-inset-right)
     env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
+
+/* The mobile app already pads for the system bars (see main.tsx) */
+.rt--in-mobile-app .rt--app,
+.rt--in-mobile-app .rt--mobile-drawer {
+  padding: 0;
+}

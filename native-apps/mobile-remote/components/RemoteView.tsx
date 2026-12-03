@@ -61,7 +61,8 @@ const injectedFor = (connection: "direct" | "cloud") => `
     connection,
   })};
   (function () {
-    // Newer Android WebViews also report the system bars, doubling the gap
+    // Newer Android WebViews also report the system bars, doubling the gap.
+    // The remote now drops its padding itself; this stays for older Studios.
     var style = document.createElement("style");
     style.textContent =
       ".rt--app, .rt--mobile-drawer { padding: 0 !important; }";
