@@ -201,6 +201,23 @@ describe("resolveCloudSyncTable", () => {
     ).toMatchObject({ conflict: "copy", copyLabelColumn: "title" });
   });
 
+  it("copies with an organization-scoped generated key and a jsonb label", () => {
+    expect(
+      resolveCloudSyncTable(
+        raw({
+          columns: ["organization_id", "key", "output", "updated_at"],
+          defaulted_columns: ["key"],
+          unique_keys: [{ primary: true, columns: ["organization_id", "key"] }],
+          comment: "@cloudSync\n@cloudSyncCopyLabel output.name",
+        }),
+      ),
+    ).toMatchObject({
+      conflict: "copy",
+      rowKeyColumns: ["key"],
+      copyLabelColumn: "output.name",
+    });
+  });
+
   it("refuses copies when a copy could not get its own key", () => {
     expect(
       resolveCloudSyncTable(

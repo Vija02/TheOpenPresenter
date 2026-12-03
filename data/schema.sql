@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Aw2dmPBDUaMhEo4IzLSNocl6KCkdIhzS4h3W1qUiES2oYa21I2Zsjp1cciaRJGa
+\restrict r5zO7i4AxRgtjp9G0XTZ1OcplthMjLQheWURmj40vjoYDnXj9rJedBrP4vaRkz9
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -5477,7 +5477,7 @@ CREATE TABLE app_public.organization_join_requests (
 
 CREATE TABLE app_public.organization_looks (
     organization_id uuid NOT NULL,
-    key text NOT NULL,
+    key text DEFAULT (gen_random_uuid())::text NOT NULL,
     look jsonb NOT NULL,
     deleted_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -5490,7 +5490,9 @@ CREATE TABLE app_public.organization_looks (
 -- Name: TABLE organization_looks; Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON TABLE app_public.organization_looks IS 'An organization''s looks, copied into each project by the server.';
+COMMENT ON TABLE app_public.organization_looks IS 'An organization''s looks, copied into each project by the server.
+@cloudSync
+@cloudSyncCopyLabel look.name';
 
 
 --
@@ -5513,7 +5515,7 @@ COMMENT ON COLUMN app_public.organization_looks.deleted_at IS 'Kept, so projects
 
 CREATE TABLE app_public.organization_outputs (
     organization_id uuid NOT NULL,
-    key text NOT NULL,
+    key text DEFAULT (gen_random_uuid())::text NOT NULL,
     output jsonb NOT NULL,
     deleted_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -5527,7 +5529,9 @@ CREATE TABLE app_public.organization_outputs (
 -- Name: TABLE organization_outputs; Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON TABLE app_public.organization_outputs IS 'An organization''s outputs, copied into each project by the server. Main is key `1`.';
+COMMENT ON TABLE app_public.organization_outputs IS 'An organization''s outputs, copied into each project by the server. Main is key `1`.
+@cloudSync
+@cloudSyncCopyLabel output.name';
 
 
 --
@@ -7397,6 +7401,20 @@ CREATE TRIGGER _900_cleanup_unused_media AFTER DELETE ON app_public.project_medi
 --
 
 CREATE TRIGGER _900_cloud_sync_hint AFTER INSERT OR DELETE OR UPDATE ON app_public.categories FOR EACH ROW EXECUTE FUNCTION app_private.tg__cloud_sync_hint('organization_id');
+
+
+--
+-- Name: organization_looks _900_cloud_sync_hint; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _900_cloud_sync_hint AFTER INSERT OR DELETE OR UPDATE ON app_public.organization_looks FOR EACH ROW EXECUTE FUNCTION app_private.tg__cloud_sync_hint('organization_id');
+
+
+--
+-- Name: organization_outputs _900_cloud_sync_hint; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _900_cloud_sync_hint AFTER INSERT OR DELETE OR UPDATE ON app_public.organization_outputs FOR EACH ROW EXECUTE FUNCTION app_private.tg__cloud_sync_hint('organization_id');
 
 
 --
@@ -10917,5 +10935,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Aw2dmPBDUaMhEo4IzLSNocl6KCkdIhzS4h3W1qUiES2oYa21I2Zsjp1cciaRJGa
+\unrestrict r5zO7i4AxRgtjp9G0XTZ1OcplthMjLQheWURmj40vjoYDnXj9rJedBrP4vaRkz9
 

@@ -5853,7 +5853,11 @@ enum OrganizationJoinRequestsOrderBy {
   USER_ID_DESC
 }
 
-"""An organization's looks, copied into each project by the server."""
+"""
+An organization's looks, copied into each project by the server.
+@cloudSync
+@cloudSyncCopyLabel look.name
+"""
 type OrganizationLook {
   createdAt: Datetime!
 
@@ -6037,6 +6041,8 @@ enum OrganizationMembershipsOrderBy {
 
 """
 An organization's outputs, copied into each project by the server. Main is key `1`.
+@cloudSync
+@cloudSyncCopyLabel output.name
 """
 type OrganizationOutput {
   createdAt: Datetime!

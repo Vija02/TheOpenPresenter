@@ -992,3 +992,85 @@ describe("screens", () => {
     expect(await sync()).toMatchObject({ pulled: 0, pushed: 0 });
   });
 });
+
+describe("organization outputs", () => {
+  const OUTPUTS = "app_public.organization_outputs";
+  const STAGE = "0e000000-0000-4000-8000-000000000001";
+
+  const cloudOutput = (
+    name: string,
+    updatedAt = "2026-01-01T00:00:00+00:00",
+    deletedAt: string | null = null,
+  ): Row => ({
+    organization_id: CLOUD_ORG_ID,
+    key: STAGE,
+    output: { name, layout: {} },
+    deleted_at: deletedAt,
+    created_at: "2026-01-01T00:00:00+00:00",
+    updated_at: updatedAt,
+  });
+
+  const localOutputs = () =>
+    query(
+      `select key, output->>'name' as name, deleted_at is not null as deleted
+       from ${OUTPUTS} where organization_id = $1`,
+      [orgId],
+    );
+
+  it("pulls an output under the same key, then its deletion", async () => {
+    fake.tables.set(OUTPUTS, [cloudOutput("Stage")]);
+    expect(await sync()).toMatchObject({ pulled: 1, failedTables: 0 });
+    // Screens and project docs refer to it by key on both sides
+    expect(await localOutputs()).toEqual([
+      { key: STAGE, name: "Stage", deleted: false },
+    ]);
+
+    fake.tables.set(OUTPUTS, [
+      cloudOutput(
+        "Stage",
+        "2026-01-02T00:00:00+00:00",
+        "2026-01-02T00:00:00+00:00",
+      ),
+    ]);
+    expect(await sync()).toMatchObject({ pulled: 1 });
+    expect(await localOutputs()).toEqual([
+      { key: STAGE, name: "Stage", deleted: true },
+    ]);
+  });
+
+  it("keeps a Main that differs here as a copy, taking the cloud's", async () => {
+    await query(
+      `insert into ${OUTPUTS} (organization_id, key, output)
+       values ($1, '1', '{"name": "Main", "layout": {"here": true}}')`,
+      [orgId],
+    );
+    fake.tables.set(OUTPUTS, [
+      { ...cloudOutput("Main"), key: "1", output: { name: "Main", layout: {} } },
+    ]);
+    expect(await sync()).toMatchObject({ conflicts: 1, pushRejected: 0 });
+
+    const rows = await query(
+      `select key, output from ${OUTPUTS} where organization_id = $1 order by key = '1' desc`,
+      [orgId],
+    );
+    expect(rows).toMatchObject([
+      { key: "1", output: { name: "Main", layout: {} } },
+      { output: { name: "Main (conflicted copy)", layout: { here: true } } },
+    ]);
+    expect(rows[1].key).toMatch(/^[0-9a-f-]{36}$/);
+    // The copy goes up as a new output
+    expect(fake.tables.get(OUTPUTS)).toHaveLength(2);
+  });
+
+  it("pushes an output made here", async () => {
+    await query(
+      `insert into ${OUTPUTS} (organization_id, key, output)
+       values ($1, $2, '{"name": "Lobby", "layout": {}}')`,
+      [orgId, STAGE],
+    );
+    expect(await sync()).toMatchObject({ pushed: 1, pushRejected: 0 });
+    expect(fake.tables.get(OUTPUTS)).toMatchObject([
+      { key: STAGE, output: { name: "Lobby" }, deleted_at: null },
+    ]);
+  });
+});

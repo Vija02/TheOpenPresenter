@@ -171,6 +171,20 @@ describe("organization outputs sync", () => {
     });
   });
 
+  it("runs the first sync once per organization, for cloud-synced docs", async () => {
+    const sunday = await openProject("sunday", { "1": main });
+    // The cloud's organization opens the same doc
+    await loadOrganizationOutputs(pool, "sunday", sunday, "cloud", "sunday");
+    rows.get("1")!.output = {
+      ...main,
+      layout: createSimpleOutputLayout({ followOverlay: false }),
+    };
+
+    // Not a first sync again, so Main isn't kept as a copy
+    await loadOrganizationOutputs(pool, "sunday", sunday, ORG, "sunday");
+    expect(namesOf(sunday)).toEqual(["Main"]);
+  });
+
   it("updates open projects, and removes deleted outputs", async () => {
     const sunday = await openProject("sunday", { "1": main, "2": confidence });
     const wednesday = await openProject("wednesday", null);

@@ -9,7 +9,7 @@ const store = createOrganizationStore({
   table: "organization_looks",
   column: "look",
   docKey: "looks",
-  syncedKey: "looksOrganizationId",
+  syncedKey: "looksSynced",
   channel: "organization_looks",
   label: "looks",
 });
