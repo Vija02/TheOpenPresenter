@@ -27,6 +27,15 @@ export type RecordingSession = {
 /** Changes further apart than this start a new session */
 const SESSION_GAP = "30 minutes";
 const MAX_UPDATES = 20_000;
+
+/** Who to show for a change; null shows as automatic. Needs `d`, `u` and `s` */
+const AUTHOR = `case
+  when d.author_name is not null then d.author_name
+  when u.id is not null then coalesce(nullif(u.name, ''), u.username)
+  when s.id is not null then s.name
+  when d.author_kind = 'user' then '(Deleted user)'
+  when d.author_kind = 'screen' then '(Deleted screen)'
+end`;
 /** Sessions are listed for the most recently used projects only */
 const RECENT_PROJECTS = 50;
 
@@ -62,7 +71,7 @@ export const listOrganizationSessions = async (
         limit $4
      ), gaps as (
        select d.id, d.project_id, d.created_at,
-              coalesce(d.author_name, u.name, u.username, s.name) as author,
+              ${AUTHOR} as author,
               d.created_at - lag(d.created_at)
                 over (partition by d.project_id order by d.created_at, d.id)
                 as gap
@@ -126,7 +135,7 @@ const updatesBetween = async (
   (
     await pool.query<UpdateRow>(
       `select d.created_at, d.source, d.update,
-              coalesce(d.author_name, u.name, u.username, s.name) as author
+              ${AUTHOR} as author
          from app_private.project_document_updates d
          left join app_public.users u on u.id = d.author_user_id
          left join app_public.screens s on s.id = d.author_screen_id
@@ -168,7 +177,18 @@ export const loadReplayWindow = async (
   let checkpoint = await checkpointAtOrBefore(pool, projectId, justBefore);
 
   let reopened: { state: Buffer } | null = null;
-  if (checkpoint?.reason === "load") {
+  // Only when this session is the first since: otherwise an earlier one showed it
+  const opensThisSession =
+    checkpoint?.reason === "load" &&
+    (
+      await pool.query(
+        `select 1 from app_private.project_document_updates
+          where project_id = $1 and created_at > $2 and created_at < $3
+          limit 1`,
+        [projectId, checkpoint.created_at, from],
+      )
+    ).rowCount === 0;
+  if (checkpoint && opensThisSession) {
     const previous = await checkpointAtOrBefore(
       pool,
       projectId,

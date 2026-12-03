@@ -4,7 +4,12 @@ import { Task } from "graphile-worker";
 
 const task: Task = async (inPayload, helpers) => {
   const payload: cloud.CloudSyncPayload = inPayload as any;
-  const { id: cloudConnectionId, force_resync, trigger, media = true } = payload;
+  const {
+    id: cloudConnectionId,
+    force_resync,
+    trigger,
+    media = true,
+  } = payload;
   const { addJob } = helpers;
   const withPgClient = cloud.withCloudSyncOrigin(
     helpers.withPgClient,
@@ -51,6 +56,17 @@ const task: Task = async (inPayload, helpers) => {
       },
       "Cloud connection loaded",
     );
+
+    // Keeps the name recordings credit the studio's changes to current.
+    if (trigger && ["start", "schedule", "manual"].includes(trigger)) {
+      try {
+        await withPgClient((pgClient) =>
+          cloud.refreshCloudAccount(pgClient, cloudConnection),
+        );
+      } catch (err) {
+        log.warn({ err }, "Couldn't read the cloud account");
+      }
+    }
 
     // Start tracking
     syncRunId = await cloud.createSyncRun(withPgClient, {

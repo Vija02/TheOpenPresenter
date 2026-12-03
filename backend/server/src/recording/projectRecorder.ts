@@ -216,9 +216,12 @@ class ProjectRecording {
       `with inserted as (
          insert into app_private.project_document_updates
            (project_id, created_at, source, author_user_id, author_screen_id,
-            author_cloud_user_id, author_name, update)
+            author_cloud_user_id, author_name, author_kind, update)
          select $1, u.created_at, u.source, usr.id, scr.id,
-                u.cloud_user_id, u.author_name, u.update
+                u.cloud_user_id, u.author_name,
+                case when u.user_id is not null then 'user'
+                     when u.screen_id is not null then 'screen' end,
+                u.update
          from unnest($2::timestamptz[], $3::text[], $4::uuid[], $5::uuid[],
                      $6::uuid[], $7::text[], $8::bytea[])
            with ordinality as u(created_at, source, user_id, screen_id,
