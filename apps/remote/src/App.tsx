@@ -17,6 +17,7 @@ import "./App.css";
 import CentralContainer from "./containers/CentralContainer";
 import { ProjectCueGuide } from "./containers/CueGuide/ProjectCueGuide";
 import { OrganizationFonts } from "./containers/Fonts/OrganizationFonts";
+import { GetAppSheet } from "./containers/GetAppSheet";
 import { GuestControlGuard } from "./containers/GuestControlGuard";
 import { PresentHereHost } from "./containers/Sidebar/PresentButton";
 import { TopBar } from "./containers/TopBar";
@@ -88,6 +89,7 @@ const Inner = () => {
       <PresentHereHost />
       <OrganizationFonts />
       <ProjectCueGuide />
+      <GetAppSheet />
     </div>
   );
 };

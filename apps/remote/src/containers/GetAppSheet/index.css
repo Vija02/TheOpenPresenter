@@ -1,0 +1,17 @@
+@reference "@repo/tailwind-config/index.css";
+
+.rt--get-app-sheet {
+  @apply items-center gap-2 rounded-t-2xl px-6 pt-8 text-center;
+  /* Clear the home bar on iPhones */
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+
+  @apply sm:inset-0 sm:m-auto sm:h-fit sm:max-w-sm sm:rounded-2xl sm:border sm:pb-6;
+
+  img {
+    @apply mb-2 size-16 rounded-2xl;
+  }
+
+  .rt--get-app-sheet--actions {
+    @apply mt-4 flex w-full flex-col gap-2;
+  }
+}
