@@ -76,6 +76,7 @@
         }
       ],
       "./plugins/withCleartextTraffic.js",
+      "./plugins/withScreenShare.js",
       "expo-font",
       "@react-native-community/datetimepicker"
     ],
