@@ -76,8 +76,12 @@ const Timeline = ({
           drag(e.clientX, false);
         }
       }}
-      onPointerUp={(e) => drag(e.clientX, true)}
-      onPointerCancel={(e) => drag(e.clientX, true)}
+      onPointerUp={(e) => {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          drag(e.clientX, true);
+        }
+      }}
+      onPointerCancel={() => setDragAt(null)}
     >
       {loaded.changes.map((change, i) => (
         <span

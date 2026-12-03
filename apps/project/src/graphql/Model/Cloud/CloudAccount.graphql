@@ -1,0 +1,7 @@
+query CloudAccount {
+  currentUser {
+    id
+    name
+    username
+  }
+}

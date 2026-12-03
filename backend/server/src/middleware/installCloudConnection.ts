@@ -1,3 +1,4 @@
+import { cloud } from "@repo/backend-shared";
 import { logger } from "@repo/observability";
 import axios, { AxiosError } from "axios";
 import { createSession } from "better-sse";
@@ -64,6 +65,15 @@ async function storeConnection(
      RETURNING id`,
     [args.organizationId, args.host, args.cookie, args.expiry, args.userId],
   );
+  void cloud
+    .refreshCloudAccount(rootPgPool, {
+      id: row.id,
+      host: args.host,
+      session_cookie: args.cookie,
+    })
+    .catch((err) => {
+      logger.warn({ err }, "Couldn't read the cloud account of a connection");
+    });
   return row.id;
 }
 

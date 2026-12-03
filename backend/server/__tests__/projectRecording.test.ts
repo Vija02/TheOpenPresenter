@@ -419,6 +419,69 @@ describe("replay queries", () => {
     ]);
   });
 
+  it("shows a reopen only in the session that follows it", async () => {
+    const insertCheckpoint = (at: string, reason: string, doc: Y.Doc) =>
+      query(
+        `insert into app_private.project_document_checkpoints
+           (project_id, created_at, reason, state, state_hash)
+         values ($1, $2, $3, $4, $5)`,
+        [projectId, at, reason, Buffer.from(Y.encodeStateAsUpdate(doc)), at],
+      );
+    const doc = new Y.Doc();
+    doc.getMap().set("slide", "1");
+    await insertCheckpoint("2026-12-06T07:00:00Z", "unload", doc);
+    doc.getMap().set("imported", "deck");
+    await insertCheckpoint("2026-12-06T08:00:00Z", "load", doc);
+    const [first, later] = changes(["2", "3"]);
+    await insertUpdate("2026-12-06T08:05:00Z", first!);
+    await insertUpdate("2026-12-06T09:30:00Z", later!);
+
+    const window = await loadReplayWindow(
+      pool,
+      projectId,
+      new Date("2026-12-06T09:30:00Z"),
+      new Date("2026-12-06T09:30:00Z"),
+    );
+    expect(window.updates.map((u) => u.source)).toEqual(["server"]);
+    const start = new Y.Doc();
+    Y.applyUpdate(start, window.checkpoint!.state);
+    expect(start.getMap().get("imported")).toBe("deck");
+  });
+
+  it("names people, deleted ones included, and leaves the server unnamed", async () => {
+    const alice = await createUser("testrecording_a", "Alice");
+    const bob = await createUser("testrecording_b", "Bob");
+    const [a, b, c] = changes(["1", "2", "3"]);
+    await query(
+      `insert into app_private.project_document_updates
+         (project_id, created_at, source, author_user_id, author_kind, update)
+       values ($1, '2026-12-06T09:00:00Z', 'connection', $2, 'user', $4),
+              ($1, '2026-12-06T09:01:00Z', 'connection', $3, 'user', $5),
+              ($1, '2026-12-06T09:02:00Z', 'server', null, null, $6)`,
+      [
+        projectId,
+        alice.userId,
+        bob.userId,
+        Buffer.from(a!),
+        Buffer.from(b!),
+        Buffer.from(c!),
+      ],
+    );
+    await query(`delete from app_public.users where id = $1`, [bob.userId]);
+
+    const window = await loadReplayWindow(
+      pool,
+      projectId,
+      new Date("2026-12-06T09:00:00Z"),
+      new Date("2026-12-06T09:05:00Z"),
+    );
+    expect(window.updates.map((u) => u.author)).toEqual([
+      "Alice",
+      "(Deleted user)",
+      null,
+    ]);
+  });
+
   it("groups changes into sessions split by quiet gaps", async () => {
     const [a, b, c] = changes(["1", "2", "3"]);
     await insertUpdate("2026-12-06T09:00:00Z", a!);

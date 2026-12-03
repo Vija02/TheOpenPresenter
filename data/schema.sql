@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict mNq8ePakb4SyYirrsRFe1vu18BJaanvp1XA3lxuI5gGOZJiYlNbm2CMEbqhuMKx
+\restrict iZCTQcpIBQgYZjubWdBXrnInq8FzaBLqUCQnAzucoKtV64Qbggyo446iP7NzS1D
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -4784,6 +4784,8 @@ CREATE TABLE app_private.project_document_updates (
     author_cloud_user_id uuid,
     author_name text,
     update bytea NOT NULL,
+    author_kind text,
+    CONSTRAINT project_document_updates_author_kind_check CHECK ((author_kind = ANY (ARRAY['user'::text, 'screen'::text]))),
     CONSTRAINT project_document_updates_origin_check CHECK ((origin = ANY (ARRAY['local'::text, 'synced'::text]))),
     CONSTRAINT project_document_updates_source_check CHECK ((source = ANY (ARRAY['connection'::text, 'server'::text])))
 );
@@ -10420,5 +10422,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict mNq8ePakb4SyYirrsRFe1vu18BJaanvp1XA3lxuI5gGOZJiYlNbm2CMEbqhuMKx
+\unrestrict iZCTQcpIBQgYZjubWdBXrnInq8FzaBLqUCQnAzucoKtV64Qbggyo446iP7NzS1D
 
