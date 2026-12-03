@@ -5,6 +5,9 @@ import PageIllustration from "../../components/PageIllustration.astro";
 // GitHub redirects this to the newest stable `v*` release
 const STUDIO_RELEASE =
   "https://github.com/Vija02/TheOpenPresenter/releases/latest/download";
+const MOBILE_APP_STORE = "https://apps.apple.com/app/id6841047663";
+const MOBILE_GOOGLE_PLAY =
+  "https://play.google.com/store/apps/details?id=com.theopenpresenter.mobile";
 ---
 
 <DefaultLayout title="Download | TheOpenPresenter">
@@ -47,8 +50,8 @@ const STUDIO_RELEASE =
             </p>
           </div>
 
-          <!-- download-page.ts reveals the one matching the visitor's OS;
-               without JS, or on a phone, the fallback shows. -->
+          <!-- download-page.ts reveals the one matching the visitor's device;
+               without JS, or on ChromeOS, the fallback shows. -->
           <div
             class="md:shrink-0 md:max-w-xs md:text-right"
             data-aos="fade-down"
@@ -133,6 +136,40 @@ const STUDIO_RELEASE =
               </a>
               <p class="text-sm text-gray-500 dark:text-gray-400 mt-3">
                 Runs on any distro. Packages for Debian, Fedora and Arch are below.
+              </p>
+            </div>
+            <div data-os-primary="ios" hidden>
+              <a
+                class="inline-block transition duration-150 ease-in-out hover:opacity-80"
+                href={MOBILE_APP_STORE}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Download TheOpenPresenter on the App Store"
+                data-download="mobile"
+                data-platform="ios"
+                data-variant="app-store"
+              >
+                <img src="/svg/appstore.svg" alt="Download on the App Store" class="h-12 w-auto" />
+              </a>
+              <p class="text-sm text-gray-500 dark:text-gray-400 mt-3">
+                Control your presentation from your iPhone or iPad.
+              </p>
+            </div>
+            <div data-os-primary="android" hidden>
+              <a
+                class="inline-block transition duration-150 ease-in-out hover:opacity-80"
+                href={MOBILE_GOOGLE_PLAY}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Get TheOpenPresenter on Google Play"
+                data-download="mobile"
+                data-platform="android"
+                data-variant="google-play"
+              >
+                <img src="/svg/googleplay.svg" alt="Get it on Google Play" class="h-12 w-auto" />
+              </a>
+              <p class="text-sm text-gray-500 dark:text-gray-400 mt-3">
+                Control your presentation from your Android phone.
               </p>
             </div>
             <p data-os-primary="other" class="text-gray-600 dark:text-gray-400">
@@ -231,6 +268,41 @@ const STUDIO_RELEASE =
                 </li>
               </ul>
             </div>
+          </div>
+        </div>
+
+        <!-- Phone app -->
+        <div id="mobile" class="mb-16 scroll-mt-24" data-aos="fade-up">
+          <h2 class="h4 font-red-hat-display mb-2">On your phone</h2>
+          <p class="text-gray-600 dark:text-gray-400 max-w-3xl mb-6">
+            Run your presentation from anywhere in the room. Sign in, pick a
+            project and use your phone as the remote.
+          </p>
+          <div class="flex flex-wrap items-center gap-4">
+            <a
+              class="inline-block transition duration-150 ease-in-out hover:opacity-80"
+              href={MOBILE_APP_STORE}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Download TheOpenPresenter on the App Store"
+              data-download="mobile"
+              data-platform="ios"
+              data-variant="app-store"
+            >
+              <img src="/svg/appstore.svg" alt="Download on the App Store" class="h-12 w-auto" />
+            </a>
+            <a
+              class="inline-block transition duration-150 ease-in-out hover:opacity-80"
+              href={MOBILE_GOOGLE_PLAY}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Get TheOpenPresenter on Google Play"
+              data-download="mobile"
+              data-platform="android"
+              data-variant="google-play"
+            >
+              <img src="/svg/googleplay.svg" alt="Get it on Google Play" class="h-12 w-auto" />
+            </a>
           </div>
         </div>
 

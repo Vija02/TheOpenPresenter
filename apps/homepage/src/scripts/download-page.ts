@@ -1,7 +1,7 @@
 // Download page: show the Studio download for the visitor's OS, and open
-// deep-linked sections (#studio, #kiosk).
+// deep-linked sections (#studio, #mobile, #kiosk).
 
-type OS = "windows" | "macos" | "linux";
+type OS = "windows" | "macos" | "linux" | "ios" | "android";
 
 interface NavigatorUAData {
   platform?: string;
@@ -16,11 +16,12 @@ function detectOS(): OS | null {
   ).toLowerCase();
   const ua = navigator.userAgent.toLowerCase();
 
-  // Studio can't run on phones, tablets or ChromeOS. Android reports Linux and
-  // iPadOS reports a Mac, so rule these out first.
-  if (/android|iphone|ipad|ipod|cros/.test(ua)) return null;
-  if (platform.includes("chrome os")) return null;
-  if (platform.startsWith("mac") && navigator.maxTouchPoints > 1) return null;
+  // Phones and tablets get the phone app. Android reports Linux and iPadOS
+  // reports a Mac, so check these first.
+  if (/cros/.test(ua) || platform.includes("chrome os")) return null;
+  if (/android/.test(ua)) return "android";
+  if (/iphone|ipad|ipod/.test(ua)) return "ios";
+  if (platform.startsWith("mac") && navigator.maxTouchPoints > 1) return "ios";
 
   if (platform.startsWith("win") || ua.includes("windows")) return "windows";
   if (platform.startsWith("mac") || ua.includes("mac os")) return "macos";
