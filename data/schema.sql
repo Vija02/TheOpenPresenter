@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict iZCTQcpIBQgYZjubWdBXrnInq8FzaBLqUCQnAzucoKtV64Qbggyo446iP7NzS1D
+\restrict mbPEjD6mQ8jSf66hLAg7i4gE71ezGb9DB0Mwahrc3anOeqyXvjOdlfGIYsGYD1s
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -1718,6 +1718,20 @@ begin
   return v_record;
 end;
 $$;
+
+
+--
+-- Name: tg__recording_id_in_commit_order(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg__recording_id_in_commit_order() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+begin
+  perform pg_advisory_xact_lock(hashtextextended(new.project_id::text, 0));
+  new.id := nextval(pg_get_serial_sequence(tg_table_schema || '.' || tg_table_name, 'id'));
+  return new;
+end $$;
 
 
 --
@@ -4743,6 +4757,10 @@ CREATE TABLE app_private.project_document_checkpoints (
     reason text NOT NULL,
     state bytea NOT NULL,
     state_hash text NOT NULL,
+    uid uuid DEFAULT gen_random_uuid() NOT NULL,
+    origin text DEFAULT 'local'::text NOT NULL,
+    synced_from uuid,
+    CONSTRAINT project_document_checkpoints_origin_check CHECK ((origin = ANY (ARRAY['local'::text, 'synced'::text]))),
     CONSTRAINT project_document_checkpoints_reason_check CHECK ((reason = ANY (ARRAY['load'::text, 'interval'::text, 'unload'::text])))
 );
 
@@ -4785,6 +4803,7 @@ CREATE TABLE app_private.project_document_updates (
     author_name text,
     update bytea NOT NULL,
     author_kind text,
+    synced_from uuid,
     CONSTRAINT project_document_updates_author_kind_check CHECK ((author_kind = ANY (ARRAY['user'::text, 'screen'::text]))),
     CONSTRAINT project_document_updates_origin_check CHECK ((origin = ANY (ARRAY['local'::text, 'synced'::text]))),
     CONSTRAINT project_document_updates_source_check CHECK ((source = ANY (ARRAY['connection'::text, 'server'::text])))
@@ -4809,6 +4828,21 @@ ALTER TABLE app_private.project_document_updates ALTER COLUMN id ADD GENERATED A
     NO MINVALUE
     NO MAXVALUE
     CACHE 1
+);
+
+
+--
+-- Name: project_recording_sync; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.project_recording_sync (
+    project_id uuid NOT NULL,
+    cloud_host text NOT NULL,
+    cloud_project_id uuid NOT NULL,
+    pushed_update_id bigint DEFAULT 0 NOT NULL,
+    pushed_checkpoint_id bigint DEFAULT 0 NOT NULL,
+    pulled_update_id bigint DEFAULT 0 NOT NULL,
+    pulled_checkpoint_id bigint DEFAULT 0 NOT NULL
 );
 
 
@@ -5124,7 +5158,8 @@ CREATE TABLE app_public.cloud_sync_runs (
     completed_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    trigger app_public.cloud_sync_trigger
+    trigger app_public.cloud_sync_trigger,
+    clock_offset_ms integer
 );
 
 
@@ -5481,11 +5516,11 @@ ALTER TABLE ONLY app_private.project_document_updates
 
 
 --
--- Name: project_document_updates project_document_updates_uid_key; Type: CONSTRAINT; Schema: app_private; Owner: -
+-- Name: project_recording_sync project_recording_sync_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
 --
 
-ALTER TABLE ONLY app_private.project_document_updates
-    ADD CONSTRAINT project_document_updates_uid_key UNIQUE (uid);
+ALTER TABLE ONLY app_private.project_recording_sync
+    ADD CONSTRAINT project_recording_sync_pkey PRIMARY KEY (project_id);
 
 
 --
@@ -5915,10 +5950,24 @@ CREATE UNIQUE INDEX organization_sponsorships_one_active_idx ON app_private.orga
 
 
 --
+-- Name: project_document_checkpoints_project_id; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX project_document_checkpoints_project_id ON app_private.project_document_checkpoints USING btree (project_id, id);
+
+
+--
 -- Name: project_document_checkpoints_project_id_created_at_idx; Type: INDEX; Schema: app_private; Owner: -
 --
 
 CREATE INDEX project_document_checkpoints_project_id_created_at_idx ON app_private.project_document_checkpoints USING btree (project_id, created_at);
+
+
+--
+-- Name: project_document_checkpoints_project_uid; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE UNIQUE INDEX project_document_checkpoints_project_uid ON app_private.project_document_checkpoints USING btree (project_id, uid);
 
 
 --
@@ -5936,6 +5985,13 @@ CREATE INDEX project_document_updates_author_user_id_idx ON app_private.project_
 
 
 --
+-- Name: project_document_updates_project_id; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX project_document_updates_project_id ON app_private.project_document_updates USING btree (project_id, id);
+
+
+--
 -- Name: project_document_updates_project_id_created_at_idx; Type: INDEX; Schema: app_private; Owner: -
 --
 
@@ -5947,6 +6003,13 @@ CREATE INDEX project_document_updates_project_id_created_at_idx ON app_private.p
 --
 
 CREATE INDEX project_document_updates_project_id_origin_id_idx ON app_private.project_document_updates USING btree (project_id, origin, id);
+
+
+--
+-- Name: project_document_updates_project_uid; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE UNIQUE INDEX project_document_updates_project_uid ON app_private.project_document_updates USING btree (project_id, uid);
 
 
 --
@@ -6650,6 +6713,20 @@ CREATE INDEX user_authentications_user_id_idx ON app_public.user_authentications
 
 
 --
+-- Name: project_document_checkpoints _010_id_in_commit_order; Type: TRIGGER; Schema: app_private; Owner: -
+--
+
+CREATE TRIGGER _010_id_in_commit_order BEFORE INSERT ON app_private.project_document_checkpoints FOR EACH ROW EXECUTE FUNCTION app_private.tg__recording_id_in_commit_order();
+
+
+--
+-- Name: project_document_updates _010_id_in_commit_order; Type: TRIGGER; Schema: app_private; Owner: -
+--
+
+CREATE TRIGGER _010_id_in_commit_order BEFORE INSERT ON app_private.project_document_updates FOR EACH ROW EXECUTE FUNCTION app_private.tg__recording_id_in_commit_order();
+
+
+--
 -- Name: organization_billing _100_timestamps; Type: TRIGGER; Schema: app_private; Owner: -
 --
 
@@ -7211,6 +7288,14 @@ ALTER TABLE ONLY app_private.project_document_updates
 
 ALTER TABLE ONLY app_private.project_document_updates
     ADD CONSTRAINT project_document_updates_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: project_recording_sync project_recording_sync_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.project_recording_sync
+    ADD CONSTRAINT project_recording_sync_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
 
 
 --
@@ -7808,6 +7893,12 @@ ALTER TABLE app_private.project_document_checkpoints ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE app_private.project_document_updates ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: project_recording_sync; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.project_recording_sync ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: sessions; Type: ROW SECURITY; Schema: app_private; Owner: -
@@ -8953,6 +9044,13 @@ REVOKE ALL ON FUNCTION app_private.tg__delete_temp_project_on_unassign() FROM PU
 --
 
 REVOKE ALL ON FUNCTION app_private.tg__notify_org_screen_control_request() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION tg__recording_id_in_commit_order(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg__recording_id_in_commit_order() FROM PUBLIC;
 
 
 --
@@ -10422,5 +10520,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict iZCTQcpIBQgYZjubWdBXrnInq8FzaBLqUCQnAzucoKtV64Qbggyo446iP7NzS1D
+\unrestrict mbPEjD6mQ8jSf66hLAg7i4gE71ezGb9DB0Mwahrc3anOeqyXvjOdlfGIYsGYD1s
 

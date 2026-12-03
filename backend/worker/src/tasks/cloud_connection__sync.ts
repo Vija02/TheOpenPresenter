@@ -147,6 +147,13 @@ const task: Task = async (inPayload, helpers) => {
       added: counts.added,
       updated: counts.pulled - counts.added,
     });
+    if (counts.recordings?.clockOffsetMs != null) {
+      await cloud.setSyncRunClockOffset(
+        withPgClient,
+        syncRunId,
+        counts.recordings.clockOffsetMs,
+      );
+    }
     log.info(counts, "Synced projects");
     if (counts.connected > 0 || counts.deletedLocally > 0) {
       await cloud.notifyBridges(withPgClient, cloudConnectionId);

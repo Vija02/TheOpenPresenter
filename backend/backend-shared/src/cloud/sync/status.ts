@@ -18,8 +18,13 @@ export const createSyncRun = async (
     pgClient.query(
       `
         INSERT INTO app_public.cloud_sync_runs
-          (organization_id, cloud_connection_id, status, force_resync, trigger, started_at)
-        VALUES ($1, $2, 'in_progress', $3, $4, now())
+          (organization_id, cloud_connection_id, status, force_resync, trigger,
+           started_at, clock_offset_ms)
+        VALUES ($1, $2, 'in_progress', $3, $4, now(),
+          -- Kept until this run measures one
+          (SELECT clock_offset_ms FROM app_public.cloud_sync_runs
+            WHERE cloud_connection_id = $2
+            ORDER BY created_at DESC LIMIT 1))
         RETURNING id
       `,
       [
@@ -124,6 +129,19 @@ export const setSyncRunProjectCounts = async (
           WHERE id = $1
       `,
       [runId, counts.added, counts.updated],
+    ),
+  );
+};
+
+export const setSyncRunClockOffset = async (
+  withPgClient: WithPgClient,
+  runId: string,
+  offsetMs: number,
+): Promise<void> => {
+  await withPgClient((pgClient) =>
+    pgClient.query(
+      `UPDATE app_public.cloud_sync_runs SET clock_offset_ms = $2 WHERE id = $1`,
+      [runId, offsetMs],
     ),
   );
 };

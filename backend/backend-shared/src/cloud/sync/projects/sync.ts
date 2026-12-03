@@ -7,6 +7,7 @@ import { getUrqlClientFromCloudConnection } from "../../urqlClientFromCloudConne
 import { inBatches, queryCloud } from "../cloudQuery";
 import { forgetProjectLinks } from "../media/sync";
 import { syncProjectDocument } from "../projectDocument";
+import { RecordingSyncCounts, syncProjectRecordings } from "../recordings";
 import type {
   CloudProject,
   ProjectPushChange,
@@ -110,6 +111,7 @@ export type ProjectSyncCounts = {
   merged: number;
   documentsSynced: number;
   documentsFailed: number;
+  recordings: RecordingSyncCounts | null;
 };
 
 type Hooks = {
@@ -167,6 +169,7 @@ export const syncProjects = async (
     merged: 0,
     documentsSynced: 0,
     documentsFailed: 0,
+    recordings: null,
   };
 
   const synced: Synced[] = [];
@@ -400,6 +403,15 @@ export const syncProjects = async (
   );
 
   await record(withPgClient, cloudConnection.id, synced, failed, forgotten);
+  try {
+    counts.recordings = await syncProjectRecordings(
+      withPgClient,
+      cloudConnection,
+      synced.map((s) => ({ localId: s.localId, cloudId: s.cloudId })),
+    );
+  } catch (err) {
+    logger.warn({ err }, "Failed to sync project recordings");
+  }
   // A project created on a side, including one copied back to a side that
   // deleted it, has none of its media links there yet: that is not their
   // removal. A project gone from both sides has no links left to sync.

@@ -5,6 +5,8 @@ import {
 import WebSocket from "ws";
 import * as Y from "yjs";
 
+import { isRecordingEnabled } from "./recordings/enabled";
+
 export const websocketWithCookie = (
   cookie: string,
   origin: string,
@@ -50,8 +52,10 @@ export const pushToRemoteProjectDocument = async ({
   timeoutMs = 30_000,
 }: PushParams): Promise<Uint8Array> => {
   const remoteDoc = new Y.Doc();
+  const url = new URL(websocketUrl(host));
+  if (isRecordingEnabled()) url.searchParams.set("cloud_bridge", "1");
   const socket = new HocuspocusProviderWebsocket({
-    url: websocketUrl(host),
+    url: url.toString(),
     WebSocketPolyfill: websocketWithCookie(sessionCookie, host),
   });
 

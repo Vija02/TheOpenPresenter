@@ -28,6 +28,11 @@ import type {
   CloudProject,
   ProjectPushChange,
 } from "../../../backend-shared/src/cloud/sync/projects/cloud";
+import type {
+  RecordingPushBody,
+  SyncedCheckpoint,
+  SyncedUpdate,
+} from "../../../backend-shared/src/cloud/sync/recordings/protocol";
 
 /**
  * An in-process cloud for the sync tests. Tests stage what the cloud holds;
@@ -109,6 +114,27 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
      * `tables`, as the real cloud does. Off unless the test stages those.
      */
     checkProjectReferences: false,
+
+    // ----- Recordings -----
+    /** Per cloud project id; `from` is the studio that pushed it */
+    recordings: new Map<
+      string,
+      {
+        updates: (SyncedUpdate & { id: string; from?: string })[];
+        checkpoints: (SyncedCheckpoint & { id: string; from?: string })[];
+      }
+    >(),
+    recordingPushes: [] as RecordingPushBody[],
+    /** Cloud project ids pulled, a page each */
+    recordingPulls: [] as string[],
+    recordingHeadsAsked: [] as string[][],
+    /** Ids shared by pushes and staged rows, in insert order */
+    nextRecordingId: () => String(++recordingIds),
+    /** "old": predates recording sync */
+    recordingMode: "on" as "on" | "old",
+    recordingPageSize: 1000,
+    /** How far ahead of this machine the cloud's clock is */
+    clockOffsetMs: 0,
 
     // ----- Documents -----
     /** Yjs state per cloud project id. */
@@ -600,11 +626,118 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
   };
   const uploadLengths = new Map<string, number>();
 
+  /** Serves the cloud's own rows and other studios' pushes, as the real one */
+  const handleRecordings = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    raw: Buffer,
+  ) => {
+    const json = (status: number, body: unknown) => {
+      res.statusCode = status;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify(body));
+    };
+    if (fake.recordingMode === "old") {
+      res.statusCode = 404;
+      return res.end("Cannot GET");
+    }
+    const from = req.headers["x-cloud-sync-origin"] as string | undefined;
+    const now = new Date(Date.now() + fake.clockOffsetMs).toISOString();
+    const url = new URL(req.url!, "http://fake");
+    if (url.pathname.endsWith("/push")) {
+      const body = JSON.parse(raw.toString()) as RecordingPushBody;
+      fake.recordingPushes.push(body);
+      const rows = recordingsOf(body.projectId);
+      for (const u of body.updates) {
+        if (!rows.updates.some((r) => r.uid === u.uid)) {
+          rows.updates.push({ ...u, id: String(++recordingIds), from });
+        }
+      }
+      for (const c of body.checkpoints) {
+        if (!rows.checkpoints.some((r) => r.uid === c.uid)) {
+          rows.checkpoints.push({ ...c, id: String(++recordingIds), from });
+        }
+      }
+      return json(200, { now });
+    }
+    if (url.pathname.endsWith("/heads")) {
+      const { projectIds } = JSON.parse(raw.toString()) as {
+        projectIds: string[];
+      };
+      fake.recordingHeadsAsked.push(projectIds);
+      const last = (list: { id: string }[]) =>
+        String(Math.max(0, ...list.map((r) => Number(r.id))));
+      return json(200, {
+        now,
+        heads: Object.fromEntries(
+          projectIds.map((id) => {
+            const rows = recordingsOf(id);
+            return [
+              id,
+              {
+                update: last(rows.updates),
+                checkpoint: last(rows.checkpoints),
+              },
+            ];
+          }),
+        ),
+      });
+    }
+    const projectId = url.searchParams.get("projectId")!;
+    fake.recordingPulls.push(projectId);
+    const rows = recordingsOf(projectId);
+    const after = (key: string) => Number(url.searchParams.get(key) ?? 0);
+    // Like the real one: the cursor steps over this studio's own rows too
+    const page = <T extends { id: string; from?: string }>(
+      list: T[],
+      cursor: number,
+      size: number,
+    ) => {
+      const next = list
+        .filter((r) => Number(r.id) > cursor)
+        .sort((a, b) => Number(a.id) - Number(b.id));
+      const looked = next.slice(0, size);
+      return {
+        rows: looked
+          .filter((r) => r.from !== from)
+          .map(({ from: _from, ...r }) => r),
+        cursor: looked[looked.length - 1]?.id ?? String(cursor),
+        more: next.length > size,
+      };
+    };
+    const updates = page(
+      rows.updates,
+      after("afterUpdate"),
+      fake.recordingPageSize,
+    );
+    const checkpoints = page(rows.checkpoints, after("afterCheckpoint"), 2);
+    return json(200, {
+      now,
+      cursor: { update: updates.cursor, checkpoint: checkpoints.cursor },
+      updates: updates.rows,
+      checkpoints: checkpoints.rows,
+      more: updates.more || checkpoints.more,
+    });
+  };
+
+  let recordingIds = 0;
+  const recordingsOf = (projectId: string) => {
+    let rows = fake.recordings.get(projectId);
+    if (!rows) {
+      rows = { updates: [], checkpoints: [] };
+      fake.recordings.set(projectId, rows);
+    }
+    return rows;
+  };
+
   const server: Server = createServer((req, res) => {
     const chunks: Buffer[] = [];
     req.on("data", (chunk) => chunks.push(chunk));
     req.on("end", async () => {
       const raw = Buffer.concat(chunks);
+      if (req.url?.startsWith("/projectRecording/sync/")) {
+        return handleRecordings(req, res, raw);
+      }
       if (req.url?.startsWith("/media/upload/tus")) {
         return handleTus(req, res, raw);
       }
@@ -766,6 +899,13 @@ export const resetFakeCloud = (fake: FakeCloud) => {
   fake.loseProjectResponses = false;
   fake.beforeProjectPush = null;
   fake.checkProjectReferences = false;
+  fake.recordings.clear();
+  fake.recordingPushes = [];
+  fake.recordingPulls = [];
+  fake.recordingHeadsAsked = [];
+  fake.recordingMode = "on";
+  fake.recordingPageSize = 1000;
+  fake.clockOffsetMs = 0;
   fake.documents.clear();
   fake.documentsFetched = [];
   fake.failDocuments.clear();
