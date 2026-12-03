@@ -8,6 +8,7 @@ import {
   IdleSettingsCard,
 } from "@/containers/Screen/IdleSettingsCard";
 import { PendingRequestsPanel } from "@/containers/Screen/PendingRequestsPanel";
+import { ScreenOutputCard } from "@/containers/Screen/ScreenOutputCard";
 import { ScreenStatusCard } from "@/containers/Screen/ScreenStatusCard";
 import { SetupModal } from "@/containers/Screen/SetupModal";
 import { useOrganizationSlug } from "@/lib/permissionHooks/organization";
@@ -230,6 +231,8 @@ const ScreenAdminInner = ({
         />
 
         <h2 className="text-lg font-semibold pt-4">Advanced settings</h2>
+
+        <ScreenOutputCard screen={screen} />
 
         <IdleSettingsCard screen={screen} onUpdate={onUpdatePolicy} />
 

@@ -70,7 +70,7 @@ export const planOutputsFirstSync = (
     names.add(name);
     outputs[key] = {
       ...output,
-      name,
+      ...(name !== undefined && { name }),
       createdAt: output.createdAt ?? now + order++,
     };
     renames.set(id, key);

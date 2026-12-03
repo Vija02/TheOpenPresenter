@@ -224,4 +224,15 @@ describe("planOutputsFirstSync", () => {
     );
     expect(Object.keys(outputs).sort()).toEqual(["back", "front"]);
   });
+
+  it("leaves out a missing name, since undefined can't go into the doc", () => {
+    const { outputs } = planOutputsFirstSync(
+      { "2": { layout: confidence.layout } },
+      [],
+      "sunday",
+      () => "new",
+      0,
+    );
+    expect("name" in outputs.new!).toBe(false);
+  });
 });

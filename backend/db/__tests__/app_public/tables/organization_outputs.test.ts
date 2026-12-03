@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  becomeRoot,
   becomeUser,
   createOrganizations,
   createUsers,
@@ -14,10 +15,11 @@ describe("organization_outputs", () => {
       await becomeUser(client, member.id);
       const [org] = await createOrganizations(client, 1);
       const save = (key: string, name: string) =>
-        client.query(
-          `select app_public.save_organization_output($1, $2, $3)`,
-          [org.id, key, { name, layout: {} }],
-        );
+        client.query(`select app_public.save_organization_output($1, $2, $3)`, [
+          org.id,
+          key,
+          { name, layout: {} },
+        ]);
       const remove = (key: string) =>
         client.query(`select app_public.delete_organization_output($1, $2)`, [
           org.id,
@@ -26,7 +28,24 @@ describe("organization_outputs", () => {
 
       await save("1", "Main");
       await save("a", "Stage");
+      await becomeRoot(client);
+      const {
+        rows: [screen],
+      } = await client.query(
+        `insert into app_public.screens (organization_id, name, slug, current_renderer_id)
+         values ($1, 'Stage', 'stage', 'a') returning id`,
+        [org.id],
+      );
+      await becomeUser(client, member.id);
       await remove("a");
+      // A screen on a deleted output goes back to Main
+      const {
+        rows: [{ current_renderer_id }],
+      } = await client.query(
+        `select current_renderer_id from app_public.screens where id = $1`,
+        [screen.id],
+      );
+      expect(current_renderer_id).toBe("1");
       await save("a", "Too late");
       await client.query("savepoint main");
       await expect(remove("1")).rejects.toThrow(/Main can't be deleted/);

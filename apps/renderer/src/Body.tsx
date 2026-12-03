@@ -22,6 +22,7 @@ import {
   activeFeeds,
   bindLookTarget,
   resolvePluginLook,
+  shownOutputId,
   simpleOutputInfo,
 } from "@repo/layout";
 import {
@@ -99,7 +100,7 @@ export const Body = ({
     renderer: data.renderer,
     outputs: data.outputs,
   });
-  const output = outputs[outputId];
+  const output = outputs[shownOutputId(outputs, outputId)];
   const simple = useMemo(
     () => (output ? simpleOutputInfo(output.layout) : null),
     [output],
