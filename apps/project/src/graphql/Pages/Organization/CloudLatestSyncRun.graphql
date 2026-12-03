@@ -28,6 +28,7 @@ query OrganizationCloudLatestSyncRun($slug: String!) {
             completedAt
             createdAt
             trigger
+            clockOffsetMs
           }
         }
       }

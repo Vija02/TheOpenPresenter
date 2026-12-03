@@ -1,6 +1,6 @@
-export const isRecordingEnabled = () =>
-  process.env.PROJECT_RECORDING_ENABLED === "1" ||
-  process.env.PROJECT_RECORDING_ENABLED === "true";
+import { cloud } from "@repo/backend-shared";
+
+export const isRecordingEnabled = cloud.isRecordingEnabled;
 
 export const recordedProjects = new Set<string>();
 

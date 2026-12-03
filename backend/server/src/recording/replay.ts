@@ -1,3 +1,4 @@
+import { cloud } from "@repo/backend-shared";
 import type { Pool } from "pg";
 import * as Y from "yjs";
 
@@ -28,14 +29,8 @@ export type RecordingSession = {
 const SESSION_GAP = "30 minutes";
 const MAX_UPDATES = 20_000;
 
-/** Who to show for a change; null shows as automatic. Needs `d`, `u` and `s` */
-const AUTHOR = `case
-  when d.author_name is not null then d.author_name
-  when u.id is not null then coalesce(nullif(u.name, ''), u.username)
-  when s.id is not null then s.name
-  when d.author_kind = 'user' then '(Deleted user)'
-  when d.author_kind = 'screen' then '(Deleted screen)'
-end`;
+const AUTHOR = cloud.RECORDING_AUTHOR_SQL;
+
 /** Sessions are listed for the most recently used projects only */
 const RECENT_PROJECTS = 50;
 
@@ -149,7 +144,12 @@ const updatesBetween = async (
     )
   ).rows;
 
-const checkpointAtOrBefore = async (pool: Pool, projectId: string, at: Date) =>
+const checkpointAtOrBefore = async (
+  pool: Pool,
+  projectId: string,
+  at: Date,
+  { localOnly = false } = {},
+) =>
   (
     await pool.query<{
       created_at: Date;
@@ -157,13 +157,16 @@ const checkpointAtOrBefore = async (pool: Pool, projectId: string, at: Date) =>
       state_hash: string;
       reason: string;
       upto_update_id: string | null;
+      origin: string;
     }>(
-      `select created_at, state, state_hash, reason, upto_update_id::text
+      `select created_at, state, state_hash, reason, upto_update_id::text,
+              origin
          from app_private.project_document_checkpoints
         where project_id = $1 and created_at <= $2
+          and (origin = 'local' or not $3)
         order by created_at desc, id desc
         limit 1`,
-      [projectId, at],
+      [projectId, at, localOnly],
     )
   ).rows[0];
 
@@ -177,9 +180,10 @@ export const loadReplayWindow = async (
   let checkpoint = await checkpointAtOrBefore(pool, projectId, justBefore);
 
   let reopened: { state: Buffer } | null = null;
-  // Only when this session is the first since: otherwise an earlier one showed it
+  // Only a reopen here, shown in the first session after it
   const opensThisSession =
     checkpoint?.reason === "load" &&
+    checkpoint.origin === "local" &&
     (
       await pool.query(
         `select 1 from app_private.project_document_updates
@@ -193,6 +197,7 @@ export const loadReplayWindow = async (
       pool,
       projectId,
       new Date(+checkpoint.created_at - 1),
+      { localOnly: true },
     );
     if (previous && previous.state_hash !== checkpoint.state_hash) {
       reopened = checkpoint;
@@ -225,7 +230,7 @@ export const loadReplayWindow = async (
   const { rows: loads } = await pool.query<{ created_at: Date; state: Buffer }>(
     `select created_at, state
        from app_private.project_document_checkpoints
-      where project_id = $1 and reason = 'load'
+      where project_id = $1 and reason = 'load' and origin = 'local'
         and created_at > $2 and created_at <= $3
       order by created_at, id`,
     [projectId, justBefore, end],

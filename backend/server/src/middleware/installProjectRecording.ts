@@ -1,4 +1,6 @@
+import { cloud } from "@repo/backend-shared";
 import { logger } from "@repo/observability";
+import { json } from "body-parser";
 import { Express, Request, Response } from "express";
 
 import {
@@ -12,12 +14,13 @@ const MAX_WINDOW_MS = 12 * 60 * 60_000;
 const MAX_SESSIONS = 200;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const projectForRequest = async (
+const memberProject = async (
   app: Express,
   req: Request,
   res: Response,
-): Promise<string | null> => {
-  const projectId = req.query.projectId;
+  projectId: unknown,
+  { experimental }: { experimental: boolean },
+): Promise<{ projectId: string; userId: string } | null> => {
   if (typeof projectId !== "string" || !projectId) {
     res.status(400).json({ error: "projectId is required" });
     return null;
@@ -33,12 +36,13 @@ const projectForRequest = async (
   }
   const row = await withUserPgPool(app, sessionId, async (client) => {
     const { rows } = await client.query(
-      `select p.id from app_public.projects p
+      `select p.id, app_public.current_user_id() as user_id
+         from app_public.projects p
          join app_public.organizations o on o.id = p.organization_id
-        where p.id = $1 and o.experimental_features_enabled
+        where p.id = $1 and (o.experimental_features_enabled or not $2)
           and p.organization_id in
             (select app_public.current_user_member_organization_ids())`,
-      [projectId],
+      [projectId, experimental],
     );
     return rows[0];
   });
@@ -46,8 +50,18 @@ const projectForRequest = async (
     res.status(404).json({ error: "Project not found" });
     return null;
   }
-  return projectId;
+  return { projectId, userId: row.user_id };
 };
+
+const projectForRequest = async (app: Express, req: Request, res: Response) =>
+  (
+    await memberProject(app, req, res, req.query.projectId, {
+      experimental: true,
+    })
+  )?.projectId ?? null;
+
+const cursor = (value: unknown) =>
+  typeof value === "string" && /^\d{1,18}$/.test(value) ? value : "0";
 
 const parseDate = (value: unknown) => {
   if (typeof value !== "string") return null;
@@ -86,7 +100,104 @@ const organizationForRequest = async (
   return row.id as string;
 };
 
+const visibleProjects = (app: Express, sessionId: string, ids: string[]) =>
+  withUserPgPool(app, sessionId, async (client) => {
+    const { rows } = await client.query(
+      `select id from app_public.projects
+        where id = any($1::uuid[]) and organization_id in
+          (select app_public.current_user_member_organization_ids())`,
+      [ids],
+    );
+    return rows.map((r) => r.id as string);
+  });
+
+const installRecordingSync = (app: Express) => {
+  app.post(
+    cloud.RECORDING_HEADS_PATH,
+    json({ limit: "1mb" }),
+    async (req, res) => {
+      try {
+        const sessionId = req.user?.session_id;
+        if (!sessionId) {
+          res.status(401).json({ error: "Not authenticated" });
+          return;
+        }
+        const requested: unknown[] = Array.isArray(req.body?.projectIds)
+          ? req.body.projectIds.slice(0, cloud.RECORDING_HEADS_PROJECTS)
+          : [];
+        const ids = requested.filter(
+          (id): id is string => typeof id === "string" && UUID.test(id),
+        );
+        const visible = await visibleProjects(app, sessionId, ids);
+        const body: cloud.RecordingHeadsResponse = {
+          now: new Date().toISOString(),
+          heads: await cloud.recordingHeads(getRootPgPool(app), visible),
+        };
+        res.json(body);
+      } catch (err) {
+        logger.error({ err }, "Failed to serve recording heads");
+        res.status(500).json({ error: "Failed to load recordings" });
+      }
+    },
+  );
+
+  app.get(cloud.RECORDING_PULL_PATH, async (req, res) => {
+    try {
+      const member = await memberProject(app, req, res, req.query.projectId, {
+        experimental: false,
+      });
+      if (!member) return;
+      const page = await cloud.recordingsAfter(
+        getRootPgPool(app),
+        member.projectId,
+        {
+          update: cursor(req.query.afterUpdate),
+          checkpoint: cursor(req.query.afterCheckpoint),
+        },
+        cloud.cloudSyncOriginFromHeaders(req.headers),
+      );
+      res.json(page);
+    } catch (err) {
+      logger.error({ err }, "Failed to serve recordings for sync");
+      res.status(500).json({ error: "Failed to load recordings" });
+    }
+  });
+
+  app.post(
+    cloud.RECORDING_PUSH_PATH,
+    json({ limit: "64mb" }),
+    async (req, res) => {
+      try {
+        // Studios always send their connection id
+        const studio = cloud.cloudSyncOriginFromHeaders(req.headers);
+        const body = cloud.parseRecordingPush(req.body);
+        if (!studio || !body) {
+          res.status(400).json({ error: "Invalid recordings" });
+          return;
+        }
+        const member = await memberProject(app, req, res, body.projectId, {
+          experimental: false,
+        });
+        if (!member) return;
+        await cloud.storeSyncedRecordings(
+          getRootPgPool(app),
+          member.projectId,
+          body.updates,
+          body.checkpoints,
+          { studio, userId: member.userId },
+        );
+        res.json({ now: new Date().toISOString() });
+      } catch (err) {
+        logger.error({ err }, "Failed to store synced recordings");
+        res.status(500).json({ error: "Failed to store recordings" });
+      }
+    },
+  );
+};
+
 export default (app: Express) => {
+  installRecordingSync(app);
+
   app.get("/projectRecording/organizationSessions", async (req, res) => {
     try {
       const organizationId = await organizationForRequest(app, req, res);

@@ -28,6 +28,21 @@ import { CombinedError } from "urql";
 
 import "./index.css";
 
+const CLOCK_WARNING_MS = 5000;
+
+const describeOffset = (cloudAheadMs: number) => {
+  const seconds = Math.round(Math.abs(cloudAheadMs) / 1000);
+  const amount =
+    seconds < 120
+      ? `${seconds} seconds`
+      : seconds < 7200
+        ? `about ${Math.round(seconds / 60)} minutes`
+        : seconds < 172800
+          ? `about ${Math.round(seconds / 3600)} hours`
+          : `about ${Math.round(seconds / 86400)} days`;
+  return `${amount} ${cloudAheadMs > 0 ? "behind" : "ahead of"}`;
+};
+
 const SessionExpiryStatus = ({
   sessionCookieExpiry,
 }: {
@@ -104,6 +119,7 @@ type SyncRun = {
   completedAt?: string | null;
   createdAt: string;
   trigger?: string | null;
+  clockOffsetMs?: number | null;
 };
 
 const QUIET_TRIGGERS = new Set([
@@ -616,6 +632,19 @@ const OrganizationCloudPage = () => {
             {extractError(error).message}
           </Alert>
         )}
+
+        {latestRun?.clockOffsetMs != null &&
+          Math.abs(latestRun.clockOffsetMs) > CLOCK_WARNING_MS && (
+            <Alert
+              variant="warning"
+              title="This computer's clock is wrong"
+              className="mb-4"
+            >
+              It's {describeOffset(latestRun.clockOffsetMs)} the cloud.
+              Recordings from here and the cloud may play in the wrong order.
+              Turn on automatic time in this computer's settings to fix it.
+            </Alert>
+          )}
 
         <div className="space-y-6">
           {/* Step 1: Connect to Cloud */}

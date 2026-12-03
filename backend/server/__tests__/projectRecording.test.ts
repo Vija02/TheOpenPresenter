@@ -448,6 +448,50 @@ describe("replay queries", () => {
     expect(start.getMap().get("imported")).toBe("deck");
   });
 
+  it.each([
+    ["local", ["checkpoint", "server"]],
+    // The other side opening it says nothing about what was missed here
+    ["synced", ["server"]],
+  ])(
+    "shows a reopen from a %s load checkpoint as %j",
+    async (origin, sources) => {
+      const insertCheckpoint = (
+        at: string,
+        reason: string,
+        doc: Y.Doc,
+        o = "local",
+      ) =>
+        query(
+          `insert into app_private.project_document_checkpoints
+           (project_id, created_at, reason, state, state_hash, origin)
+         values ($1, $2, $3, $4, $5, $6)`,
+          [
+            projectId,
+            at,
+            reason,
+            Buffer.from(Y.encodeStateAsUpdate(doc)),
+            at,
+            o,
+          ],
+        );
+      const doc = new Y.Doc();
+      doc.getMap().set("slide", "1");
+      await insertCheckpoint("2026-12-06T07:00:00Z", "unload", doc);
+      doc.getMap().set("imported", "deck");
+      await insertCheckpoint("2026-12-06T08:00:00Z", "load", doc, origin);
+      const [first] = changes(["2"]);
+      await insertUpdate("2026-12-06T08:05:00Z", first!);
+
+      const window = await loadReplayWindow(
+        pool,
+        projectId,
+        new Date("2026-12-06T08:05:00Z"),
+        new Date("2026-12-06T08:05:00Z"),
+      );
+      expect(window.updates.map((u) => u.source)).toEqual(sources);
+    },
+  );
+
   it("names people, deleted ones included, and leaves the server unnamed", async () => {
     const alice = await createUser("testrecording_a", "Alice");
     const bob = await createUser("testrecording_b", "Bob");
