@@ -40,6 +40,7 @@ export type LayoutHostCatalog = {
    * fall back to a labelled placeholder.
    */
   previewUrl?: (element: HostElement) => string | null;
+  componentNote?: string;
 };
 
 export const EMPTY_HOST_CATALOG: LayoutHostCatalog = { sources: [] };

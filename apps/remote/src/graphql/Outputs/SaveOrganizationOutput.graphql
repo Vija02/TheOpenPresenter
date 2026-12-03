@@ -1,0 +1,17 @@
+mutation SaveOrganizationOutput(
+  $organizationId: UUID!
+  $key: String!
+  $output: JSON!
+  $projectId: UUID
+) {
+  saveOrganizationOutput(
+    input: {
+      organizationId: $organizationId
+      key: $key
+      output: $output
+      projectId: $projectId
+    }
+  ) {
+    clientMutationId
+  }
+}

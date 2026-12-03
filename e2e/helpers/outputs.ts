@@ -43,3 +43,20 @@ export const addOutput = async (page: Page, preset: string) => {
     .getByText(new RegExp(`^${preset}$`, "i"))
     .click();
 };
+
+export const outputIdByName = async (
+  e2eCommand: { serverCommand: (command: string, payload?: any) => any },
+  orgSlug: string,
+  name = "Confidence monitor",
+): Promise<string> => {
+  // Saved once the project first loads
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const { id } = await e2eCommand.serverCommand("organizationOutputId", {
+      orgSlug,
+      name,
+    });
+    if (id) return id;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  throw new Error(`No output named ${name} in ${orgSlug}`);
+};

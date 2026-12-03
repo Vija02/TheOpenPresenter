@@ -234,6 +234,8 @@ export const HostBox = ({ element }: { element: HostElement }) => {
   const parentFollows = useContext(FollowOverlayContext);
   const preloadScenes = useContext(PreloadScenesContext);
 
+  const data = useData();
+
   const follows = (parentFollows ?? true) && element.followOverlay !== false;
   const programId = source.kind === "self" ? null : source.rendererId;
   const lookKey = element.look ?? MAIN_LOOK_KEY;
@@ -251,6 +253,13 @@ export const HostBox = ({ element }: { element: HostElement }) => {
           />
         );
       case "plugin":
+        if (
+          !(data.data[source.sceneId] as Scene | undefined)?.children?.[
+            source.pluginId
+          ]
+        ) {
+          return null;
+        }
         return (
           <ErrorBoundary FallbackComponent={ErrorAlert}>
             <PluginOrSample

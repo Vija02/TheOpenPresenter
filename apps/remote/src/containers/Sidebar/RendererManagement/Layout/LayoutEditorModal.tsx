@@ -33,7 +33,7 @@ const LayoutEditorModal = ({
   outputId,
   onClose,
 }: LayoutEditorModalProps) => {
-  const { outputs, writableOutputs } = useOutputs();
+  const { outputs, writableOutputs, saveOutput } = useOutputs();
   const output = outputs[outputId];
 
   const hostCatalog = useRendererHostCatalog(outputId);
@@ -49,9 +49,11 @@ const LayoutEditorModal = ({
   const handleChange = useCallback(
     (next: LayoutDoc) => {
       const target = writableOutputs()[outputId];
-      if (target) target.layout = cloneDoc(next);
+      if (!target) return;
+      target.layout = cloneDoc(next);
+      saveOutput(outputId);
     },
-    [writableOutputs, outputId],
+    [writableOutputs, saveOutput, outputId],
   );
 
   return (

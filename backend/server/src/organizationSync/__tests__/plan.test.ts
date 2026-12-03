@@ -22,10 +22,10 @@ describe("planLoad", () => {
           "confidence-c": stage,
         },
         [
-          { key: "confidence-a", look: stage, deleted: false },
-          { key: "confidence-b", look: stage, deleted: true },
-          { key: "overlay-a", look: { plugins: {} }, deleted: false },
-          { key: "confidence-c", look: stage, deleted: false },
+          { key: "confidence-a", value: stage, deleted: false },
+          { key: "confidence-b", value: stage, deleted: true },
+          { key: "overlay-a", value: { plugins: {} }, deleted: false },
+          { key: "confidence-c", value: stage, deleted: false },
         ],
       ),
     ).toEqual({
@@ -60,7 +60,7 @@ describe("planFirstSync", () => {
         "confidence-3": { ...stage, base: "confidence-2" },
       },
       { "2": { layout: { elements: [host("confidence-2"), host(null)] } } },
-      [{ key: "confidence-2", look: stage, deleted: false }],
+      [{ key: "confidence-2", value: stage, deleted: false }],
       "Sunday",
       keys(),
     );
@@ -77,7 +77,7 @@ describe("planFirstSync", () => {
     const result = planFirstSync(
       { "confidence-2": { ...stage, name: "Other", hidden: true } },
       null,
-      [{ key: "confidence-2", look: stage, deleted: false }],
+      [{ key: "confidence-2", value: stage, deleted: false }],
       "Sunday",
       keys(),
     );
@@ -89,7 +89,7 @@ describe("planFirstSync", () => {
     const result = planFirstSync(
       { main: own, "main-x": { name: "Mine", base: "main", plugins: {} } },
       { "1": { layout: { elements: [host(null)] } } },
-      [{ key: "main", look: { plugins: {} }, deleted: false }],
+      [{ key: "main", value: { plugins: {} }, deleted: false }],
       "Sunday",
       keys(),
     );

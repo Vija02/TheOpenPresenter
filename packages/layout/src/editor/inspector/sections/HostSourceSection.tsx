@@ -46,7 +46,7 @@ export const HostSourceSection = ({
                 : [
                     {
                       value: "",
-                      label: hostElementDisplayName(element),
+                      label: `${hostElementDisplayName(element)} (not in this project)`,
                     },
                   ]),
               ...catalog.sources.map((option) => ({
@@ -64,6 +64,12 @@ export const HostSourceSection = ({
           />
         </Row>
       )}
+
+      {catalog.componentNote &&
+        (element.source.kind === "scene" ||
+          element.source.kind === "plugin") && (
+          <p className="text-xs text-secondary">{catalog.componentNote}</p>
+        )}
 
       {catalog.looks &&
         catalog.looks.length > 0 &&

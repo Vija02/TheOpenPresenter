@@ -1,8 +1,8 @@
 import { BUILT_IN_LOOK_KEYS, MAIN_LOOK_KEY } from "@repo/base-types";
 
-export type LookRow = {
+export type Row = {
   key: string;
-  look: unknown;
+  value: unknown;
   deleted: boolean;
 };
 
@@ -38,8 +38,8 @@ export const stableStringify = (value: unknown): string => {
 const same = (a: unknown, b: unknown) =>
   stableStringify(a) === stableStringify(b);
 
-/** Makes the doc match the organization. Only adopts the doc's own looks on its first sync */
-export const planLoad = (doc: Looks, rows: LookRow[], adoptOwn = false) => {
+/** Makes the doc match the organization. Only adopts the doc's own entries on its first sync */
+export const planLoad = (doc: Looks, rows: Row[], adoptOwn = false) => {
   const set: Looks = {};
   const remove: string[] = [];
   const adopt: Looks = {};
@@ -48,8 +48,8 @@ export const planLoad = (doc: Looks, rows: LookRow[], adoptOwn = false) => {
   for (const row of rows) {
     if (row.deleted) {
       if (row.key in doc) remove.push(row.key);
-    } else if (!(row.key in doc) || !same(doc[row.key], row.look)) {
-      set[row.key] = row.look;
+    } else if (!(row.key in doc) || !same(doc[row.key], row.value)) {
+      set[row.key] = row.value;
     }
   }
   if (adoptOwn) {
@@ -79,7 +79,7 @@ const shown = (look: unknown) => {
 export const planFirstSync = (
   doc: Looks,
   outputs: LookOutputs | null,
-  rows: LookRow[],
+  rows: Row[],
   projectName: string,
   newKey: (prefix: string) => string,
 ) => {
@@ -89,7 +89,7 @@ export const planFirstSync = (
 
   for (const [key, look] of Object.entries(doc) as [string, Look][]) {
     const row = byKey.get(key);
-    if (!row || same(shown(look), shown(row.look))) continue;
+    if (!row || same(shown(look), shown(row.value))) continue;
     const builtInName = BUILT_IN_NAMES.get(key);
     const next = newKey(builtInName ? key : key.replace(/-[^-]+$/, ""));
     renames.set(key, next);
