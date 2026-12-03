@@ -131,12 +131,30 @@ export default async (app: Express) => {
 
     const next = sameSitePath(req.query.next?.toString());
 
-    if (!req.user?.session_id) {
+    const toLogin = () => {
       const params = new URLSearchParams({ id });
       if (next) params.set("next", next);
       res.redirect(
         `/login?next=${encodeURIComponent(`/qr-auth/auth?${params}`)}`,
       );
+    };
+
+    if (!req.user?.session_id) {
+      toLogin();
+      return;
+    }
+
+    // A cookie can outlive its session (e.g. signed out elsewhere), so sign in again
+    const rowCount = await getRootPgPool(app)
+      .query(`select 1 from app_private.sessions where uuid = $1`, [
+        req.user.session_id,
+      ])
+      .then(
+        (r) => r.rowCount,
+        () => 0,
+      );
+    if (!rowCount) {
+      req.logout(() => toLogin());
       return;
     }
 
@@ -177,7 +195,11 @@ export default async (app: Express) => {
       `insert into app_private.sessions (user_id) select user_id from app_private.sessions where uuid = $1 returning *`,
       [value],
     );
-    console.log("Got new session", session.uuid, value);
+    // The approving session can be gone (signed out, or a stale cookie)
+    if (!session) {
+      res.sendStatus(400);
+      return;
+    }
 
     applySessionMaxAge(req);
     req.login(
