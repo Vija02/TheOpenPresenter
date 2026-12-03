@@ -4,6 +4,7 @@ import {
   FaCircleInfo,
   FaDesktop,
   FaHandPointer,
+  FaMobileScreen,
   FaStop,
   FaTv,
   FaUsers,
@@ -25,6 +26,7 @@ const ScreenShareRemote = () => {
     captureError,
     iceLoading,
     isSupported,
+    isNative,
     startShare,
     stopShare,
     stopSharedScreen,
@@ -94,8 +96,9 @@ const ScreenShareRemote = () => {
                     Share your screen live
                   </h2>
                   <p className="text-sm text-tertiary leading-relaxed">
-                    Stream a window, browser tab, or your entire display to
-                    every output screen in real time.
+                    {isNative
+                      ? "Show your phone's screen on every output screen in real time."
+                      : "Stream a window, browser tab, or your entire display to every output screen in real time."}
                   </p>
                 </div>
                 {isSupported ? (
@@ -235,6 +238,12 @@ const ScreenShareRemote = () => {
               </div>
               {previewStream ? (
                 <VideoPreview stream={previewStream} />
+              ) : isNative ? (
+                <div className="stack-col aspect-video w-full items-center justify-center gap-2 rounded-sm bg-gray-900 px-4 text-center text-sm text-white/80">
+                  <FaMobileScreen className="text-2xl" />
+                  Your phone screen is being shared. Switch to any app to show
+                  it.
+                </div>
               ) : (
                 <div className="flex aspect-video w-full items-center justify-center rounded-sm bg-gray-900 text-sm text-white/70">
                   Starting preview…

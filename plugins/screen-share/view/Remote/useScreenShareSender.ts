@@ -2,6 +2,13 @@ import { isScreenRenderer } from "@repo/base-plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useIceServers } from "../iceServers";
+import {
+  createBrowserPC,
+  createNativePC,
+  isNativeScreenShareAvailable,
+  startNativeCapture,
+  stopNativeCapture,
+} from "../nativeBridge";
 import { usePluginAPI } from "../pluginApi";
 import {
   SenderSignal,
@@ -22,6 +29,10 @@ const isDisplayMediaSupported =
   typeof navigator !== "undefined" &&
   !!navigator.mediaDevices &&
   typeof navigator.mediaDevices.getDisplayMedia === "function";
+
+// The phone app's WebView has no getDisplayMedia, so it captures natively
+const isNative = !isDisplayMediaSupported && isNativeScreenShareAvailable();
+const isSupported = isDisplayMediaSupported || isNative;
 
 export const useScreenShareSender = () => {
   const pluginApi = usePluginAPI();
@@ -74,7 +85,8 @@ export const useScreenShareSender = () => {
     const session = senderSessions[pluginId];
     if (session) {
       Object.values(session.peers).forEach((p) => p.pc.close());
-      session.stream.getTracks().forEach((t) => t.stop());
+      if (session.stream) session.stream.getTracks().forEach((t) => t.stop());
+      else stopNativeCapture();
       delete senderSessions[pluginId];
     }
     setPreviewStream(null);
@@ -92,6 +104,9 @@ export const useScreenShareSender = () => {
     }
   }, [localTeardown, mutableSceneData, currentUserId]);
 
+  const stopShareRef = useRef(stopShare);
+  stopShareRef.current = stopShare;
+
   // Stop the current share even if another operator owns it
   const stopSharedScreen = useCallback(() => {
     localTeardown();
@@ -102,21 +117,30 @@ export const useScreenShareSender = () => {
 
   const startShare = useCallback(async () => {
     setCaptureError(null);
-    if (!isDisplayMediaSupported) {
+    if (!isSupported) {
       setCaptureError(
         "Screen sharing isn't supported on this device or browser. Open this on a desktop browser (Chrome, Edge, or Firefox) to share your screen.",
       );
       return;
     }
-    let stream: MediaStream;
+    let stream: MediaStream | null = null;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({
-        video: true,
-        audio: false,
-      });
+      if (isNative) {
+        // Drop a capture we still hold before the app replaces it
+        if (senderSessions[pluginId]) localTeardown();
+        await startNativeCapture(() => stopShareRef.current());
+      } else {
+        stream = await navigator.mediaDevices.getDisplayMedia({
+          video: true,
+          audio: false,
+        });
+      }
     } catch (err) {
+      const cancelled =
+        err instanceof Error &&
+        (err.name === "NotAllowedError" || err.message === "cancelled");
       setCaptureError(
-        err instanceof Error && err.name === "NotAllowedError"
+        cancelled
           ? "Screen capture was cancelled or blocked."
           : "Could not start screen capture.",
       );
@@ -138,7 +162,7 @@ export const useScreenShareSender = () => {
     setPreviewStream(stream);
 
     // The browser's own "Stop sharing" control ends the track.
-    stream.getVideoTracks().forEach((t) => {
+    stream?.getVideoTracks().forEach((t) => {
       t.addEventListener("ended", () => stopShare());
     });
 
@@ -148,7 +172,14 @@ export const useScreenShareSender = () => {
     mutableSceneData.pluginData.isSharing = true;
     mutableSceneData.pluginData.sharerAwarenessUserId = currentUserId;
     mutableSceneData.pluginData.sessionId = newSessionId;
-  }, [currentUserId, mutableSceneData, pluginId, publish, stopShare]);
+  }, [
+    currentUserId,
+    mutableSceneData,
+    pluginId,
+    publish,
+    stopShare,
+    localTeardown,
+  ]);
 
   // We hold a capture but are no longer the active sharer (overridden, session
   // changed, or sharing stopped). Drop it without clobbering the new owner.
@@ -183,12 +214,12 @@ export const useScreenShareSender = () => {
       peer: SenderPeer,
       candidates: RTCIceCandidateInit[],
     ) => {
-      if (!peer.pc.remoteDescription) return;
+      if (!peer.pc.hasRemoteDescription) return;
       for (const c of candidates) {
         const key = candidateKey(c);
         if (peer.addedRemoteCandidates.has(key)) continue;
         peer.addedRemoteCandidates.add(key);
-        peer.pc.addIceCandidate(new RTCIceCandidate(c)).catch(() => {
+        peer.pc.addCandidate(c).catch(() => {
           peer.addedRemoteCandidates.delete(key);
         });
       }
@@ -202,9 +233,20 @@ export const useScreenShareSender = () => {
       let peer = session.peers[viewerId];
 
       if (!peer) {
-        const pc = new RTCPeerConnection({
-          iceServers: iceServers as RTCIceServer[],
-        });
+        const events = {
+          onCandidate: (c: RTCIceCandidateInit) => {
+            session.signalState.peers[viewerId]?.candidates.push(c);
+            publish();
+          },
+          onStateChange: () => updateViewerStates(),
+        };
+        const pc = session.stream
+          ? createBrowserPC(
+              iceServers as RTCIceServer[],
+              session.stream,
+              events,
+            )
+          : createNativePC(iceServers as RTCIceServer[], events);
         peer = {
           pc,
           addedRemoteCandidates: new Set(),
@@ -214,27 +256,11 @@ export const useScreenShareSender = () => {
         session.peers[viewerId] = peer;
         session.signalState.peers[viewerId] = { candidates: [] };
 
-        session.stream
-          .getTracks()
-          .forEach((t) => pc.addTrack(t, session.stream));
-
-        pc.onicecandidate = (e) => {
-          if (e.candidate) {
-            session.signalState.peers[viewerId]!.candidates.push(
-              e.candidate.toJSON(),
-            );
-            publish();
-          }
-        };
-        pc.onconnectionstatechange = () => updateViewerStates();
-
         pc.createOffer()
-          .then((offer) => pc.setLocalDescription(offer).then(() => offer))
           .then((offer) => {
-            session.signalState.peers[viewerId]!.offer = {
-              type: offer.type,
-              sdp: offer.sdp,
-            };
+            const entry = session.signalState.peers[viewerId];
+            if (!entry) return;
+            entry.offer = offer;
             publish();
           })
           .catch(() => {
@@ -253,7 +279,7 @@ export const useScreenShareSender = () => {
         peer.hasRemoteAnswer = true;
         const currentPeer = peer;
         peer.pc
-          .setRemoteDescription(signal.answer as RTCSessionDescriptionInit)
+          .setAnswer(signal.answer)
           .then(() => flushRemoteCandidates(currentPeer, signal.candidates))
           .catch(() => {
             currentPeer.hasRemoteAnswer = false;
@@ -287,8 +313,6 @@ export const useScreenShareSender = () => {
   ]);
 
   // Stop the capture if the remote is torn down entirely (operator closes it).
-  const stopShareRef = useRef(stopShare);
-  stopShareRef.current = stopShare;
   useEffect(() => {
     return () => {
       if (senderSessions[pluginId]) {
@@ -312,7 +336,8 @@ export const useScreenShareSender = () => {
     outputScreenCount,
     captureError,
     iceLoading: iceServersQuery.isLoading,
-    isSupported: isDisplayMediaSupported,
+    isSupported,
+    isNative,
     startShare,
     stopShare,
     stopSharedScreen,

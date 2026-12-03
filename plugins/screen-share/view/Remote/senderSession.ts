@@ -1,7 +1,8 @@
+import { SenderPC } from "../nativeBridge";
 import { SenderSignal } from "../signaling";
 
 export type SenderPeer = {
-  pc: RTCPeerConnection;
+  pc: SenderPC;
   addedRemoteCandidates: Set<string>;
   hasRemoteAnswer: boolean;
   // "renderer" is a real output screen; "remote" is another operator previewing.
@@ -10,7 +11,8 @@ export type SenderPeer = {
 
 export type SenderSession = {
   sessionId: string;
-  stream: MediaStream;
+  // Null when the phone app captures natively
+  stream: MediaStream | null;
   peers: Record<string, SenderPeer>; // keyed by viewer awareness user id
   signalState: SenderSignal; // snapshot republished to awareness
 };

@@ -83,6 +83,16 @@ ephemeral coturn REST creds, or `TURN_URL` + `TURN_USERNAME`/`TURN_PASSWORD`
 static). Never put a long-lived TURN secret in client code — credentials are
 minted server-side per request.
 
+## Phone app (native capture)
+
+The phone app's WebView has no `getDisplayMedia`. When the app sets
+`window.__TOP_NATIVE_APP__.screenShare` (Android only for now), the sender asks
+the app to capture and run the peer connections natively, over
+`ReactNativeWebView.postMessage`. Signaling stays here, unchanged. The hook only
+sees the `SenderPC` interface (`view/nativeBridge.ts`), so browser and native
+peers go through the same reconcile code. A native share has no preview stream
+(`session.stream` is null). Native side: `native-apps/mobile-remote/lib/screenShare.ts`.
+
 ## Conventions
 
 - Plugin server calls that don't need auth and shouldn't drag tRPC into a view
