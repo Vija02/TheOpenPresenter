@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict qPSU6XL2e5RtdaSfTc9p7rATy1a3t7lxMLJ1346abExnGLjwDRrUC49q7iA4V3I
+\restrict Aw2dmPBDUaMhEo4IzLSNocl6KCkdIhzS4h3W1qUiES2oYa21I2Zsjp1cciaRJGa
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -2933,6 +2933,11 @@ begin
   insert into app_public.organization_outputs (organization_id, key, output, deleted_at)
   values (delete_organization_output.organization_id, delete_organization_output.key, '{}', now())
   on conflict (organization_id, key) do update set deleted_at = now();
+
+  update app_public.screens
+  set current_renderer_id = '1'
+  where screens.organization_id = delete_organization_output.organization_id
+    and current_renderer_id = delete_organization_output.key;
 end;
 $$;
 
@@ -4343,11 +4348,7 @@ begin
 
   update app_public.screens s
   set current_project_id = project_id,
-    current_renderer_id = case
-      when nullif(renderer_id, '') is not null then renderer_id
-      when project_id is not distinct from s.current_project_id then s.current_renderer_id
-      else '1'
-    end
+    current_renderer_id = coalesce(nullif(renderer_id, ''), s.current_renderer_id)
   where s.id = screen_id
   returning * into result;
 
@@ -4360,7 +4361,7 @@ $$;
 -- Name: FUNCTION set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text); Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) IS 'Shows a project on a screen. With `renderer_id`, also picks which output; otherwise a new project starts on Main.';
+COMMENT ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) IS 'Shows a project on a screen. With `renderer_id`, also picks which output; otherwise the screen keeps its output.';
 
 
 --
@@ -10916,5 +10917,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict qPSU6XL2e5RtdaSfTc9p7rATy1a3t7lxMLJ1346abExnGLjwDRrUC49q7iA4V3I
+\unrestrict Aw2dmPBDUaMhEo4IzLSNocl6KCkdIhzS4h3W1qUiES2oYa21I2Zsjp1cciaRJGa
 

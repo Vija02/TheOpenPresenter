@@ -4733,7 +4733,7 @@ type Mutation {
   ): SetEmailSubscriptionByTokenPayload
 
   """
-  Shows a project on a screen. With `renderer_id`, also picks which output; otherwise a new project starts on Main.
+  Shows a project on a screen. With `renderer_id`, also picks which output; otherwise the screen keeps its output.
   """
   setExistingProjectToScreen(
     """

@@ -18,6 +18,10 @@ import { toast } from "react-toastify";
 
 import { debounceSave, saveFailed } from "./organizationSave";
 
+// Numbered ones never synced, so stay in this project
+const isProjectOnly = (outputId: string) =>
+  outputId !== MAIN_OUTPUT_ID && /^\d+$/.test(outputId);
+
 export const useOutputs = () => {
   const data = useData();
   const mainState = usePluginData().mainState!;
@@ -41,13 +45,7 @@ export const useOutputs = () => {
     (outputId: string) =>
       debounceSave(`output:${outputId}`, async () => {
         const output = mainState.outputs?.[outputId];
-        // Numbered ones never synced, so stay in this project
-        if (
-          !output ||
-          (outputId !== MAIN_OUTPUT_ID && /^\d+$/.test(outputId))
-        ) {
-          return;
-        }
+        if (!output || isProjectOnly(outputId)) return;
         await saveOrganizationOutput({
           organizationId: orgId,
           key: outputId,
@@ -108,6 +106,10 @@ export const useOutputActions = () => {
 
   const deleteOutput = useCallback(
     async (outputId: string) => {
+      if (isProjectOnly(outputId)) {
+        delete writableOutputs()[outputId];
+        return;
+      }
       try {
         await deleteOrganizationOutput({
           organizationId: orgId,

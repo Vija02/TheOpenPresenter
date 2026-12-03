@@ -171,6 +171,10 @@ export const newOutputId = (): string => {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 };
 
+/** A screen's output, or Main once it's gone */
+export const shownOutputId = (outputs: Outputs, outputId: string) =>
+  outputs[outputId] ? outputId : MAIN_OUTPUT_ID;
+
 export const outputProgramId = (outputs: Outputs, outputId: string): string => {
   const output = outputs[outputId];
   if (!output) return outputId;

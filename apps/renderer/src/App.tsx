@@ -1,5 +1,5 @@
 import { desktop } from "@repo/desktop-bridge";
-import { outputProgramId } from "@repo/layout";
+import { outputProgramId, shownOutputId } from "@repo/layout";
 import { useReadOutputs } from "@repo/layout/react";
 import { detectWebPSupport } from "@repo/lib";
 import {
@@ -184,7 +184,9 @@ export const AppInner = ({
     renderer: data.renderer,
     outputs: data.outputs,
   });
-  const handleKeyPress = useHandleKeyPress(outputProgramId(outputs, outputId));
+  const handleKeyPress = useHandleKeyPress(
+    outputProgramId(outputs, shownOutputId(outputs, outputId)),
+  );
 
   return (
     <div
@@ -197,7 +199,7 @@ export const AppInner = ({
           <Body hostElementId={hostElementId} hostSpec={hostSpec} />
           {!hideFullscreenButton && (
             <OutputPresenceReporter
-              outputId={outputId}
+              outputId={shownOutputId(outputs, outputId)}
               virtualScreen={virtualScreen}
             />
           )}
@@ -211,7 +213,7 @@ export const AppInner = ({
           )}
           {!hideFullscreenButton && (
             <OutputPresenceReporter
-              outputId={outputId}
+              outputId={shownOutputId(outputs, outputId)}
               virtualScreen={virtualScreen}
             />
           )}

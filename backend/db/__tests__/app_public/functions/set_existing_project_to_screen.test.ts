@@ -9,7 +9,7 @@ import {
 } from "../../helpers";
 
 describe("set_existing_project_to_screen", () => {
-  it("picks the output, keeping it only for the same project", () =>
+  it("picks the output, keeping it across projects", () =>
     withRootDb(async (client) => {
       const [user] = await createUsers(client, 1);
       await becomeUser(client, user.id);
@@ -49,14 +49,14 @@ describe("set_existing_project_to_screen", () => {
       expect(await present(sunday.id)).toMatchObject({
         current_renderer_id: "2",
       });
-      // Another project's output 2 may be something else
+      // Output ids are organization-wide
       expect(await present(wednesday.id)).toMatchObject({
-        current_renderer_id: "1",
+        current_renderer_id: "2",
       });
       // Empty counts as not given
-      await present(wednesday.id, "2");
+      await present(wednesday.id, "3");
       expect(await present(wednesday.id, "")).toMatchObject({
-        current_renderer_id: "2",
+        current_renderer_id: "3",
       });
     }));
 });

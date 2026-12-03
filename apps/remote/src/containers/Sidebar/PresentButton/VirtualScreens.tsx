@@ -1,3 +1,4 @@
+import { shownOutputId } from "@repo/layout";
 import { usePluginMetaData } from "@repo/shared";
 import { Link } from "@repo/ui";
 import { cx } from "class-variance-authority";
@@ -59,8 +60,8 @@ export const VirtualScreens = ({ outputId }: { outputId: string }) => {
       )}
       {visible.map((screen) => {
         const isShowingThisProject = screen.currentProjectId === projectId;
-        const isShowingThisOutput =
-          isShowingThisProject && screen.currentRendererId === outputId;
+        const shown = shownOutputId(outputs, screen.currentRendererId);
+        const isShowingThisOutput = isShowingThisProject && shown === outputId;
         return (
           <div
             key={screen.id}
@@ -89,9 +90,7 @@ export const VirtualScreens = ({ outputId }: { outputId: string }) => {
                   {isShowingThisOutput
                     ? "Presenting here"
                     : isShowingThisProject
-                      ? outputs[screen.currentRendererId]
-                        ? `Showing ${nameOf(screen.currentRendererId)}`
-                        : "Showing another output"
+                      ? `Showing ${nameOf(shown)}`
                       : screen.currentProject
                         ? `Showing: ${screen.currentProject.name || "Untitled"}`
                         : "Idle"}

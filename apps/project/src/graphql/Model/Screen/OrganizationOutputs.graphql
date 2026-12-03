@@ -1,0 +1,10 @@
+query OrganizationOutputs($organizationId: UUID!) {
+  organizationOutputs(condition: { organizationId: $organizationId }) {
+    nodes {
+      organizationId
+      key
+      output
+      deletedAt
+    }
+  }
+}
