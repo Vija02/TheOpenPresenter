@@ -20,6 +20,7 @@ import {
   StyleSheet,
   Text,
   View,
+  findNodeHandle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, WebViewNavigation } from "react-native-webview";
@@ -35,10 +36,17 @@ import {
 } from "../lib/direct";
 import { useKeepAwakePreference } from "../lib/preferences";
 import { setLastOrgSlug, setLastProject } from "../lib/projects";
+import {
+  SCREEN_SHARE_MESSAGE,
+  ScreenShareHost,
+  createScreenShareHost,
+  screenShareSupported,
+} from "../lib/screenShare";
 import { getServerUrl } from "../lib/server";
 import { clearSession, restoreSession } from "../lib/session";
 import { colors } from "../lib/theme";
 import * as Iroh from "../modules/top-iroh";
+import { evaluateInWebView } from "../modules/top-webview";
 import { Button } from "./ui";
 
 const KEEP_AWAKE_TAG = "remote";
@@ -59,6 +67,7 @@ const injectedFor = (connection: "direct" | "cloud") => `
     platform: Platform.OS,
     version: Constants.expoConfig?.version ?? "",
     connection,
+    screenShare: screenShareSupported,
   })};
   (function () {
     // Newer Android WebViews also report the system bars, doubling the gap.
@@ -485,6 +494,20 @@ function RemoteFrame({
   const visibleRef = useRef(visible);
   visibleRef.current = visible;
 
+  const frameRef = useRef<View>(null);
+  const screenShare = useRef<ScreenShareHost | null>(null);
+  useEffect(() => {
+    const host = createScreenShareHost(async (msg) => {
+      const script = `window.__TOP_SCREEN_SHARE__ && window.__TOP_SCREEN_SHARE__.receive(${JSON.stringify(msg)}); true;`;
+      // injectJavaScript waits while the app is in the background
+      const tag = frameRef.current && findNodeHandle(frameRef.current);
+      if (tag && (await evaluateInWebView(tag, script))) return;
+      webRef.current?.injectJavaScript(script);
+    });
+    screenShare.current = host;
+    return () => host.dispose();
+  }, []);
+
   // The remote redirects from its first URL, so going back there would bounce
   useEffect(() => {
     const handlers = backHandlers.current;
@@ -565,6 +588,8 @@ function RemoteFrame({
 
   return (
     <View
+      ref={frameRef}
+      collapsable={false}
       style={visible ? styles.frame : [styles.frame, styles.hidden]}
       pointerEvents={visible ? "auto" : "none"}
       importantForAccessibility={visible ? "auto" : "no-hide-descendants"}
@@ -602,9 +627,14 @@ function RemoteFrame({
         }}
         onMessage={(e) => {
           try {
-            if (JSON.parse(e.nativeEvent.data)?.type === "top-ready") onReady();
+            const msg = JSON.parse(e.nativeEvent.data);
+            if (msg?.type === "top-ready") onReady();
+            else if (msg?.type === SCREEN_SHARE_MESSAGE)
+              screenShare.current?.handle(msg);
           } catch {}
         }}
+        // A reloaded page can't stop its old share
+        onLoadStart={() => screenShare.current?.dispose()}
         onLoadEnd={onLoaded}
         onLoadProgress={(e) => e.nativeEvent.progress >= 1 && onLoaded()}
         onError={(e) =>
