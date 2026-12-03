@@ -19,7 +19,7 @@ Android and iOS app for controlling presentations from a phone. It's a native sh
 2. **Stays signed in** (`lib/session.ts`). The session lives in the platform cookie store, so the WebView shares it, and a copy is kept in the keychain/keystore. If the OS clears the cookies, the copy is put back on launch. The app only signs out when you tap Sign out or the server rejects the session.
 3. **Projects** (`app/projects.tsx`)
    - "Coming up" first (soonest first), then past and undated projects.
-   - Search, pull to refresh, and an org switcher.
+   - Category filter (remembered per org), pull to refresh, and an org switcher.
    - Remembers your last org, and shows a "Continue" card for the last project you opened.
 4. **Remote** (`app/remote/[org]/[project].tsx`): a WebView of `/app/:org/:project`.
    - Links back to the dashboard (`/o/...`) return to the native list.

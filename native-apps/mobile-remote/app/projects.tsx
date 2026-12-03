@@ -8,10 +8,10 @@ import {
   Modal,
   Pressable,
   RefreshControl,
+  ScrollView,
   SectionList,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -21,16 +21,20 @@ import { Button, Notice } from "../components/ui";
 import { setAnalyticsOrganization } from "../lib/analytics";
 import { fetchCurrentUser, openWebsiteSignedIn } from "../lib/auth";
 import {
+  ALL_CATEGORIES,
   LastProject,
   Project,
+  UNCATEGORIZED,
   fetchProjects,
   formatTime,
+  getCategoryFilter,
   getLastOrgSlug,
   getLastProject,
   groupProjects,
   projectDate,
   projectTitle,
   relativeDay,
+  setCategoryFilter,
   setLastOrgSlug,
 } from "../lib/projects";
 import { getServerUrl } from "../lib/server";
@@ -93,26 +97,74 @@ export default function Projects() {
     }, [orgSlug]),
   );
 
-  const [search, setSearch] = useState("");
   const [orgPickerOpen, setOrgPickerOpen] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
-  const sections = useMemo(() => {
-    const all = projectsQuery.data?.projects.nodes ?? [];
-    const q = search.trim().toLowerCase();
-    const filtered = q
-      ? all.filter(
-          (p) =>
-            projectTitle(p).toLowerCase().includes(q) ||
-            p.category?.name.toLowerCase().includes(q),
-        )
-      : all;
-    return groupProjects(filtered);
-  }, [projectsQuery.data, search]);
+  const [storedFilter, setStoredFilter] = useState<{
+    orgSlug: string;
+    value: string;
+  } | null>(null);
+  useEffect(() => {
+    if (!orgSlug) return;
+    getCategoryFilter(orgSlug).then((value) =>
+      setStoredFilter({ orgSlug, value: value ?? ALL_CATEGORIES }),
+    );
+  }, [orgSlug]);
+
+  const categories = useMemo(
+    () => projectsQuery.data?.categories.nodes ?? [],
+    [projectsQuery.data],
+  );
+  const allProjects = useMemo(
+    () => projectsQuery.data?.projects.nodes ?? [],
+    [projectsQuery.data],
+  );
+  const hasUncategorized = allProjects.some((p) => !p.category);
+  const filterOptions = useMemo(() => {
+    if (!categories.length) return [];
+    const uncategorizedLabel = categories.some(
+      (c) => c.name.toLowerCase() === "other",
+    )
+      ? "Uncategorized"
+      : "Other";
+    return [
+      { id: ALL_CATEGORIES, name: "All" },
+      ...categories.map((c) => ({ id: c.id, name: c.name })),
+      ...(hasUncategorized
+        ? [{ id: UNCATEGORIZED, name: uncategorizedLabel }]
+        : []),
+    ];
+  }, [categories, hasUncategorized]);
+
+  // A remembered category that's since been deleted falls back to All
+  const filter =
+    storedFilter?.orgSlug === orgSlug &&
+    filterOptions.some((o) => o.id === storedFilter.value)
+      ? storedFilter.value
+      : ALL_CATEGORIES;
+
+  const selectFilter = (value: string) => {
+    if (!orgSlug) return;
+    setStoredFilter({ orgSlug, value });
+    setCategoryFilter(orgSlug, value);
+  };
+
+  const filteredProjects = useMemo(
+    () =>
+      filter === ALL_CATEGORIES
+        ? allProjects
+        : allProjects.filter((p) =>
+            filter === UNCATEGORIZED ? !p.category : p.category?.id === filter,
+          ),
+    [allProjects, filter],
+  );
+  const sections = useMemo(
+    () => groupProjects(filteredProjects),
+    [filteredProjects],
+  );
 
   const continueProject = useMemo(() => {
-    if (search || !lastProject || lastProject.orgSlug !== orgSlug)
-      return undefined;
+    if (!lastProject || lastProject.orgSlug !== orgSlug) return undefined;
     if (Date.now() - lastProject.openedAt > CONTINUE_FOR_MS) return undefined;
     // Already first under "Coming up"
     if (
@@ -121,10 +173,8 @@ export default function Projects() {
     ) {
       return undefined;
     }
-    return projectsQuery.data?.projects.nodes.find(
-      (p) => p.slug === lastProject.projectSlug,
-    );
-  }, [search, lastProject, orgSlug, sections, projectsQuery.data]);
+    return filteredProjects.find((p) => p.slug === lastProject.projectSlug);
+  }, [lastProject, orgSlug, sections, filteredProjects]);
 
   const openProject = (p: Project) => {
     router.push({
@@ -135,7 +185,6 @@ export default function Projects() {
 
   const selectOrg = (slug: string) => {
     setOrgPickerOpen(false);
-    setSearch("");
     setOrgSlug(slug);
     setLastOrgSlug(slug);
   };
@@ -204,8 +253,6 @@ export default function Projects() {
           sections={sections}
           keyExtractor={(p) => p.id}
           stickySectionHeadersEnabled={false}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
           // Room to scroll the last row clear of the + button
           contentContainerStyle={{ paddingBottom: insets.bottom + 96 }}
           refreshControl={
@@ -213,19 +260,25 @@ export default function Projects() {
           }
           ListHeaderComponent={
             <View style={styles.listHeader}>
-              <View style={styles.search}>
-                <Ionicons name="search" size={18} color={colors.textMuted} />
-                <TextInput
-                  value={search}
-                  onChangeText={setSearch}
-                  placeholder="Search projects"
-                  placeholderTextColor={colors.textFaint}
-                  style={styles.searchInput}
-                  autoCorrect={false}
-                  clearButtonMode="while-editing"
-                  returnKeyType="search"
-                />
-              </View>
+              {filterOptions.length ? (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  // Let the pills scroll edge to edge
+                  style={styles.filterScroll}
+                  contentContainerStyle={styles.filters}
+                  accessibilityRole="radiogroup"
+                >
+                  {filterOptions.map((o) => (
+                    <FilterPill
+                      key={o.id}
+                      label={o.name}
+                      selected={filter === o.id}
+                      onPress={() => selectFilter(o.id)}
+                    />
+                  ))}
+                </ScrollView>
+              ) : null}
               {continueProject ? (
                 <Pressable
                   onPress={() => openProject(continueProject)}
@@ -260,13 +313,11 @@ export default function Projects() {
           ListEmptyComponent={
             <View style={{ padding: 24, gap: 12, alignItems: "center" }}>
               <Text style={styles.emptyTitle}>
-                {search ? "No matching projects" : "No projects yet"}
+                {filter !== ALL_CATEGORIES
+                  ? "No projects in this category"
+                  : "No projects yet"}
               </Text>
-              {!search ? (
-                <>
-                  <Text style={styles.emptyText}>Tap + to create one.</Text>
-                </>
-              ) : null}
+              <Text style={styles.emptyText}>Tap + to create one.</Text>
             </View>
           }
         />
@@ -290,7 +341,14 @@ export default function Projects() {
             visible={createOpen}
             onClose={() => setCreateOpen(false)}
             organizationId={projectsQuery.data.id}
-            categories={projectsQuery.data.categories.nodes}
+            categories={categories}
+            initialCategoryId={
+              filter === ALL_CATEGORIES
+                ? undefined
+                : filter === UNCATEGORIZED
+                  ? null
+                  : filter
+            }
             onCreated={({ slug, title }) => {
               setCreateOpen(false);
               projectsQuery.refetch();
@@ -336,6 +394,33 @@ export default function Projects() {
         </Pressable>
       </Modal>
     </View>
+  );
+}
+
+function FilterPill({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+      style={({ pressed }) => [
+        styles.pill,
+        selected && styles.pillSelected,
+        pressed && !selected && { backgroundColor: colors.surfaceAlt },
+      ]}
+    >
+      <Text style={[styles.pillText, selected && styles.pillTextSelected]}>
+        {label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -412,17 +497,19 @@ const styles = StyleSheet.create({
   iconButton: { padding: 6 },
   center: { flex: 1, alignItems: "center", justifyContent: "center" },
   listHeader: { padding: 16, paddingBottom: 4, gap: 12 },
-  search: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: colors.white,
+  filterScroll: { marginHorizontal: -16 },
+  filters: { gap: 8, paddingHorizontal: 16 },
+  pill: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: radius.md,
     borderWidth: 1,
     borderColor: colors.stroke,
-    paddingHorizontal: 12,
+    backgroundColor: colors.white,
   },
-  searchInput: { flex: 1, minHeight: 44, fontSize: 16, color: colors.text },
+  pillSelected: { backgroundColor: colors.fill, borderColor: colors.fill },
+  pillText: { fontSize: 15, color: colors.text },
+  pillTextSelected: { color: colors.white, fontWeight: "600" },
   continueCard: {
     flexDirection: "row",
     alignItems: "center",

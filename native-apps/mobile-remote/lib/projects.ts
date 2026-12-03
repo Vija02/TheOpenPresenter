@@ -264,5 +264,22 @@ export async function getLastProject(): Promise<LastProject | null> {
 export const setLastProject = (p: LastProject) =>
   AsyncStorage.setItem(LAST_PROJECT_KEY, JSON.stringify(p)).catch(() => {});
 
-export const clearRemembered = () =>
-  AsyncStorage.multiRemove([LAST_ORG_KEY, LAST_PROJECT_KEY]).catch(() => {});
+export const ALL_CATEGORIES = "all";
+export const UNCATEGORIZED = "none";
+const CATEGORY_FILTER_PREFIX = "categoryFilter.";
+
+export const getCategoryFilter = (orgSlug: string) =>
+  AsyncStorage.getItem(CATEGORY_FILTER_PREFIX + orgSlug).catch(() => null);
+export const setCategoryFilter = (orgSlug: string, filter: string) =>
+  AsyncStorage.setItem(CATEGORY_FILTER_PREFIX + orgSlug, filter).catch(
+    () => {},
+  );
+
+export async function clearRemembered() {
+  const keys = await AsyncStorage.getAllKeys().catch(() => []);
+  await AsyncStorage.multiRemove([
+    LAST_ORG_KEY,
+    LAST_PROJECT_KEY,
+    ...keys.filter((k) => k.startsWith(CATEGORY_FILTER_PREFIX)),
+  ]).catch(() => {});
+}

@@ -62,6 +62,7 @@ type Props = {
   onClose: () => void;
   organizationId: string;
   categories: Category[];
+  initialCategoryId?: string | null;
   onCreated: (project: { slug: string; title: string }) => void;
 };
 
@@ -70,6 +71,7 @@ export default function CreateProjectSheet({
   onClose,
   organizationId,
   categories,
+  initialCategoryId,
   onCreated,
 }: Props) {
   const insets = useSafeAreaInsets();
@@ -111,14 +113,18 @@ export default function CreateProjectSheet({
     setTime(next ? (picked?.startTime ?? null) : null);
   };
 
-  // Start fresh, on the default category, each time it opens
+  // Start fresh each time it opens
   useEffect(() => {
     if (!visible) return;
     setName("");
     setError(null);
     setIosPicker(null);
     dateTouched.current = false;
-    pickCategory(categories.find((c) => c.isDefault)?.id ?? NONE);
+    pickCategory(
+      initialCategoryId === undefined
+        ? (categories.find((c) => c.isDefault)?.id ?? NONE)
+        : (initialCategoryId ?? NONE),
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
