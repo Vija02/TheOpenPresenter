@@ -5,6 +5,7 @@
     "version": "1.0.0",
     "owner": "vija02",
     "scheme": "theopenpresenter-mobile",
+    "platforms": ["ios", "android"],
     "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
