@@ -33,8 +33,15 @@ async function createAutoLoginUser(
     const {
       rows: [org],
     } = await client.query<{ id: string }>(
-      `insert into app_public.organizations (slug, name, organization_type) values ($1, $2, $3) returning id`,
-      ["local", "Local", "church"],
+      `insert into app_public.organizations (slug, name, organization_type, time_zone)
+        values ($1, $2, $3, coalesce((select name from pg_timezone_names where name = $4), 'UTC'))
+        returning id`,
+      [
+        "local",
+        "Local",
+        "church",
+        Intl.DateTimeFormat().resolvedOptions().timeZone,
+      ],
     );
     await client.query(
       `insert into app_public.organization_memberships (organization_id, user_id, is_owner, is_billing_contact)

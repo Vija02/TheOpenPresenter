@@ -10,7 +10,7 @@ import {
   useOrganizationBySlugQuery,
   useSharedQuery,
 } from "@repo/graphql";
-import { extractError, getCodeFromError } from "@repo/lib";
+import { browserTimeZone, extractError, getCodeFromError } from "@repo/lib";
 import { captureEvent } from "@repo/observability/initAnalytics";
 import {
   Accordion,
@@ -72,6 +72,7 @@ const CreateOrganizationPage = () => {
           slug,
           organizationType,
           isPublic,
+          timeZone: browserTimeZone(),
         });
         const organization = data?.createOrganization?.organization;
         if (organization) {

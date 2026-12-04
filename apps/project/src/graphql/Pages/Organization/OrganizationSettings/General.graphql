@@ -12,5 +12,6 @@ fragment OrganizationSettingsGeneralInfo on Query {
     isPublic
     organizationType
     experimentalFeaturesEnabled
+    timeZone
   }
 }

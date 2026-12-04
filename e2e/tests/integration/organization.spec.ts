@@ -70,4 +70,18 @@ test.describe("OrganizationPage", () => {
 
     await expect(page.getByText("Test Project Name")).not.toBeInViewport();
   });
+
+  test("can set the time zone", async ({ page, loginDefault }) => {
+    await loginDefault();
+    await page.goto(`/o/${ORG_SLUG}/settings/general`);
+
+    const timeZone = page.getByLabel("Time zone");
+    await timeZone.fill("Jakarta");
+    await page.getByRole("option", { name: /Asia\/Jakarta/ }).click();
+    await page.getByRole("button", { name: "Update organization" }).click();
+    await expect(page.getByText("Organization updated")).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText(/Asia\/Jakarta/)).toBeVisible();
+  });
 });

@@ -9,6 +9,7 @@ mutation CreateOrganization(
   $slug: String!
   $organizationType: OrganizationType
   $isPublic: Boolean
+  $timeZone: String
 ) {
   createOrganization(
     input: {
@@ -16,6 +17,7 @@ mutation CreateOrganization(
       slug: $slug
       organizationType: $organizationType
       isPublic: $isPublic
+      timeZone: $timeZone
     }
   ) {
     organization {

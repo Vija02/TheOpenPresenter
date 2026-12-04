@@ -9,6 +9,7 @@ import {
 } from "@repo/graphql";
 import {
   OrganizationKind,
+  browserTimeZone,
   extractError,
   getCodeFromError,
   titleCaseOrganizationName,
@@ -111,6 +112,7 @@ export const ChurchStep = ({
         slug,
         organizationType,
         isPublic,
+        timeZone: browserTimeZone(),
       });
       const organization = data?.createOrganization?.organization;
       if (!organization) {
