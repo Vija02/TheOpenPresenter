@@ -8,6 +8,19 @@ const fs = require("fs");
 const path = require("path");
 
 function withScreenShare(config) {
+  // Set directly, not in a mod, so @bacons/apple-targets sees the App Group
+  const bundleId = config.ios.bundleIdentifier;
+  const appGroup = `group.${bundleId}`;
+  config.ios.entitlements = {
+    ...config.ios.entitlements,
+    "com.apple.security.application-groups": [appGroup],
+  };
+  // Read by react-native-webrtc to open the picker on targets/broadcast
+  config.ios.infoPlist = {
+    ...config.ios.infoPlist,
+    RTCScreenSharingExtension: `${bundleId}.broadcast`,
+  };
+
   config = AndroidConfig.Permissions.withPermissions(config, [
     "android.permission.FOREGROUND_SERVICE",
     "android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION",

@@ -13,6 +13,7 @@
     "dev": "concurrently \"pkgroll --watch\" \"vite build --watch\""
   },
   "dependencies": {
+    "@noble/hashes": "^1.8.0",
     "@r2wc/react-to-web-component": "^2.0.3",
     "@repo/base-plugin": "*",
     "@repo/observability": "*",
@@ -24,6 +25,7 @@
     "react-icons": "^5.4.0",
     "valtio": "^2.1.2",
     "valtio-yjs": "^0.6.0",
+    "y-protocols": "^1.0.6",
     "yjs": "13.6.26"
   },
   "devDependencies": {

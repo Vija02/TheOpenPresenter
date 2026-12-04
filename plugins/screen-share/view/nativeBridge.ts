@@ -5,7 +5,8 @@ import { SdpInit } from "./signaling";
 const MESSAGE_TYPE = "top-screen-share";
 
 type NativeWindow = Window & {
-  __TOP_NATIVE_APP__?: { screenShare?: boolean };
+  // "extension": iOS, where a broadcast extension sends the video itself
+  __TOP_NATIVE_APP__?: { screenShare?: boolean | "extension" };
   ReactNativeWebView?: { postMessage: (data: string) => void };
   __TOP_SCREEN_SHARE__?: { receive: (msg: any) => void };
 };
@@ -15,6 +16,9 @@ const win =
 
 export const isNativeScreenShareAvailable = () =>
   !!win?.__TOP_NATIVE_APP__?.screenShare && !!win.ReactNativeWebView;
+
+export const isNativeExtensionShare = () =>
+  win?.__TOP_NATIVE_APP__?.screenShare === "extension";
 
 type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
 type PcListener = (msg: any) => void;
@@ -59,6 +63,14 @@ export const startNativeCapture = (onEnded: () => void) => {
   endedListener = onEnded;
   return call("start");
 };
+
+// The share starts once the extension first reaches the server
+export const startExtensionShare = (args: {
+  pluginId: string;
+  sessionId: string;
+  token: string;
+  iceServers: RTCIceServer[];
+}) => call("extension.start", args);
 
 export const stopNativeCapture = () => {
   endedListener = null;

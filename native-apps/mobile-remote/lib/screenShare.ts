@@ -1,17 +1,32 @@
+import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
-import type {
+import {
   MediaStream,
-  RTCPeerConnection as RTCPeerConnectionType,
+  RTCIceCandidate,
+  RTCPeerConnection,
+  RTCSessionDescription,
+  mediaDevices,
 } from "react-native-webrtc";
 
 // WebViews can't capture the screen. Page side: plugins/screen-share/view/nativeBridge.ts
 
 export const SCREEN_SHARE_MESSAGE = "top-screen-share";
-export const screenShareSupported = Platform.OS === "android";
+// iOS suspends the app in the background, so there a broadcast extension
+// (targets/broadcast) sends the video and signals through the server itself
+export const screenShareMode: boolean | "extension" =
+  Platform.OS === "android"
+    ? true
+    : Platform.OS === "ios"
+      ? "extension"
+      : false;
 
-// Not linked on iOS
-const webrtc = () =>
-  require("react-native-webrtc") as typeof import("react-native-webrtc");
+const writeExtensionConfig = (config: object) => {
+  const container = Object.values(Paths.appleSharedContainers)[0];
+  if (!container) throw new Error("No App Group");
+  const file = new File(container, "screen-share.json");
+  if (!file.exists) file.create();
+  file.write(JSON.stringify(config));
+};
 
 type Request = {
   type: typeof SCREEN_SHARE_MESSAGE;
@@ -28,9 +43,11 @@ export type ScreenShareHost = {
 
 export function createScreenShareHost(
   send: (msg: object) => void,
+  serverUrl: string,
+  showBroadcastPicker: () => void,
 ): ScreenShareHost {
   let stream: MediaStream | null = null;
-  const pcs = new Map<string, RTCPeerConnectionType>();
+  const pcs = new Map<string, RTCPeerConnection>();
 
   const closeAll = () => {
     pcs.forEach((pc) => pc.close());
@@ -51,11 +68,25 @@ export function createScreenShareHost(
 
   const run = async (msg: Request): Promise<unknown> => {
     switch (msg.op) {
+      case "extension.start": {
+        if (screenShareMode !== "extension") throw new Error("unsupported");
+        // The app's server, not the page's: a direct Studio link runs through
+        // this app, which iOS suspends
+        writeExtensionConfig({
+          serverUrl,
+          pluginId: msg.pluginId,
+          sessionId: msg.sessionId,
+          token: msg.token,
+          iceServers: msg.iceServers,
+        });
+        showBroadcastPicker();
+        return null;
+      }
       case "start": {
-        if (!screenShareSupported) throw new Error("unsupported");
+        if (screenShareMode !== true) throw new Error("unsupported");
         stop();
         try {
-          stream = await webrtc().mediaDevices.getDisplayMedia({});
+          stream = await mediaDevices.getDisplayMedia({});
         } catch (e: any) {
           // A declined prompt rejects with "NotAllowedError"
           const reason = `${e?.name ?? ""} ${e?.message ?? ""}`;
@@ -79,7 +110,6 @@ export function createScreenShareHost(
         return null;
       case "pc.create": {
         if (!stream) throw new Error("Not sharing");
-        const { RTCPeerConnection } = webrtc();
         const pcId = msg.pcId!;
         pcs.get(pcId)?.close();
         const pc = new RTCPeerConnection({ iceServers: msg.iceServers ?? [] });
@@ -115,14 +145,12 @@ export function createScreenShareHost(
         return { type: offer.type, sdp: offer.sdp };
       }
       case "pc.answer": {
-        const { RTCSessionDescription } = webrtc();
         await getPc(msg.pcId).setRemoteDescription(
           new RTCSessionDescription(msg.desc),
         );
         return null;
       }
       case "pc.candidate": {
-        const { RTCIceCandidate } = webrtc();
         await getPc(msg.pcId).addIceCandidate(
           new RTCIceCandidate(msg.candidate),
         );

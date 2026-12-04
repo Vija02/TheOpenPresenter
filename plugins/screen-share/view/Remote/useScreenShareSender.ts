@@ -1,3 +1,5 @@
+import { sha256 } from "@noble/hashes/sha2";
+import { bytesToHex, randomBytes } from "@noble/hashes/utils";
 import { isScreenRenderer } from "@repo/base-plugin/client";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -5,7 +7,9 @@ import { useIceServers } from "../iceServers";
 import {
   createBrowserPC,
   createNativePC,
+  isNativeExtensionShare,
   isNativeScreenShareAvailable,
+  startExtensionShare,
   startNativeCapture,
   stopNativeCapture,
 } from "../nativeBridge";
@@ -33,6 +37,25 @@ const isDisplayMediaSupported =
 // The phone app's WebView has no getDisplayMedia, so it captures natively
 const isNative = !isDisplayMediaSupported && isNativeScreenShareAvailable();
 const isSupported = isDisplayMediaSupported || isNative;
+const isExtension = isNative && isNativeExtensionShare();
+
+// Extension shares this page started. Kept across reloads, which iOS does to
+// backgrounded web views.
+const STARTS_KEY = "top.screenShare.extensionStarts";
+const extensionStarts: Record<string, string> = (() => {
+  try {
+    return JSON.parse(sessionStorage.getItem(STARTS_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+})();
+const saveExtensionStarts = () => {
+  try {
+    sessionStorage.setItem(STARTS_KEY, JSON.stringify(extensionStarts));
+  } catch {
+    // Private mode
+  }
+};
 
 export const useScreenShareSender = () => {
   const pluginApi = usePluginAPI();
@@ -47,6 +70,9 @@ export const useScreenShareSender = () => {
   const sharerAwarenessUserId = pluginApi.scene.useData(
     (x) => x.pluginData.sharerAwarenessUserId,
   );
+  const extensionSessionId = pluginApi.scene.useData(
+    (x) => x.pluginData.extensionShare?.sessionId ?? null,
+  );
 
   const iceServersQuery = useIceServers();
 
@@ -54,8 +80,15 @@ export const useScreenShareSender = () => {
   const [viewerStates, setViewerStates] = useState<ViewerState[]>([]);
   const [captureError, setCaptureError] = useState<string | null>(null);
 
-  const isSharer = isSharing && sharerAwarenessUserId === currentUserId;
-  const sharedByOther = isSharing && sharerAwarenessUserId !== currentUserId;
+  const ownsExtensionShare =
+    !!extensionSessionId && extensionStarts[pluginId] === extensionSessionId;
+  const extensionLive = isSharing && sessionId === extensionSessionId;
+  const isSharer =
+    isSharing &&
+    (sharerAwarenessUserId === currentUserId ||
+      (ownsExtensionShare && extensionLive));
+  const sharedByOther = isSharing && !isSharer;
+  const extensionPending = ownsExtensionShare && !extensionLive;
 
   const publish = useCallback(() => {
     const session = senderSessions[pluginId];
@@ -96,13 +129,26 @@ export const useScreenShareSender = () => {
 
   const stopShare = useCallback(() => {
     localTeardown();
+    const pd = mutableSceneData.pluginData;
     // Clear the shared state only if we still own it
-    if (mutableSceneData.pluginData.sharerAwarenessUserId === currentUserId) {
-      mutableSceneData.pluginData.isSharing = false;
-      mutableSceneData.pluginData.sharerAwarenessUserId = null;
-      mutableSceneData.pluginData.sessionId = null;
+    if (pd.sharerAwarenessUserId === currentUserId) {
+      pd.isSharing = false;
+      pd.sharerAwarenessUserId = null;
+      pd.sessionId = null;
     }
-  }, [localTeardown, mutableSceneData, currentUserId]);
+    // The server ends the extension's broadcast once this is gone
+    const ext = pd.extensionShare;
+    if (ext && extensionStarts[pluginId] === ext.sessionId) {
+      pd.extensionShare = null;
+      if (pd.sessionId === ext.sessionId) {
+        pd.isSharing = false;
+        pd.sharerAwarenessUserId = null;
+        pd.sessionId = null;
+      }
+    }
+    delete extensionStarts[pluginId];
+    saveExtensionStarts();
+  }, [localTeardown, mutableSceneData, currentUserId, pluginId]);
 
   const stopShareRef = useRef(stopShare);
   stopShareRef.current = stopShare;
@@ -113,6 +159,7 @@ export const useScreenShareSender = () => {
     mutableSceneData.pluginData.isSharing = false;
     mutableSceneData.pluginData.sharerAwarenessUserId = null;
     mutableSceneData.pluginData.sessionId = null;
+    mutableSceneData.pluginData.extensionShare = null;
   }, [localTeardown, mutableSceneData]);
 
   const startShare = useCallback(async () => {
@@ -123,6 +170,32 @@ export const useScreenShareSender = () => {
       );
       return;
     }
+    if (isExtension) {
+      const iceServers = iceServersQuery.data;
+      if (!iceServers) return;
+      if (senderSessions[pluginId]) localTeardown();
+      const extSessionId = randomSessionId();
+      const token = bytesToHex(randomBytes(32));
+      extensionStarts[pluginId] = extSessionId;
+      saveExtensionStarts();
+      mutableSceneData.pluginData.extensionShare = {
+        sessionId: extSessionId,
+        tokenHash: bytesToHex(sha256(token)),
+      };
+      try {
+        await startExtensionShare({
+          pluginId,
+          sessionId: extSessionId,
+          token,
+          iceServers: iceServers as RTCIceServer[],
+        });
+      } catch {
+        stopShareRef.current();
+        setCaptureError("Could not start screen capture.");
+      }
+      return;
+    }
+
     let stream: MediaStream | null = null;
     try {
       if (isNative) {
@@ -172,6 +245,7 @@ export const useScreenShareSender = () => {
     mutableSceneData.pluginData.isSharing = true;
     mutableSceneData.pluginData.sharerAwarenessUserId = currentUserId;
     mutableSceneData.pluginData.sessionId = newSessionId;
+    mutableSceneData.pluginData.extensionShare = null;
   }, [
     currentUserId,
     mutableSceneData,
@@ -179,6 +253,7 @@ export const useScreenShareSender = () => {
     publish,
     stopShare,
     localTeardown,
+    iceServersQuery.data,
   ]);
 
   // We hold a capture but are no longer the active sharer (overridden, session
@@ -338,6 +413,7 @@ export const useScreenShareSender = () => {
     iceLoading: iceServersQuery.isLoading,
     isSupported,
     isNative,
+    extensionPending,
     startShare,
     stopShare,
     stopSharedScreen,

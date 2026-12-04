@@ -2,6 +2,7 @@ import {
   AwarenessContext,
   ObjectToTypedMap,
   Plugin,
+  PluginContext,
   RegisterOnRendererDataCreated,
   ServerPluginApi,
 } from "@repo/base-plugin/server";
@@ -15,6 +16,7 @@ import {
   remoteWebComponentTag,
   rendererWebComponentTag,
 } from "./consts";
+import { extensionRoute, registerInstance } from "./extensionShare";
 import { sample } from "./sample";
 import { IceServer, PluginBaseData, PluginRendererData } from "./types";
 
@@ -61,6 +63,9 @@ export const init = (serverPluginApi: ServerPluginApi) => {
       res.json(buildIceServers());
     },
   );
+  serverPluginApi.registerPrivateRoute(pluginName, "extension", (req, res) => {
+    extensionRoute(req, res);
+  });
 };
 
 const onPluginDataCreated = (
@@ -70,12 +75,14 @@ const onPluginDataCreated = (
   pluginData?.set("isSharing", false);
   pluginData?.set("sharerAwarenessUserId", null);
   pluginData?.set("sessionId", null);
+  pluginData?.set("extensionShare", null);
 
   return {};
 };
 
 const onPluginDataLoaded = (
   pluginInfo: ObjectToTypedMap<Plugin<PluginBaseData>>,
+  pluginContext: PluginContext,
 ) => {
   const logger = rawLogger.child({
     plugin: pluginInfo.get("plugin"),
@@ -114,8 +121,16 @@ const onPluginDataLoaded = (
   handleCurrentData();
   pluginInfo.doc?.awareness.on("change", handleCurrentData);
 
+  const unregister = pluginInfo.doc
+    ? registerInstance(pluginContext.pluginId, {
+        data,
+        awareness: pluginInfo.doc.awareness,
+      })
+    : () => {};
+
   return {
     dispose: () => {
+      unregister();
       unbind();
       pluginInfo.doc?.awareness.off("change", handleCurrentData);
     },
