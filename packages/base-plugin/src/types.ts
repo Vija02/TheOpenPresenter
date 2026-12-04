@@ -120,7 +120,8 @@ export type OutputPresence = {
   windowId: string;
   deviceId: string;
   outputId: string;
-  where: "studio" | "window" | "tab" | "here" | "virtual";
+  /** "tv": over AirPlay or a cable */
+  where: "studio" | "window" | "tab" | "here" | "virtual" | "tv";
   fullscreen: boolean;
   screenName: string | null;
   /** From displayKey() */

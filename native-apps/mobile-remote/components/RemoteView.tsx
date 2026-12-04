@@ -36,6 +36,16 @@ import {
   isDirectHealthy,
   releaseDirect,
 } from "../lib/direct";
+import {
+  EXTERNAL_DISPLAY_MESSAGE,
+  ExternalDisplayPageState,
+  MAIN_OUTPUT_ID,
+  externalDisplaySupported,
+  pushStateScript,
+  renderBaseFor,
+  useExternalDisplay,
+  withRenderer,
+} from "../lib/externalDisplay";
 import { useKeepAwakePreference } from "../lib/preferences";
 import { setLastOrgSlug, setLastProject } from "../lib/projects";
 import {
@@ -47,11 +57,18 @@ import {
 import { getServerUrl } from "../lib/server";
 import { clearSession, restoreSession } from "../lib/session";
 import { colors } from "../lib/theme";
+import {
+  hideExternalDisplay,
+  showOnExternalDisplay,
+} from "../modules/top-external-display";
 import * as Iroh from "../modules/top-iroh";
 import { evaluateInWebView } from "../modules/top-webview";
 import { Button } from "./ui";
 
 const KEEP_AWAKE_TAG = "remote";
+const TV_KEEP_AWAKE_TAG = "tv";
+
+const USER_AGENT_SUFFIX = `TheOpenPresenterMobile/${Constants.expoConfig?.version ?? "1"}`;
 
 const DIRECT_HEAD_START_MS = 1500;
 const HEALTH_EVERY_MS = 4000;
@@ -70,6 +87,7 @@ const injectedFor = (connection: "direct" | "cloud") => `
     version: Constants.expoConfig?.version ?? "",
     connection,
     screenShare: screenShareMode,
+    externalDisplay: externalDisplaySupported,
   })};
   (function () {
     // Newer Android WebViews also report the system bars, doubling the gap.
@@ -161,6 +179,60 @@ export default function RemoteView({ path, remember, direct }: Props) {
       deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
     };
   }, [keepAwake]);
+
+  // A TV on AirPlay (or a cable) shows the main output until told otherwise
+  const display = useExternalDisplay();
+  const [tvOutput, setTvOutput] = useState<string | null>(MAIN_OUTPUT_ID);
+  const [tvBase, setTvBase] = useState<string | null>(null);
+  const connected = !!display;
+
+  useEffect(() => {
+    if (!connected) setTvOutput(MAIN_OUTPUT_ID);
+  }, [connected]);
+
+  // The active copy may have moved between the cloud and a Studio
+  useEffect(() => {
+    if (active) setTvBase(renderBaseFor(active.url));
+  }, [active]);
+
+  const tvUrl =
+    display && tvOutput && tvBase
+      ? withRenderer(tvBase, tvOutput, display.name)
+      : null;
+  const tvShowing = !!display?.showing;
+  const tvId = display?.id;
+  useEffect(() => {
+    if (tvUrl && tvId) showOnExternalDisplay(tvId, tvUrl, USER_AGENT_SUFFIX);
+    else if (tvShowing) hideExternalDisplay();
+  }, [tvUrl, tvId, tvShowing]);
+
+  useEffect(() => () => void hideExternalDisplay(), []);
+
+  // Locking the phone would stop AirPlay
+  useEffect(() => {
+    if (!tvShowing) return;
+    activateKeepAwakeAsync(TV_KEEP_AWAKE_TAG).catch(() => {});
+    return () => {
+      deactivateKeepAwake(TV_KEEP_AWAKE_TAG).catch(() => {});
+    };
+  }, [tvShowing]);
+
+  const tvState: ExternalDisplayPageState = {
+    display: display ? { name: display.name, kind: display.kind } : null,
+    outputId: tvShowing ? tvOutput : null,
+  };
+  const tvStateScript = pushStateScript(tvState);
+
+  const onTvMessage = useCallback(
+    (msg: { action?: string; outputId?: unknown }) => {
+      if (msg.action === "show" && typeof msg.outputId === "string") {
+        setTvOutput(msg.outputId);
+      } else if (msg.action === "stop") {
+        setTvOutput(null);
+      }
+    },
+    [],
+  );
 
   const leave = useCallback(() => {
     if (leaving.current) return;
@@ -424,8 +496,13 @@ export default function RemoteView({ path, remember, direct }: Props) {
             leave={leave}
             signedOut={signedOut}
             onLocation={(url) => {
-              if (slot.id === activeRef.current?.id) location.current = url;
+              if (slot.id !== activeRef.current?.id) return;
+              location.current = url;
+              const base = renderBaseFor(url);
+              if (base) setTvBase(base);
             }}
+            tvStateScript={tvStateScript}
+            onTvMessage={onTvMessage}
             onLoaded={() => {
               if (slot.id === activeRef.current?.id) setFirstLoadDone(true);
             }}
@@ -478,6 +555,8 @@ type FrameProps = {
   onLoaded: () => void;
   onReady: () => void;
   onFailed: (message: string) => void;
+  tvStateScript: string;
+  onTvMessage: (msg: { action?: string; outputId?: unknown }) => void;
 };
 
 function RemoteFrame({
@@ -490,6 +569,8 @@ function RemoteFrame({
   onLoaded,
   onReady,
   onFailed,
+  tvStateScript,
+  onTvMessage,
 }: FrameProps) {
   const webRef = useRef<WebView>(null);
   const history = useRef<string[]>([]);
@@ -517,6 +598,14 @@ function RemoteFrame({
     screenShare.current = host;
     return () => host.dispose();
   }, []);
+
+  const tvStateRef = useRef(tvStateScript);
+  tvStateRef.current = tvStateScript;
+  const pushTvState = useCallback(() => {
+    if (externalDisplaySupported)
+      webRef.current?.injectJavaScript(tvStateRef.current);
+  }, []);
+  useEffect(pushTvState, [tvStateScript, pushTvState]);
 
   // The remote redirects from its first URL, so going back there would bounce
   useEffect(() => {
@@ -624,7 +713,7 @@ function RemoteFrame({
         setSupportMultipleWindows
         textZoom={100}
         webviewDebuggingEnabled={__DEV__}
-        applicationNameForUserAgent={`TheOpenPresenterMobile/${Constants.expoConfig?.version ?? "1"}`}
+        applicationNameForUserAgent={USER_AGENT_SUFFIX}
         injectedJavaScriptBeforeContentLoaded={injectedFor(slot.kind)}
         onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
         onNavigationStateChange={onNavigationStateChange}
@@ -638,14 +727,24 @@ function RemoteFrame({
         onMessage={(e) => {
           try {
             const msg = JSON.parse(e.nativeEvent.data);
-            if (msg?.type === "top-ready") onReady();
-            else if (msg?.type === SCREEN_SHARE_MESSAGE)
+            if (msg?.type === "top-ready") {
+              pushTvState();
+              onReady();
+            } else if (msg?.type === SCREEN_SHARE_MESSAGE)
               screenShare.current?.handle(msg);
+            else if (
+              msg?.type === EXTERNAL_DISPLAY_MESSAGE &&
+              visibleRef.current
+            )
+              onTvMessage(msg);
           } catch {}
         }}
         // A reloaded page can't stop its old share
         onLoadStart={() => screenShare.current?.dispose()}
-        onLoadEnd={onLoaded}
+        onLoadEnd={() => {
+          pushTvState();
+          onLoaded();
+        }}
         onLoadProgress={(e) => e.nativeEvent.progress >= 1 && onLoaded()}
         onError={(e) =>
           onFailed(e.nativeEvent.description || "Couldn't load the remote.")

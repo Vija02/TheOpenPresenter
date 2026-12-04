@@ -87,18 +87,24 @@ export const OutputPresenceReporter = ({
     [],
   );
   const ownWindow = useMemo(() => isOwnWindow(), []);
+  const tvName = useMemo(
+    () => new URLSearchParams(window.location.search).get("tv"),
+    [],
+  );
   const fullscreen = useIsFullscreen();
   const screen = useCurrentScreen();
 
   const where: OutputPresence["where"] = virtualScreen
     ? "virtual"
-    : !ownWindow
-      ? "here"
-      : desktop.isDesktop
-        ? "studio"
-        : isOpenedByRemote()
-          ? "window"
-          : "tab";
+    : tvName !== null
+      ? "tv"
+      : !ownWindow
+        ? "here"
+        : desktop.isDesktop
+          ? "studio"
+          : isOpenedByRemote()
+            ? "window"
+            : "tab";
 
   useReportPresence({
     windowId,
@@ -106,8 +112,9 @@ export const OutputPresenceReporter = ({
     outputId,
     where,
     // Studio windows fill their display
-    fullscreen: fullscreen || where === "studio" || where === "here",
-    screenName: screen?.name ?? null,
+    fullscreen:
+      fullscreen || where === "studio" || where === "here" || where === "tv",
+    screenName: where === "tv" ? tvName || "TV" : (screen?.name ?? null),
     screenKey: screen?.key ?? null,
     virtualScreenId: virtualScreen?.id ?? null,
     virtualScreenName: virtualScreen?.name ?? null,

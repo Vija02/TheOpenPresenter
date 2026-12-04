@@ -4,6 +4,7 @@ import { useData } from "@repo/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
 import { cx } from "class-variance-authority";
 import {
+  MdAirplay,
   MdClose,
   MdDevices,
   MdFullscreen,
@@ -19,6 +20,11 @@ import { toast } from "react-toastify";
 import { usePresentHere } from "../../../contexts/presentHere";
 import { OUTPUT_KINDS, outputKind } from "../RendererManagement/outputKinds";
 import { useOutputs } from "../RendererManagement/useOutputs";
+import {
+  nativeDisplayName,
+  stopNativeDisplay,
+  useNativeDisplay,
+} from "./nativeDisplay";
 import { usePresentedOn } from "./presentedOn";
 import { useOutputName } from "./useOutputName";
 import { useOutputPresences } from "./useOutputPresences";
@@ -58,6 +64,7 @@ const useDestinations = () => {
   const virtual = useVirtualScreens();
   const { outputs } = useOutputs();
   const { presences, close } = useOutputPresences();
+  const tv = useNativeDisplay();
 
   return (outputId: string): Destination[] => {
     const outputName = nameOf(outputId);
@@ -150,6 +157,38 @@ const useDestinations = () => {
             : undefined,
         actions,
         whyNot: p.canClose ? undefined : "Close it from the browser",
+      });
+    }
+
+    const tvs = own.filter((p) => p.where === "tv");
+    const tvIsMine = tv.outputId === outputId;
+    for (const p of tvs) {
+      const isMine = tvIsMine && p.screenName === nativeDisplayName(tv);
+      list.push({
+        key: p.windowId,
+        icon: <MdAirplay />,
+        label: p.screenName ?? "A TV",
+        detail: isMine ? "From this device" : (p.machine ?? undefined),
+        actions: isMine
+          ? [
+              closeAction(
+                `Stop showing it on ${p.screenName}`,
+                stopNativeDisplay,
+              ),
+            ]
+          : [],
+        whyNot: isMine ? undefined : "Stop it on the device showing it",
+      });
+    }
+    // Before it has reported in
+    if (tvIsMine && !tvs.some((p) => p.screenName === nativeDisplayName(tv))) {
+      const name = nativeDisplayName(tv);
+      list.push({
+        key: "tv",
+        icon: <MdAirplay />,
+        label: name,
+        detail: "From this device",
+        actions: [closeAction(`Stop showing it on ${name}`, stopNativeDisplay)],
       });
     }
 
