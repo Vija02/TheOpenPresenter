@@ -42,7 +42,7 @@ const selectStyles = {
     focus: "outline-none border-ring",
     disabled: "opacity-50",
   },
-  placeholderStyles: "text-secondary",
+  placeholderStyles: "text-tertiary",
   valueContainerStyles: "gap-1",
   multiValueStyles:
     "inline-flex items-stretch gap-1 rounded-sm border border-transparent bg-surface-tertiary text-surface-tertiary-fg text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",

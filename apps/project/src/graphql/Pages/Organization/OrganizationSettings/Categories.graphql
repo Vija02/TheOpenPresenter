@@ -13,5 +13,11 @@ fragment OrganizationSettingsCategoriesData on Query {
         ...Category
       }
     }
+    screens(orderBy: NAME_ASC) {
+      nodes {
+        id
+        name
+      }
+    }
   }
 }

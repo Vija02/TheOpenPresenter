@@ -19,3 +19,4 @@
 */15 * * * * cloud_connection__sync_all
 */5 * * * * cloud_sync_presence__clean
 0 * * * * categories__auto_create_projects
+* * * * * categories__auto_present

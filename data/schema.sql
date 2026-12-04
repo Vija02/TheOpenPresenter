@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict S35w06lSIeVUTRuUXAATcotRgM9Q5KjFun3G1McbbgPzoQOBcHpJegldPKUnS6G
+\restrict BPSkgP7wSPEsdHpcrUuDeESeHz387brdiJtNfQEZd6XYTQVg6BVvSScaza9wJ1P
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -4002,6 +4002,11 @@ CREATE TABLE app_public.categories (
     is_default boolean DEFAULT false NOT NULL,
     auto_create_projects boolean DEFAULT false NOT NULL,
     auto_created_through date,
+    auto_present boolean DEFAULT false NOT NULL,
+    auto_present_screen_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    auto_present_lead_minutes integer DEFAULT 30 NOT NULL,
+    auto_presented_through timestamp with time zone,
+    CONSTRAINT categories_auto_present_lead_minutes_check CHECK (((auto_present_lead_minutes >= 0) AND (auto_present_lead_minutes <= 720))),
     CONSTRAINT categories_duration_minutes_check CHECK (((duration_minutes IS NULL) OR ((duration_minutes >= 1) AND (duration_minutes <= 1440)))),
     CONSTRAINT categories_recurrence_check CHECK (((recurrence IS NULL) OR ((recurrence ~ '^FREQ='::text) AND (length(recurrence) <= 200))))
 );
@@ -4013,7 +4018,7 @@ CREATE TABLE app_public.categories (
 
 COMMENT ON TABLE app_public.categories IS 'Categories data
 @cloudSync
-@cloudSyncOmit auto_created_through';
+@cloudSyncOmit auto_created_through auto_presented_through';
 
 
 --
@@ -4086,6 +4091,28 @@ COMMENT ON COLUMN app_public.categories.auto_create_projects IS 'Make the next p
 
 COMMENT ON COLUMN app_public.categories.auto_created_through IS '@omit
 The latest date a project was made for automatically, so one that was deleted isn''t made again.';
+
+
+--
+-- Name: COLUMN categories.auto_present; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.categories.auto_present IS 'Before each project in this category starts, show it on `auto_present_screen_ids`.';
+
+
+--
+-- Name: COLUMN categories.auto_present_lead_minutes; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.categories.auto_present_lead_minutes IS 'How many minutes before the start to switch the screens.';
+
+
+--
+-- Name: COLUMN categories.auto_presented_through; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.categories.auto_presented_through IS '@omit
+Start of the last project shown, so each is switched to once.';
 
 
 --
@@ -10347,6 +10374,27 @@ GRANT INSERT(auto_create_projects),UPDATE(auto_create_projects) ON TABLE app_pub
 
 
 --
+-- Name: COLUMN categories.auto_present; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(auto_present),UPDATE(auto_present) ON TABLE app_public.categories TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN categories.auto_present_screen_ids; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(auto_present_screen_ids),UPDATE(auto_present_screen_ids) ON TABLE app_public.categories TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN categories.auto_present_lead_minutes; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(auto_present_lead_minutes),UPDATE(auto_present_lead_minutes) ON TABLE app_public.categories TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION reorder_categories(category_ids uuid[]); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -11035,5 +11083,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict S35w06lSIeVUTRuUXAATcotRgM9Q5KjFun3G1McbbgPzoQOBcHpJegldPKUnS6G
+\unrestrict BPSkgP7wSPEsdHpcrUuDeESeHz387brdiJtNfQEZd6XYTQVg6BVvSScaza9wJ1P
 

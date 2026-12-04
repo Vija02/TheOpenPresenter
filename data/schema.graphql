@@ -212,13 +212,22 @@ enum CategoriesOrderBy {
 """
 Categories data
 @cloudSync
-@cloudSyncOmit auto_created_through
+@cloudSyncOmit auto_created_through auto_presented_through
 """
 type Category {
   """
   Make the next project in this category the day after the last one, from its schedule.
   """
   autoCreateProjects: Boolean!
+
+  """
+  Before each project in this category starts, show it on `auto_present_screen_ids`.
+  """
+  autoPresent: Boolean!
+
+  """How many minutes before the start to switch the screens."""
+  autoPresentLeadMinutes: Int!
+  autoPresentScreenIds: [UUID]!
   createdAt: Datetime!
 
   """Usual length in minutes."""
@@ -351,6 +360,15 @@ input CategoryInput {
   """
   autoCreateProjects: Boolean
 
+  """
+  Before each project in this category starts, show it on `auto_present_screen_ids`.
+  """
+  autoPresent: Boolean
+
+  """How many minutes before the start to switch the screens."""
+  autoPresentLeadMinutes: Int
+  autoPresentScreenIds: [UUID]
+
   """Usual length in minutes."""
   durationMinutes: Int
 
@@ -390,6 +408,15 @@ input CategoryPatch {
   Make the next project in this category the day after the last one, from its schedule.
   """
   autoCreateProjects: Boolean
+
+  """
+  Before each project in this category starts, show it on `auto_present_screen_ids`.
+  """
+  autoPresent: Boolean
+
+  """How many minutes before the start to switch the screens."""
+  autoPresentLeadMinutes: Int
+  autoPresentScreenIds: [UUID]
 
   """Usual length in minutes."""
   durationMinutes: Int
