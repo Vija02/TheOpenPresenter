@@ -9,6 +9,9 @@ fragment Category on Category {
   startTime
   durationMinutes
   autoCreateProjects
+  autoPresent
+  autoPresentScreenIds
+  autoPresentLeadMinutes
   templateProjectId
   templateProject {
     id

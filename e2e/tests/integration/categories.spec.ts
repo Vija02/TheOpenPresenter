@@ -50,6 +50,53 @@ test.describe("Categories", () => {
     await expect(autoCreate).toBeChecked();
   });
 
+  test("a category can show its projects on screens automatically", async ({
+    page,
+    e2eCommand,
+    loginWithDefaultProject,
+  }) => {
+    await loginWithDefaultProject(`${orgUrl()}/settings/categories`);
+    await e2eCommand.serverCommand("setupScreen", {
+      orgSlug: ORG_SLUG,
+      slug: "testscreen-autopresent",
+      name: "Stage",
+    });
+    await page.reload();
+
+    const openSchedule = async () => {
+      await categoryCard(page, "Sunday Morning")
+        .getByRole("button", { name: "Edit category" })
+        .click();
+      await page.getByRole("tab", { name: "Schedule" }).click();
+    };
+    await openSchedule();
+    await page
+      .getByRole("checkbox", { name: "Show on virtual screens automatically" })
+      .click();
+    await page
+      .getByRole("combobox", { name: "Show on", exact: true })
+      .fill("Sta");
+    await page.getByRole("option", { name: "Stage" }).click();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    await openSchedule();
+    await expect(
+      page.getByRole("checkbox", {
+        name: "Show on virtual screens automatically",
+      }),
+    ).toBeChecked();
+    await expect(
+      page.getByRole("dialog").getByText("Stage", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("30m before it starts", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId("category-auto-present-summary")).toHaveText(
+      /^Will switch /,
+    );
+  });
+
   test("saving a fortnightly category again keeps its weeks", async ({
     page,
     loginWithDefaultProject,

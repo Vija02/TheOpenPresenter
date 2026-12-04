@@ -53,7 +53,7 @@ import {
   useState,
 } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { FaRegCalendarCheck } from "react-icons/fa";
+import { FaDesktop, FaRegCalendarCheck } from "react-icons/fa";
 import { CombinedError } from "urql";
 import { z } from "zod";
 
@@ -70,6 +70,9 @@ export type CategoryValues = {
   durationMinutes: number | null;
   autoCreateProjects: boolean;
   templateProjectId: string | null;
+  autoPresent: boolean;
+  autoPresentScreenIds: string[];
+  autoPresentLeadMinutes: number;
 };
 
 export type TemplateProjectOption = {
@@ -83,6 +86,7 @@ export type TemplateProjectOption = {
 export type CategoryEditPropTypes = {
   initialCategory?: Partial<CategoryFragment>;
   projects: TemplateProjectOption[];
+  screens: { id: string; name: string }[];
   onCreate: (category: CategoryValues) => Promise<any>;
   onCancel: () => void;
   onDelete?: () => void;
@@ -112,6 +116,9 @@ const formSchema = z
     durationMinutes: z.number().nullable(),
     autoCreateProjects: z.boolean(),
     templateProjectId: z.string(),
+    autoPresent: z.boolean(),
+    autoPresentScreenIds: z.array(z.string()),
+    autoPresentLeadMinutes: z.number(),
   })
   .refine((v) => !v.repeats || v.unit !== "week" || v.weekdays.length > 0, {
     message: "Pick at least one day",
@@ -145,6 +152,9 @@ const SECTIONS: {
       "startTime",
       "durationMinutes",
       "autoCreateProjects",
+      "autoPresent",
+      "autoPresentScreenIds",
+      "autoPresentLeadMinutes",
     ],
   },
   { value: "template", label: "Template", fields: ["templateProjectId"] },
@@ -170,7 +180,7 @@ const DURATIONS = [30, 45, 60, 75, 90, 120, 150, 180];
 /** "10:00" plus 90 minutes -> "11:30" */
 const addMinutes = (time: string, minutes: number) => {
   const [h = 0, m = 0] = time.split(":").map(Number);
-  const total = (h * 60 + m + minutes) % (24 * 60);
+  const total = (((h * 60 + m + minutes) % 1440) + 1440) % 1440;
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(total / 60))}:${pad(total % 60)}`;
 };
@@ -179,6 +189,27 @@ const formatDuration = (minutes: number) => {
   const h = Math.floor(minutes / 60);
   const m = minutes % 60;
   return [h > 0 && `${h}h`, m > 0 && `${m}m`].filter(Boolean).join(" ");
+};
+const LEAD_OPTIONS = [0, 15, 30, 45, 60, 90, 120].map((m) => ({
+  label: m === 0 ? "When it starts" : `${formatDuration(m)} before it starts`,
+  value: m,
+}));
+
+const describeAutoPresent = (
+  leadMinutes: number,
+  // null: the projects' own times; "": none, so the whole day
+  startTime: string | null,
+) => {
+  if (startTime === null) {
+    return leadMinutes === 0
+      ? "Will switch when each project starts"
+      : `Will switch ${formatDuration(leadMinutes)} before each project starts`;
+  }
+  const [h = 0, m = 0] = (startTime || "00:00").split(":").map(Number);
+  const at = formatTimeLabel(addMinutes(startTime || "00:00", -leadMinutes));
+  return h * 60 + m < leadMinutes
+    ? `Will switch at ${at} the day before`
+    : `Will switch at ${at}`;
 };
 
 const toCadence = (v: FormInputs): CategoryCadence | null => {
@@ -233,12 +264,18 @@ const toFormInputs = (category: Partial<CategoryFragment>): FormInputs => {
     durationMinutes: category.durationMinutes ?? null,
     autoCreateProjects: category.autoCreateProjects ?? false,
     templateProjectId: category.templateProjectId ?? BLANK,
+    autoPresent: category.autoPresent ?? false,
+    autoPresentScreenIds: (category.autoPresentScreenIds ?? []).filter(
+      (id): id is string => !!id,
+    ),
+    autoPresentLeadMinutes: category.autoPresentLeadMinutes ?? 30,
   };
 };
 
 export function CategoryEdit({
   initialCategory = {},
   projects,
+  screens,
   onCreate,
   onCancel,
   onDelete,
@@ -335,6 +372,9 @@ export function CategoryEdit({
     async (v: FormInputs) => {
       const c = toCadence(v);
       const custom = v.repeats && v.unit === "custom";
+      const screenIds = v.autoPresentScreenIds.filter((id) =>
+        screens.some((screen) => screen.id === id),
+      );
       await onCreate({
         name: v.name.trim() || unnamedCategory(takenNames),
         showInFilter: v.showInFilter,
@@ -350,9 +390,12 @@ export function CategoryEdit({
         autoCreateProjects: v.repeats && v.autoCreateProjects,
         templateProjectId:
           v.templateProjectId === BLANK ? null : v.templateProjectId,
+        autoPresent: v.autoPresent && screenIds.length > 0,
+        autoPresentScreenIds: screenIds,
+        autoPresentLeadMinutes: v.autoPresentLeadMinutes,
       });
     },
-    [onCreate, anchorToSave, initialCategory.recurrence, takenNames],
+    [onCreate, anchorToSave, initialCategory.recurrence, takenNames, screens],
   );
 
   // Creating walks through the sections one step at a time
@@ -729,6 +772,59 @@ export function CategoryEdit({
                       />
                     </>
                   )}
+
+                  <CheckboxControl
+                    control={form.control}
+                    name="autoPresent"
+                    label="Show on virtual screens automatically"
+                    description="Switches the screens you pick to each project before it starts."
+                  />
+                  {values.autoPresent &&
+                    (screens.length === 0 ? (
+                      <p className="text-sm text-secondary">
+                        You don't have any virtual screens yet.
+                      </p>
+                    ) : (
+                      <>
+                        <SelectControl
+                          control={form.control}
+                          name="autoPresentScreenIds"
+                          label="Show on"
+                          aria-label="Show on"
+                          description="You can change the default output in virtual screen settings."
+                          isMulti
+                          placeholder="Pick virtual screens…"
+                          options={screens.map((s) => ({
+                            label: s.name,
+                            value: s.id,
+                          }))}
+                        />
+                        <div className="sm:w-1/2">
+                          <SelectControl
+                            control={form.control}
+                            name="autoPresentLeadMinutes"
+                            label="When to switch"
+                            aria-label="When to switch"
+                            isSearchable={false}
+                            options={LEAD_OPTIONS}
+                          />
+                        </div>
+                        {values.autoPresentScreenIds.length > 0 && (
+                          <div
+                            className="flex items-center gap-3 rounded-md bg-surface-secondary p-3"
+                            data-testid="category-auto-present-summary"
+                          >
+                            <FaDesktop className="shrink-0 text-fill-success" />
+                            <p className="text-sm font-semibold">
+                              {describeAutoPresent(
+                                values.autoPresentLeadMinutes,
+                                values.repeats ? values.startTime : null,
+                              )}
+                            </p>
+                          </div>
+                        )}
+                      </>
+                    ))}
                 </TabsContent>
 
                 <TabsContent

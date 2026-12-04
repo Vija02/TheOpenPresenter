@@ -166,6 +166,7 @@ const OrganizationSettingsCategoriesPageInner: FC<
     pause: !newIsOpen && !editingCategory,
   });
   const projects = projectsData?.organizationBySlug?.projects.nodes ?? [];
+  const screens = data?.organizationBySlug?.screens.nodes ?? [];
 
   // Show a dragged order right away, until the server's order catches up
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
@@ -269,6 +270,7 @@ const OrganizationSettingsCategoriesPageInner: FC<
               title="New Category"
               takenNames={fetched?.map((c) => c.name)}
               projects={projects}
+              screens={screens}
               error={error}
               onCreate={newOnCreate}
               onCancel={newOnClose}
@@ -291,6 +293,7 @@ const OrganizationSettingsCategoriesPageInner: FC<
                 ?.filter((c) => c.id !== editingCategory.id)
                 .map((c) => c.name)}
               projects={projects}
+              screens={screens}
               error={editError}
               onCreate={onEdit}
               onCancel={() => setEditingCategory(null)}
