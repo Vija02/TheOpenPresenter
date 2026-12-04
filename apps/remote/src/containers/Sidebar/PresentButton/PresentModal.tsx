@@ -15,8 +15,10 @@ import {
 } from "@repo/ui";
 import { useState } from "react";
 import {
+  MdAirplay,
   MdArrowBack,
   MdCheckCircle,
+  MdClose,
   MdDownload,
   MdFullscreen,
   MdMonitor,
@@ -36,6 +38,14 @@ import { MonitorPicker } from "./MonitorPicker";
 import { OutputSelect, OutputTree } from "./OutputTree";
 import { VirtualScreens } from "./VirtualScreens";
 import { onPresentClick } from "./desktopPresent";
+import {
+  nativeDisplayName,
+  nativeDisplaySupported,
+  nativePlatform,
+  showOnNativeDisplay,
+  stopNativeDisplay,
+  useNativeDisplay,
+} from "./nativeDisplay";
 import { presentedOnStore } from "./presentedOn";
 import { useRemoteUrl, useRenderUrl, useShareOrigin } from "./renderUrl";
 import { useOutputName } from "./useOutputName";
@@ -275,6 +285,12 @@ const PickView = ({
       </section>
       <div className="flex min-w-0 flex-1 flex-col gap-5 border-stroke desktop:border-l desktop:pl-5">
         {showStudio && cantPickDisplay && <OtherBrowserBanner />}
+        {nativeDisplaySupported() && (
+          <section>
+            <SectionTitle>On a TV</SectionTitle>
+            <TvSection outputId={outputId} onDone={onDone} />
+          </section>
+        )}
         {desktop.canPickMonitor && !(isBrowser && isMobile) && (
           <section>
             <SectionTitle>Your displays</SectionTitle>
@@ -349,6 +365,77 @@ const DestinationRow = (props: DestinationRowProps) => {
     <button type="button" onClick={props.onClick} className={rowClass}>
       {content}
     </button>
+  );
+};
+
+const TvSection = ({
+  outputId,
+  onDone,
+}: {
+  outputId: string;
+  onDone: () => void;
+}) => {
+  const tv = useNativeDisplay();
+  const nameOf = useOutputName();
+  const outputName = nameOf(outputId);
+
+  if (!tv.display) {
+    const ios = nativePlatform() === "ios";
+    return (
+      <div className="flex items-start gap-3 rounded-sm border border-stroke bg-surface-secondary p-3 text-sm">
+        <MdAirplay className="mt-0.5 size-5 shrink-0 text-secondary" />
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">
+            {ios ? "Show it on a TV with AirPlay" : "Show it on a TV"}
+          </span>
+          <span className="block text-xs text-secondary">
+            {ios
+              ? "Open Control Centre, tap Screen Mirroring and pick your TV. It will show up here."
+              : "Connect this device to the TV with a USB-C to HDMI cable. It will show up here."}
+          </span>
+        </span>
+      </div>
+    );
+  }
+
+  const name = nativeDisplayName(tv);
+  const showingThis = tv.outputId === outputId;
+
+  return (
+    <div className="flex items-center gap-1">
+      <div className="min-w-0 flex-1">
+        <DestinationRow
+          icon={<MdAirplay />}
+          title={name}
+          description={
+            showingThis
+              ? `Showing ${outputName}`
+              : tv.outputId
+                ? `Show ${outputName} instead of ${nameOf(tv.outputId)}`
+                : `Show ${outputName} on it`
+          }
+          onClick={() => {
+            if (!showingThis) {
+              showOnNativeDisplay(outputId);
+              captureEvent("presented", { present_type: "phone_tv" });
+              toast.success(`Showing ${outputName} on ${name}`);
+            }
+            onDone();
+          }}
+        />
+      </div>
+      {tv.outputId && (
+        <button
+          type="button"
+          onClick={stopNativeDisplay}
+          aria-label={`Stop showing it on ${name}`}
+          title={`Stop showing it on ${name}`}
+          className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded text-tertiary transition-colors hover:bg-surface-primary-hover hover:text-fill-destructive focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <MdClose className="size-5" />
+        </button>
+      )}
+    </div>
   );
 };
 

@@ -6,6 +6,7 @@ import {
 import { usePluginMetaData } from "@repo/shared";
 import { useCallback, useSyncExternalStore } from "react";
 
+import { stopNativeDisplay, useNativeDisplay } from "./nativeDisplay";
 import { usePresentingRenderers } from "./usePresentingRenderers";
 
 /** One watcher per project, stopped when the last listener goes */
@@ -91,11 +92,13 @@ export type OutputLiveStatus = {
 export const usePresentStatus = () => {
   const { data: presenting, refetch } = usePresentingRenderers();
   const { windows, closeWindows } = usePresentWindows();
+  const tvOutputId = useNativeDisplay().outputId;
 
   const statusOf = useCallback(
     (outputId: string): OutputLiveStatus => {
       const own = windows.filter((w) => w.outputId === outputId);
-      const onDisplay = (presenting ?? []).includes(outputId);
+      const onDisplay =
+        (presenting ?? []).includes(outputId) || tvOutputId === outputId;
       return {
         isLive: own.length > 0 || onDisplay,
         windows: own,
@@ -103,7 +106,7 @@ export const usePresentStatus = () => {
         canStop: onDisplay || own.some((w) => w.canClose),
       };
     },
-    [presenting, windows],
+    [presenting, windows, tvOutputId],
   );
 
   const stoppableOutputIds = [
@@ -115,20 +118,22 @@ export const usePresentStatus = () => {
 
   const stop = useCallback(
     async (outputId: string) => {
+      if (outputId === tvOutputId) stopNativeDisplay();
       await desktop.stopPresenting(outputId);
       closeWindows({ outputId });
       await refetch();
     },
-    [closeWindows, refetch],
+    [closeWindows, refetch, tvOutputId],
   );
 
   const stopAll = useCallback(async () => {
+    if (tvOutputId) stopNativeDisplay();
     await Promise.all(
       (presenting ?? []).map((outputId) => desktop.stopPresenting(outputId)),
     );
     closeWindows();
     await refetch();
-  }, [closeWindows, presenting, refetch]);
+  }, [closeWindows, presenting, refetch, tvOutputId]);
 
   const closeWindow = useCallback(
     (id: string) => closeWindows({ id }),
