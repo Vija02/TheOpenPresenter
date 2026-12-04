@@ -12,6 +12,7 @@
     "backgroundColor": "#ffffff",
     "ios": {
       "bundleIdentifier": "com.theopenpresenter.mobile",
+      "appleTeamId": "NHG9Q4AN4L",
       "supportsTablet": true,
       "usesAppleSignIn": true,
       "infoPlist": {
@@ -77,6 +78,7 @@
       ],
       "./plugins/withCleartextTraffic.js",
       "./plugins/withScreenShare.js",
+      "@bacons/apple-targets",
       "expo-font",
       "@react-native-community/datetimepicker"
     ],

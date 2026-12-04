@@ -16,6 +16,7 @@ import {
   ActivityIndicator,
   AppState,
   BackHandler,
+  NativeModules,
   Platform,
   StyleSheet,
   Text,
@@ -23,6 +24,7 @@ import {
   findNodeHandle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ScreenCapturePickerView } from "react-native-webrtc";
 import { WebView, WebViewNavigation } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 
@@ -40,7 +42,7 @@ import {
   SCREEN_SHARE_MESSAGE,
   ScreenShareHost,
   createScreenShareHost,
-  screenShareSupported,
+  screenShareMode,
 } from "../lib/screenShare";
 import { getServerUrl } from "../lib/server";
 import { clearSession, restoreSession } from "../lib/session";
@@ -67,7 +69,7 @@ const injectedFor = (connection: "direct" | "cloud") => `
     platform: Platform.OS,
     version: Constants.expoConfig?.version ?? "",
     connection,
-    screenShare: screenShareSupported,
+    screenShare: screenShareMode,
   })};
   (function () {
     // Newer Android WebViews also report the system bars, doubling the gap.
@@ -495,15 +497,23 @@ function RemoteFrame({
   visibleRef.current = visible;
 
   const frameRef = useRef<View>(null);
+  const pickerRef = useRef(null);
   const screenShare = useRef<ScreenShareHost | null>(null);
   useEffect(() => {
-    const host = createScreenShareHost(async (msg) => {
-      const script = `window.__TOP_SCREEN_SHARE__ && window.__TOP_SCREEN_SHARE__.receive(${JSON.stringify(msg)}); true;`;
-      // injectJavaScript waits while the app is in the background
-      const tag = frameRef.current && findNodeHandle(frameRef.current);
-      if (tag && (await evaluateInWebView(tag, script))) return;
-      webRef.current?.injectJavaScript(script);
-    });
+    const host = createScreenShareHost(
+      async (msg) => {
+        const script = `window.__TOP_SCREEN_SHARE__ && window.__TOP_SCREEN_SHARE__.receive(${JSON.stringify(msg)}); true;`;
+        // injectJavaScript waits while the app is in the background
+        const tag = frameRef.current && findNodeHandle(frameRef.current);
+        if (tag && (await evaluateInWebView(tag, script))) return;
+        webRef.current?.injectJavaScript(script);
+      },
+      getServerUrl(),
+      () => {
+        const tag = pickerRef.current && findNodeHandle(pickerRef.current);
+        if (tag) NativeModules.ScreenCapturePickerViewManager?.show(tag);
+      },
+    );
     screenShare.current = host;
     return () => host.dispose();
   }, []);
@@ -651,6 +661,11 @@ function RemoteFrame({
         onContentProcessDidTerminate={() => webRef.current?.reload()}
         onRenderProcessGone={() => webRef.current?.reload()}
       />
+      {Platform.OS === "ios" ? (
+        <View style={styles.picker} pointerEvents="none">
+          <ScreenCapturePickerView ref={pickerRef} />
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -660,6 +675,7 @@ const styles = StyleSheet.create({
   frame: { ...StyleSheet.absoluteFillObject },
   // Hidden but still laid out, so it keeps loading
   hidden: { opacity: 0, zIndex: -1 },
+  picker: { position: "absolute", width: 1, height: 1, opacity: 0 },
   overlay: {
     ...StyleSheet.absoluteFillObject,
     alignItems: "center",

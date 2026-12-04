@@ -28,7 +28,9 @@ Android and iOS app for controlling presentations from a phone. It's a native sh
    - Android back closes things in the remote first, then leaves.
    - Keeps the screen on while open (toggle in Settings).
    - Sets `window.__TOP_NATIVE_APP__ = { platform, version }` so the web can adapt later.
-   - **Screen share (Android)**: WebViews can't capture the screen, so the screen-share plugin asks the app to do it (`lib/screenShare.ts`). The app captures with `react-native-webrtc` and runs the peer connections natively, and the page still handles signaling. `plugins/withScreenShare.js` sets up the foreground service Android needs. WebRTC is left out of the iOS build (`react-native.config.js`), because iOS would need a Broadcast Upload Extension. Replies to the page go through `modules/top-webview`, because `injectJavaScript` waits while the app is in the background, and sharing often puts it there.
+   - **Screen share**: WebViews can't capture the screen, so the screen-share plugin asks the app to do it (`lib/screenShare.ts`). The app captures with `react-native-webrtc` and runs the peer connections natively, and the page still handles signaling.
+     - Android: `plugins/withScreenShare.js` sets up the foreground service Android needs. Replies to the page go through `modules/top-webview`, because `injectJavaScript` waits while the app is in the background, and sharing often puts it there.
+     - iOS: iOS suspends the app in the background, so the Broadcast Upload Extension in `targets/broadcast` (added by `@bacons/apple-targets`) runs WebRTC itself. The app writes the server address and a share token to the App Group `group.<bundle id>` and shows the system broadcast picker. The extension then signals through the server (`plugins/screen-share/src/extensionShare.ts`).
 5. **Server** (`app/server.tsx`): defaults to `https://theopenpresenter.com`; self-hosters can enter their own address.
 
 Ready for "auto open based on a setting" later: `lib/projects.ts` already stores the last org and project. `app/index.tsx` is where a launch-time redirect would go.

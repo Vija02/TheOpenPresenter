@@ -10,11 +10,14 @@ import {
   FaUsers,
 } from "react-icons/fa6";
 
+import { getAppAdvice } from "../getApp";
 import { usePluginAPI } from "../pluginApi";
 import { SharedScreenPreview } from "./SharedScreenPreview";
 import { VideoPreview } from "./VideoPreview";
 import "./index.css";
 import { useScreenShareSender } from "./useScreenShareSender";
+
+const appAdvice = getAppAdvice();
 
 const ScreenShareRemote = () => {
   const pluginApi = usePluginAPI();
@@ -27,6 +30,7 @@ const ScreenShareRemote = () => {
     iceLoading,
     isSupported,
     isNative,
+    extensionPending,
     startShare,
     stopShare,
     stopSharedScreen,
@@ -35,7 +39,10 @@ const ScreenShareRemote = () => {
   const currentSceneId = pluginApi.renderer.useCurrentScene();
   const isLive = currentSceneId === pluginApi.pluginContext.sceneId;
 
-  const idle = !isSharer && !sharedByOther;
+  const idle = !isSharer && !sharedByOther && !extensionPending;
+  // Guests on a shared link can't sign in to the app
+  const showAppAdvice =
+    !isSupported && !!appAdvice && !pluginApi.isPublicAccess;
 
   return (
     <PluginScaffold
@@ -59,9 +66,9 @@ const ScreenShareRemote = () => {
               Live
             </span>
           )}
-          {isSharer ? (
+          {isSharer || extensionPending ? (
             <Button size="xs" variant="pill" onClick={() => stopShare()}>
-              <FaStop /> Stop sharing
+              <FaStop /> {extensionPending ? "Cancel" : "Stop sharing"}
             </Button>
           ) : (
             <Button
@@ -96,7 +103,7 @@ const ScreenShareRemote = () => {
                     Share your screen live
                   </h2>
                   <p className="text-sm text-tertiary leading-relaxed">
-                    {isNative
+                    {isNative || showAppAdvice
                       ? "Show your phone's screen on every output screen in real time."
                       : "Stream a window, browser tab, or your entire display to every output screen in real time."}
                   </p>
@@ -125,6 +132,27 @@ const ScreenShareRemote = () => {
                         : "No output screens connected yet"}
                     </div>
                   </>
+                ) : showAppAdvice ? (
+                  <div className="stack-col items-center gap-3">
+                    <p className="text-sm text-tertiary leading-relaxed">
+                      {appAdvice.kind === "update"
+                        ? "Update the TheOpenPresenter app to share your screen."
+                        : "Phone browsers can't share the screen. Use the TheOpenPresenter app instead."}
+                    </p>
+                    <Button size="lg" asChild>
+                      <a
+                        href={appAdvice.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {appAdvice.kind === "update"
+                          ? "Update the app"
+                          : appAdvice.platform === "ios"
+                            ? "Download on the App Store"
+                            : "Get it on Google Play"}
+                      </a>
+                    </Button>
+                  </div>
                 ) : (
                   <div className="stack-row items-start gap-2 rounded-sm border border-fill-warning/50 bg-fill-warning/10 p-3 text-left text-sm text-fill-warning-fg">
                     <FaCircleInfo className="mt-0.5 shrink-0" />
@@ -171,6 +199,25 @@ const ScreenShareRemote = () => {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {/* iOS: waiting for the user to start the broadcast */}
+          {extensionPending && (
+            <div className="stack-col items-center flex-1 justify-center text-center px-4 py-8 gap-4">
+              <FaMobileScreen className="text-3xl text-primary" />
+              <div className="stack-col gap-1.5 max-w-sm">
+                <h2 className="text-lg font-semibold text-primary">
+                  Tap Start Broadcast
+                </h2>
+                <p className="text-sm text-tertiary leading-relaxed">
+                  Your screen shows on the output screens once the broadcast
+                  starts.
+                </p>
+              </div>
+              <Button variant="outline" onClick={() => stopShare()}>
+                Cancel
+              </Button>
             </div>
           )}
 

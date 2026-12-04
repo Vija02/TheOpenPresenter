@@ -86,12 +86,33 @@ minted server-side per request.
 ## Phone app (native capture)
 
 The phone app's WebView has no `getDisplayMedia`. When the app sets
-`window.__TOP_NATIVE_APP__.screenShare` (Android only for now), the sender asks
+`window.__TOP_NATIVE_APP__.screenShare === true` (Android), the sender asks
 the app to capture and run the peer connections natively, over
 `ReactNativeWebView.postMessage`. Signaling stays here, unchanged. The hook only
 sees the `SenderPC` interface (`view/nativeBridge.ts`), so browser and native
 peers go through the same reconcile code. A native share has no preview stream
 (`session.stream` is null). Native side: `native-apps/mobile-remote/lib/screenShare.ts`.
+
+On iOS (`screenShare === "extension"`) the app is suspended soon after the user
+leaves it, so a Broadcast Upload Extension sends the video itself and the page
+only starts it:
+
+- The page mints a session id and token, puts the session id and the token's
+  SHA-256 into `pluginData.extensionShare` (anyone who can open the project can
+  read it), and gives the token to the app with the broadcast picker. The scene
+  stays pending until the extension calls in, or 60s pass.
+- The extension polls `/plugin/screen-share/extension` (`src/extensionShare.ts`)
+  with its full sender signal. On the first valid call the server sets
+  `isSharing` and stands in for the extension as a virtual awareness client
+  (`screen-share-extension:<pluginId>`), so viewers see an ordinary sender.
+- The route answers with the viewers' answers and candidates: output screens
+  first, then operator previews, at most 6. Each costs the extension an
+  encoder, and it has about 50 MB.
+- `active: false` ends the broadcast: stopped or taken over from a remote,
+  token mismatch, or the project unloaded. A share is also dropped after 10s
+  without calls. The state lives in server memory, so one server process.
+
+Extension side: `native-apps/mobile-remote/targets/broadcast`.
 
 ## Conventions
 

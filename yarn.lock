@@ -6292,6 +6292,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@noble/hashes@npm:^1.8.0":
+  version: 1.8.0
+  resolution: "@noble/hashes@npm:1.8.0"
+  checksum: 10c0/06a0b52c81a6fa7f04d67762e08b2c476a00285858150caeaaff4037356dd5e119f45b2a530f638b77a5eeca013168ec1b655db41bae3236cb2e9d511484fc77
+  languageName: node
+  linkType: hard
+
 "@nodelib/fs.scandir@npm:2.1.5":
   version: 2.1.5
   resolution: "@nodelib/fs.scandir@npm:2.1.5"
@@ -10237,6 +10244,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@repo/plugin-screen-share@workspace:plugins/screen-share"
   dependencies:
+    "@noble/hashes": "npm:^1.8.0"
     "@r2wc/react-to-web-component": "npm:^2.0.3"
     "@repo/base-plugin": "npm:*"
     "@repo/eslint-config": "npm:*"
@@ -10262,6 +10270,7 @@ __metadata:
     valtio: "npm:^2.1.2"
     valtio-yjs: "npm:^0.6.0"
     vite: "npm:6.3.5"
+    y-protocols: "npm:^1.0.6"
     yjs: "npm:13.6.26"
   languageName: unknown
   linkType: soft
