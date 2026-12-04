@@ -23,6 +23,7 @@
     "@hocuspocus/server": "4.4.0",
     "@repo/backend-shared": "*",
     "@repo/base-plugin": "*",
+    "@repo/base-types": "*",
     "@repo/config": "*",
     "@repo/graphql": "*",
     "@repo/layout": "*",
