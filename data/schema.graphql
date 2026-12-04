@@ -1741,6 +1741,7 @@ input CreateOrganizationInput {
   name: String!
   organizationType: OrganizationType
   slug: String!
+  timeZone: String
   withDefaultCategories: Boolean
 }
 
@@ -5485,6 +5486,11 @@ type Organization {
     """The method to use when ordering `Tag`."""
     orderBy: [TagsOrderBy!] = [PRIMARY_KEY_ASC]
   ): TagsConnection!
+
+  """
+  IANA time zone, e.g. `Europe/London`. Wall-clock times like a category's start time are in this zone.
+  """
+  timeZone: String!
 }
 
 type OrganizationActiveDevice {
@@ -6137,6 +6143,11 @@ input OrganizationPatch {
   """The kind of organization this is (e.g. church, venue)"""
   organizationType: OrganizationType
   slug: String
+
+  """
+  IANA time zone, e.g. `Europe/London`. Wall-clock times like a category's start time are in this zone.
+  """
+  timeZone: String
 }
 
 enum OrganizationType {

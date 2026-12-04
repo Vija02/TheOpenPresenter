@@ -1,5 +1,6 @@
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
 import { organizationTypeOptions } from "@/lib/organizationType";
+import { timeZoneOptions } from "@/lib/timeZones";
 import {
   useOrganizationLoading,
   useOrganizationSlug,
@@ -21,8 +22,9 @@ import {
   Form,
   InputControl,
   OptionControl,
+  SelectControl,
 } from "@repo/ui";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { UseQueryResponse } from "urql";
@@ -61,6 +63,7 @@ const formSchema = z.object({
     error: "Please choose what kind of organization this is",
   }),
   experimentalFeaturesEnabled: z.boolean().optional(),
+  timeZone: z.string().min(1, "Please choose a time zone"),
 });
 
 type FormInputs = z.infer<typeof formSchema>;
@@ -69,7 +72,8 @@ const OrganizationSettingsIndexPageInner = ({
   query: [{ data }],
 }: PropTypes) => {
   const organization = data?.organizationBySlug!;
-  const { name, slug, isPublic, organizationType } = organization;
+  const { name, slug, isPublic, organizationType, timeZone } = organization;
+  const zones = useMemo(() => timeZoneOptions(timeZone), [timeZone]);
   const [, navigate] = useLocation();
 
   const [, updateOrganization] = useUpdateOrganizationMutation();
@@ -83,6 +87,7 @@ const OrganizationSettingsIndexPageInner = ({
       isPublic: isPublic ?? false,
       organizationType: organizationType ?? OrganizationType.Venue,
       experimentalFeaturesEnabled: organization.experimentalFeaturesEnabled ?? false,
+      timeZone,
     },
   });
 
@@ -99,6 +104,7 @@ const OrganizationSettingsIndexPageInner = ({
               isPublic: values.isPublic,
               organizationType: values.organizationType,
               experimentalFeaturesEnabled: values.experimentalFeaturesEnabled,
+              timeZone: values.timeZone,
             },
           },
         });
@@ -155,6 +161,16 @@ const OrganizationSettingsIndexPageInner = ({
             options={organizationTypeOptions}
             disabled={!userHaveAccess}
             className="w-full"
+          />
+
+          <SelectControl
+            control={form.control}
+            name="timeZone"
+            label="Time zone"
+            description="Let's us schedule things properly at the right time."
+            options={zones}
+            aria-label="Time zone"
+            isDisabled={!userHaveAccess}
           />
 
           <CheckboxControl

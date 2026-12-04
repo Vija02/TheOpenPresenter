@@ -4,6 +4,7 @@ mutation UpdateOrganization($input: UpdateOrganizationInput!) {
       id
       slug
       name
+      timeZone
     }
   }
 }

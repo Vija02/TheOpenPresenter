@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict r5zO7i4AxRgtjp9G0XTZ1OcplthMjLQheWURmj40vjoYDnXj9rJedBrP4vaRkz9
+\restrict S35w06lSIeVUTRuUXAATcotRgM9Q5KjFun3G1McbbgPzoQOBcHpJegldPKUnS6G
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -430,6 +430,87 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: projects; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.projects (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    organization_id uuid NOT NULL,
+    creator_user_id uuid,
+    slug public.citext NOT NULL,
+    document bytea,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    name text DEFAULT ''::text NOT NULL,
+    target_date timestamp with time zone,
+    category_id uuid,
+    cloud_connection_id uuid,
+    cloud_last_updated timestamp with time zone,
+    cloud_should_sync boolean,
+    cloud_project_id uuid,
+    is_public boolean DEFAULT false,
+    is_temporary boolean DEFAULT false NOT NULL,
+    target_time time without time zone,
+    CONSTRAINT projects_target_time_needs_date CHECK (((target_time IS NULL) OR (target_date IS NOT NULL)))
+);
+
+
+--
+-- Name: COLUMN projects.is_temporary; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.projects.is_temporary IS 'True when this project was created up by a screen guest user';
+
+
+--
+-- Name: COLUMN projects.target_time; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.projects.target_time IS 'When on `target_date` it starts, as wall-clock time in the church''s own zone. Null for a day only.';
+
+
+--
+-- Name: project_window(app_public.projects); Type: FUNCTION; Schema: app_hidden; Owner: -
+--
+
+CREATE FUNCTION app_hidden.project_window(project app_public.projects) RETURNS tstzrange
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select case
+    when project.target_date is null then null
+    -- No time: the whole day
+    when t.time is null then tstzrange(
+      d.day::timestamp at time zone o.time_zone,
+      (d.day + 1)::timestamp at time zone o.time_zone
+    )
+    -- Without a length, an hour
+    else tstzrange(
+      (d.day + t.time) at time zone o.time_zone,
+      (d.day + t.time) at time zone o.time_zone
+        + make_interval(mins => coalesce(c.duration_minutes, 60))
+    )
+  end
+  from app_public.organizations o
+  left join app_public.categories c on c.id = project.category_id
+  cross join lateral (
+    select (project.target_date at time zone 'UTC')::date as day
+  ) d
+  cross join lateral (
+    select coalesce(project.target_time, c.start_time) as time
+  ) t
+  where o.id = project.organization_id;
+$$;
+
+
+--
+-- Name: FUNCTION project_window(project app_public.projects); Type: COMMENT; Schema: app_hidden; Owner: -
+--
+
+COMMENT ON FUNCTION app_hidden.project_window(project app_public.projects) IS 'When a project runs: its day and time (else its category''s start time) in the organization''s zone, for the category''s length.';
+
+
+--
 -- Name: organization_sponsorships; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -779,7 +860,8 @@ CREATE TABLE app_public.organizations (
     is_public boolean DEFAULT false,
     organization_type app_public.organization_type DEFAULT 'venue'::app_public.organization_type NOT NULL,
     experimental_features_enabled boolean DEFAULT false NOT NULL,
-    is_practice boolean DEFAULT false NOT NULL
+    is_practice boolean DEFAULT false NOT NULL,
+    time_zone text DEFAULT 'UTC'::text NOT NULL
 );
 
 
@@ -802,6 +884,13 @@ COMMENT ON COLUMN app_public.organizations.experimental_features_enabled IS 'Whe
 --
 
 COMMENT ON COLUMN app_public.organizations.is_practice IS 'A private space made during onboarding for the user to try things in.';
+
+
+--
+-- Name: COLUMN organizations.time_zone; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.organizations.time_zone IS 'IANA time zone, e.g. `Europe/London`. Wall-clock times like a category''s start time are in this zone.';
 
 
 --
@@ -1950,6 +2039,23 @@ $$;
 
 
 --
+-- Name: tg_organizations__time_zone(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_organizations__time_zone() RETURNS trigger
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  if not exists (select 1 from pg_timezone_names where name = new.time_zone) then
+    raise exception 'Unknown time zone "%"', new.time_zone using errcode = 'INVLD';
+  end if;
+  return new;
+end;
+$$;
+
+
+--
 -- Name: tg_project_medias__cleanup_unused_media(); Type: FUNCTION; Schema: app_private; Owner: -
 --
 
@@ -2469,46 +2575,6 @@ COMMENT ON FUNCTION app_public.confirm_account_deletion(token text) IS 'If you''
 
 
 --
--- Name: projects; Type: TABLE; Schema: app_public; Owner: -
---
-
-CREATE TABLE app_public.projects (
-    id uuid DEFAULT gen_random_uuid() NOT NULL,
-    organization_id uuid NOT NULL,
-    creator_user_id uuid,
-    slug public.citext NOT NULL,
-    document bytea,
-    created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    name text DEFAULT ''::text NOT NULL,
-    target_date timestamp with time zone,
-    category_id uuid,
-    cloud_connection_id uuid,
-    cloud_last_updated timestamp with time zone,
-    cloud_should_sync boolean,
-    cloud_project_id uuid,
-    is_public boolean DEFAULT false,
-    is_temporary boolean DEFAULT false NOT NULL,
-    target_time time without time zone,
-    CONSTRAINT projects_target_time_needs_date CHECK (((target_time IS NULL) OR (target_date IS NOT NULL)))
-);
-
-
---
--- Name: COLUMN projects.is_temporary; Type: COMMENT; Schema: app_public; Owner: -
---
-
-COMMENT ON COLUMN app_public.projects.is_temporary IS 'True when this project was created up by a screen guest user';
-
-
---
--- Name: COLUMN projects.target_time; Type: COMMENT; Schema: app_public; Owner: -
---
-
-COMMENT ON COLUMN app_public.projects.target_time IS 'When on `target_date` it starts, as wall-clock time in the church''s own zone. Null for a day only.';
-
-
---
 -- Name: create_full_project(uuid, text, text, uuid[], uuid, timestamp with time zone, uuid, time without time zone); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -2536,10 +2602,10 @@ $$;
 
 
 --
--- Name: create_organization(public.citext, text, app_public.organization_type, boolean, boolean); Type: FUNCTION; Schema: app_public; Owner: -
+-- Name: create_organization(public.citext, text, app_public.organization_type, boolean, boolean, text); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
-CREATE FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type DEFAULT 'venue'::app_public.organization_type, is_public boolean DEFAULT false, with_default_categories boolean DEFAULT true) RETURNS app_public.organizations
+CREATE FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type DEFAULT 'venue'::app_public.organization_type, is_public boolean DEFAULT false, with_default_categories boolean DEFAULT true, time_zone text DEFAULT NULL::text) RETURNS app_public.organizations
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
@@ -2553,12 +2619,17 @@ begin
   if not create_organization.with_default_categories then
     perform set_config('app.skip_default_categories', 'on', true);
   end if;
-  insert into app_public.organizations (slug, name, organization_type, is_public)
+  insert into app_public.organizations (slug, name, organization_type, is_public, time_zone)
     values (
       create_organization.slug,
       create_organization.name,
       create_organization.organization_type,
-      create_organization.is_public
+      create_organization.is_public,
+      -- A zone the database doesn't know falls back, rather than failing sign-up
+      coalesce(
+        (select z.name from pg_timezone_names z where z.name = create_organization.time_zone),
+        'UTC'
+      )
     )
     returning * into v_org;
   perform set_config('app.skip_default_categories', '', true);
@@ -7201,6 +7272,13 @@ CREATE TRIGGER _200_forbid_template_from_other_org BEFORE INSERT OR UPDATE OF te
 
 
 --
+-- Name: organizations _200_time_zone; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _200_time_zone BEFORE INSERT OR UPDATE OF time_zone ON app_public.organizations FOR EACH ROW WHEN ((new.time_zone IS NOT NULL)) EXECUTE FUNCTION app_private.tg_organizations__time_zone();
+
+
+--
 -- Name: categories _250_reset_auto_created_through; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -9143,6 +9221,84 @@ GRANT ALL ON FUNCTION app_hidden.organization_id_by_slug(p_slug text) TO theopen
 
 
 --
+-- Name: TABLE projects; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT,DELETE ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.id; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.organization_id; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(organization_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.creator_user_id; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(creator_user_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.slug; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(slug),UPDATE(slug) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.name; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(name),UPDATE(name) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.target_date; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(target_date),UPDATE(target_date) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.category_id; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(category_id),UPDATE(category_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.is_public; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(is_public),UPDATE(is_public) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN projects.target_time; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT INSERT(target_time),UPDATE(target_time) ON TABLE app_public.projects TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION project_window(project app_public.projects); Type: ACL; Schema: app_hidden; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_hidden.project_window(project app_public.projects) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.project_window(project app_public.projects) TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION approve_sponsorship_application(application_id uuid, review_after interval, note text); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -9245,6 +9401,13 @@ GRANT UPDATE(organization_type) ON TABLE app_public.organizations TO theopenpres
 --
 
 GRANT UPDATE(experimental_features_enabled) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN organizations.time_zone; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(time_zone) ON TABLE app_public.organizations TO theopenpresenter_visitor;
 
 
 --
@@ -9479,6 +9642,13 @@ REVOKE ALL ON FUNCTION app_private.tg_organizations__create_default_category() F
 
 
 --
+-- Name: FUNCTION tg_organizations__time_zone(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_organizations__time_zone() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION tg_project_medias__cleanup_unused_media(); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -9589,76 +9759,6 @@ GRANT ALL ON FUNCTION app_public.confirm_account_deletion(token text) TO theopen
 
 
 --
--- Name: TABLE projects; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT SELECT,DELETE ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.id; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(id) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.organization_id; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(organization_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.creator_user_id; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(creator_user_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.slug; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(slug),UPDATE(slug) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.name; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(name),UPDATE(name) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.target_date; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(target_date),UPDATE(target_date) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.category_id; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(category_id),UPDATE(category_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.is_public; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(is_public),UPDATE(is_public) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
--- Name: COLUMN projects.target_time; Type: ACL; Schema: app_public; Owner: -
---
-
-GRANT INSERT(target_time),UPDATE(target_time) ON TABLE app_public.projects TO theopenpresenter_visitor;
-
-
---
 -- Name: FUNCTION create_full_project(p_organization_id uuid, name text, slug text, tags uuid[], category_id uuid, target_date timestamp with time zone, template_project_id uuid, target_time time without time zone); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -9667,11 +9767,11 @@ GRANT ALL ON FUNCTION app_public.create_full_project(p_organization_id uuid, nam
 
 
 --
--- Name: FUNCTION create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean); Type: ACL; Schema: app_public; Owner: -
+-- Name: FUNCTION create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean, time_zone text); Type: ACL; Schema: app_public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean) TO theopenpresenter_visitor;
+REVOKE ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean, time_zone text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean, time_zone text) TO theopenpresenter_visitor;
 
 
 --
@@ -10935,5 +11035,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict r5zO7i4AxRgtjp9G0XTZ1OcplthMjLQheWURmj40vjoYDnXj9rJedBrP4vaRkz9
+\unrestrict S35w06lSIeVUTRuUXAATcotRgM9Q5KjFun3G1McbbgPzoQOBcHpJegldPKUnS6G
 
