@@ -1,6 +1,8 @@
 import type { OutputPresence, PresentCommand } from "@repo/base-plugin";
 import {
   FULLSCREEN_MESSAGE,
+  FULLSCREEN_RESULT_MESSAGE,
+  type FullscreenResult,
   announcePresentWindow,
   browserName,
   canCloseSelf,
@@ -19,8 +21,18 @@ import {
 } from "@repo/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-const goFullscreen = () =>
-  document.documentElement.requestFullscreen?.().catch(() => {});
+const goFullscreen = async (): Promise<FullscreenResult> => {
+  if (document.fullscreenElement) return { ok: true };
+  try {
+    await document.documentElement.requestFullscreen();
+    return { ok: true };
+  } catch (error) {
+    return {
+      ok: false,
+      reason: error instanceof Error ? error.name : "unknown",
+    };
+  }
+};
 
 const useIsFullscreen = () => {
   const [fullscreen, setFullscreen] = useState(
@@ -134,7 +146,14 @@ export const OutputPresenceReporter = ({
     if (!isBrowserWindow) return;
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== window.location.origin) return;
-      if (event.data?.type === FULLSCREEN_MESSAGE) void goFullscreen();
+      if (event.data?.type !== FULLSCREEN_MESSAGE) return;
+      const { requestId } = event.data;
+      void goFullscreen().then((result) =>
+        (event.source as Window | null)?.postMessage(
+          { type: FULLSCREEN_RESULT_MESSAGE, requestId, ...result },
+          event.origin,
+        ),
+      );
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

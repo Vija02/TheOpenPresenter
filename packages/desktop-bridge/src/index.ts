@@ -22,7 +22,10 @@ import {
 
 export { detectHost } from "./host";
 export type { DesktopHost, Monitor } from "./types";
-export type { WindowManagementPermission } from "./web/screens";
+export type {
+  FullscreenOutcome,
+  WindowManagementPermission,
+} from "./web/screens";
 export { displayKey, watchCurrentScreen } from "./web/screens";
 export { getDeviceId } from "./deviceId";
 export {
@@ -33,6 +36,7 @@ export {
 } from "./files";
 export {
   FULLSCREEN_MESSAGE,
+  FULLSCREEN_RESULT_MESSAGE,
   PRESENT_WINDOW_PREFIX,
   announcePresentWindow,
   browserName,
@@ -42,7 +46,7 @@ export {
   newWindowId,
   watchPresentWindows,
 } from "./web/presentChannel";
-export type { PresentWindowInfo } from "./web/presentChannel";
+export type { FullscreenResult, PresentWindowInfo } from "./web/presentChannel";
 
 export const desktop = {
   get host(): DesktopHost {
