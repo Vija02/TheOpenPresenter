@@ -43,6 +43,8 @@ test.describe("Slides Plugin", () => {
     loginAndGoToProject,
     uppyUploadFile,
   }) => {
+    // Office Online converts it, which can take most of a minute
+    test.setTimeout(120_000);
     await loginAndGoToProject();
 
     await projectPage.createPlugin("Slides");

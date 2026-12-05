@@ -385,9 +385,15 @@ test.describe("Onboarding", () => {
     await expect(page.getByTestId("cue-done")).toContainText(
       "That's the basics!",
     );
+    // Saved before the reload. The live project never goes network idle.
+    const saved = page.waitForResponse(
+      (res) =>
+        res.url().includes("/graphql") &&
+        !!res.request().postData()?.includes("MergeOnboardingData"),
+    );
     await page.getByTestId("cue-done-close").click();
     await expect(page.getByTestId("cue-done")).toHaveCount(0);
-    await page.waitForLoadState("networkidle");
+    await saved;
     await page.reload();
     await expect(page.getByTestId("scenes-section")).toBeVisible();
     await expect(page.getByTestId("cue-welcome")).toHaveCount(0);
