@@ -167,7 +167,10 @@ test.describe("Recordings", () => {
     ]);
 
     await output.selectOption({ label: "Confidence monitor" });
-    await expect(page).toHaveURL(/output=2/);
+    // Outputs other than Main are keyed by their org output's id
+    await expect(page).toHaveURL(/output=[0-9a-f-]{36}/);
+    // The org's outputs reach a new project in its first recorded change
+    await activity(page, "Back to the scene").click();
     // The confidence monitor shows what's coming next
     await expect(
       page
