@@ -124,7 +124,12 @@ export class LyricsPlugin {
     await editor.click();
     await editor.press("ControlOrMeta+a");
     await editor.press("Backspace");
-    await editor.pressSequentially(content);
+    // A line at a time: key by key, a long song outlasts the test on CI
+    const lines = content.split("\n");
+    for (const [i, line] of lines.entries()) {
+      if (i > 0) await editor.press("Enter");
+      if (line) await this.page.keyboard.insertText(line);
+    }
 
     await dialog.getByRole("button", { name: "Add to list" }).click();
   }
@@ -140,6 +145,11 @@ export class LyricsPlugin {
     const scope = await this.openAddSurface();
 
     const enableButton = scope.getByTestId("ly-enable-mwl");
+    // Sources load first; until then neither shows
+    await enableButton
+      .or(scope.getByTestId("ly-setlist-card"))
+      .first()
+      .waitFor();
     // Already on for this org (the empty state is gone), nothing to do.
     if (!(await enableButton.count())) return scope;
 

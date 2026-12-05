@@ -40,6 +40,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   /* Retry on CI only */
   retries: process.env.CI ? 1 : 0,
+  /* CI runners are slow; the slowest test passes there in ~24s */
+  timeout: process.env.CI ? 45_000 : 30_000,
   /* Each worker owns its test data (helpers/workerData), so tests can overlap */
   workers: process.env.CI ? 2 : undefined,
   expect: {

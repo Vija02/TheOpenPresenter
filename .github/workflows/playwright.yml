@@ -105,11 +105,22 @@ jobs:
           CONFIRM_DROP=1 yarn setup
           yarn build
 
+          # Quick tunnels are rate limited (429), most often when all shards
+          # ask at once. Ask again after a jittered backoff.
           TUNNEL_URL=""
-          for i in $(seq 1 30); do
-            TUNNEL_URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/cloudflared.log | head -1 || true)
+          for attempt in 1 2 3 4 5; do
+            for i in $(seq 1 30); do
+              TUNNEL_URL=$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' /tmp/cloudflared.log | head -1 || true)
+              [ -n "$TUNNEL_URL" ] && break
+              grep -q 'provisioning failed' /tmp/cloudflared.log && break
+              sleep 1
+            done
             [ -n "$TUNNEL_URL" ] && break
-            sleep 1
+            [ "$attempt" -eq 5 ] && break
+            echo "cloudflared attempt $attempt failed:"; cat /tmp/cloudflared.log
+            pkill cloudflared || true
+            sleep $(( attempt * 15 + RANDOM % 15 ))
+            cloudflared tunnel --url http://localhost:5678 > /tmp/cloudflared.log 2>&1 &
           done
           if [ -z "$TUNNEL_URL" ]; then echo "Failed to obtain cloudflared URL"; cat /tmp/cloudflared.log; exit 1; fi
           echo "PUBLIC_ROOT_URL: $TUNNEL_URL"
