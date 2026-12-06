@@ -1,3 +1,4 @@
+import { canOutlineUnderText } from "@repo/lib";
 import { CSSProperties } from "react";
 
 import { StageMetrics, toPx } from "../geometry/scale";
@@ -179,6 +180,9 @@ const alignToFlex = (
 ): CSSProperties["justifyContent"] =>
   valign === "top" ? "flex-start" : valign === "bottom" ? "flex-end" : "center";
 
+// Without it the outline is drawn over the letters, so leave it out
+const outlineUnderText = canOutlineUnderText();
+
 /** Text properties that do not depend on the fitted size. */
 export const textStyleToCss = (
   style: TextStyle,
@@ -193,10 +197,11 @@ export const textStyleToCss = (
   letterSpacing:
     style.letterSpacing !== 0 ? `${toPx(style.letterSpacing, m)}px` : undefined,
   textShadow: textShadowToCss(style.shadows, m),
-  WebkitTextStroke: style.outline
-    ? `${toPx(style.outline.width, m)}px ${paintToCss(style.outline.paint)}`
-    : undefined,
-  paintOrder: style.outline ? "stroke fill" : undefined,
+  ...(style.outline &&
+    outlineUnderText && {
+      WebkitTextStroke: `${toPx(style.outline.width, m)}px ${paintToCss(style.outline.paint)}`,
+      paintOrder: "stroke fill",
+    }),
   textTransform:
     style.textTransform && style.textTransform !== "none"
       ? style.textTransform

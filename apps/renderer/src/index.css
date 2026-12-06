@@ -9,6 +9,13 @@ body {
   background-color: black;
 }
 
+/* 100vh first: dvh needs Chrome 108, and Chromecasts are older */
+.full-viewport {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+}
+
 .landing {
   @apply h-full text-white p-10 md:p-20;
 

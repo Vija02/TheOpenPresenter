@@ -13,6 +13,7 @@ import { Provider } from "urql";
 import { Router } from "wouter";
 
 import App from "./App";
+import "./compat";
 import "./index.css";
 import { listenForOutputVolumeChanges } from "./outputVolume";
 import { trpc, trpcClient } from "./trpc";
