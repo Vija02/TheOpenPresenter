@@ -6,6 +6,7 @@ import {
   getExternalDisplays,
   isAvailable,
 } from "../modules/top-external-display";
+import type { CastPageState } from "./cast";
 
 export { isAvailable as externalDisplaySupported };
 
@@ -18,6 +19,8 @@ export type ExternalDisplayPageState = {
   display: Pick<ExternalDisplay, "name" | "kind"> | null;
   /** The output on the TV, or null when it mirrors the phone */
   outputId: string | null;
+  /** Missing where casting isn't available */
+  cast?: CastPageState;
 };
 
 export const pushStateScript = (state: ExternalDisplayPageState) => `

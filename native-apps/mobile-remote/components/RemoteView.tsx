@@ -29,6 +29,7 @@ import { WebView, WebViewNavigation } from "react-native-webview";
 import type { ShouldStartLoadRequest } from "react-native-webview/lib/WebViewTypes";
 
 import { fetchCurrentUser } from "../lib/auth";
+import { castSupported, useCast } from "../lib/cast";
 import {
   DirectTarget,
   findDirect,
@@ -54,7 +55,7 @@ import {
   createScreenShareHost,
   screenShareMode,
 } from "../lib/screenShare";
-import { getServerUrl } from "../lib/server";
+import { getServerUrl, isDefaultServer } from "../lib/server";
 import { clearSession, restoreSession } from "../lib/session";
 import { colors } from "../lib/theme";
 import {
@@ -88,6 +89,7 @@ const injectedFor = (connection: "direct" | "cloud") => `
     connection,
     screenShare: screenShareMode,
     externalDisplay: externalDisplaySupported,
+    cast: castSupported,
   })};
   (function () {
     // Newer Android WebViews also report the system bars, doubling the gap.
@@ -217,21 +219,37 @@ export default function RemoteView({ path, remember, direct }: Props) {
     };
   }, [tvShowing]);
 
+  // The receiver page lives on the default server, so only its projects
+  const castBase =
+    castSupported && isDefaultServer()
+      ? renderBaseFor(`${server}${path}`)
+      : null;
+  const cast = useCast(castBase);
+
   const tvState: ExternalDisplayPageState = {
     display: display ? { name: display.name, kind: display.kind } : null,
     outputId: tvShowing ? tvOutput : null,
+    cast: castBase ? cast.state : undefined,
   };
   const tvStateScript = pushStateScript(tvState);
 
+  const { start: startCast, stop: stopCast } = cast;
   const onTvMessage = useCallback(
-    (msg: { action?: string; outputId?: unknown }) => {
+    (msg: { action?: string; outputId?: unknown; deviceId?: unknown }) => {
       if (msg.action === "show" && typeof msg.outputId === "string") {
         setTvOutput(msg.outputId);
       } else if (msg.action === "stop") {
         setTvOutput(null);
+      } else if (msg.action === "cast" && typeof msg.outputId === "string") {
+        startCast(
+          msg.outputId,
+          typeof msg.deviceId === "string" ? msg.deviceId : undefined,
+        );
+      } else if (msg.action === "stopCast") {
+        stopCast();
       }
     },
-    [],
+    [startCast, stopCast],
   );
 
   const leave = useCallback(() => {
@@ -556,7 +574,11 @@ type FrameProps = {
   onReady: () => void;
   onFailed: (message: string) => void;
   tvStateScript: string;
-  onTvMessage: (msg: { action?: string; outputId?: unknown }) => void;
+  onTvMessage: (msg: {
+    action?: string;
+    outputId?: unknown;
+    deviceId?: unknown;
+  }) => void;
 };
 
 function RemoteFrame({
@@ -602,7 +624,7 @@ function RemoteFrame({
   const tvStateRef = useRef(tvStateScript);
   tvStateRef.current = tvStateScript;
   const pushTvState = useCallback(() => {
-    if (externalDisplaySupported)
+    if (externalDisplaySupported || castSupported)
       webRef.current?.injectJavaScript(tvStateRef.current);
   }, []);
   useEffect(pushTvState, [tvStateScript, pushTvState]);

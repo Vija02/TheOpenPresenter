@@ -5,6 +5,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
 import { cx } from "class-variance-authority";
 import {
   MdAirplay,
+  MdCast,
   MdClose,
   MdDevices,
   MdFullscreen,
@@ -22,6 +23,7 @@ import { OUTPUT_KINDS, outputKind } from "../RendererManagement/outputKinds";
 import { useOutputs } from "../RendererManagement/useOutputs";
 import {
   nativeDisplayName,
+  stopNativeCast,
   stopNativeDisplay,
   useNativeDisplay,
 } from "./nativeDisplay";
@@ -159,35 +161,47 @@ const useDestinations = () => {
       });
     }
 
+    // TVs this device shows this output on, matched to presences by name
+    const mine: { name: string; icon: React.ReactNode; stop: () => void }[] =
+      [];
+    if (tv.display && tv.outputId === outputId) {
+      mine.push({
+        name: nativeDisplayName(tv),
+        icon: <MdAirplay />,
+        stop: stopNativeDisplay,
+      });
+    }
+    if (tv.cast?.device && tv.cast.outputId === outputId) {
+      mine.push({
+        name: tv.cast.device.name,
+        icon: <MdCast />,
+        stop: stopNativeCast,
+      });
+    }
+
     const tvs = own.filter((p) => p.where === "tv");
-    const tvIsMine = tv.outputId === outputId;
     for (const p of tvs) {
-      const isMine = tvIsMine && p.screenName === nativeDisplayName(tv);
+      const match = mine.find((m) => m.name === p.screenName);
       list.push({
         key: p.windowId,
-        icon: <MdAirplay />,
+        icon: match?.icon ?? <MdAirplay />,
         label: p.screenName ?? "A TV",
-        detail: isMine ? "From this device" : (p.machine ?? undefined),
-        actions: isMine
-          ? [
-              closeAction(
-                `Stop showing it on ${p.screenName}`,
-                stopNativeDisplay,
-              ),
-            ]
+        detail: match ? "From this device" : (p.machine ?? undefined),
+        actions: match
+          ? [closeAction(`Stop showing it on ${match.name}`, match.stop)]
           : [],
-        whyNot: isMine ? undefined : "Stop it on the device showing it",
+        whyNot: match ? undefined : "Stop it on the device showing it",
       });
     }
     // Before it has reported in
-    if (tvIsMine && !tvs.some((p) => p.screenName === nativeDisplayName(tv))) {
-      const name = nativeDisplayName(tv);
+    for (const m of mine) {
+      if (tvs.some((p) => p.screenName === m.name)) continue;
       list.push({
-        key: "tv",
-        icon: <MdAirplay />,
-        label: name,
+        key: `tv:${m.name}`,
+        icon: m.icon,
+        label: m.name,
         detail: "From this device",
-        actions: [closeAction(`Stop showing it on ${name}`, stopNativeDisplay)],
+        actions: [closeAction(`Stop showing it on ${m.name}`, m.stop)],
       });
     }
 

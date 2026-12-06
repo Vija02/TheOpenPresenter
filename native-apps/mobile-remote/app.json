@@ -24,7 +24,7 @@
         "NSMicrophoneUsageDescription": "Some tools in the remote, like the audio recorder, use the microphone.",
         "NSCameraUsageDescription": "Lets you take photos to add to your presentation.",
         "NSPhotoLibraryUsageDescription": "Lets you pick photos and videos to add to your presentation.",
-        "NSLocalNetworkUsageDescription": "Lets you find and connect to computers running TheOpenPresenter on your network.",
+        "NSLocalNetworkUsageDescription": "Lets you find computers running TheOpenPresenter, and TVs to cast to, on your network.",
         "NSBonjourServices": ["_theopenpresenter._udp"]
       },
       "associatedDomains": ["applinks:theopenpresenter.com"]
