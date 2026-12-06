@@ -19,5 +19,6 @@ export * from "./text/fontStatus";
 export * from "./text/useRefetchWhenFontsMissing";
 export * from "./text/measure";
 export * from "./useFeedData";
+export * from "./useLayerSwap";
 export * from "./useLayoutVideoPreload";
 export * from "./useReadOutputs";
