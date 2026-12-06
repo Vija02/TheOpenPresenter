@@ -500,10 +500,10 @@ const PluginLookRenderer = React.memo(
 
     return (
       <div
+        className={inLayout ? undefined : "full-viewport"}
         style={{
           position: "relative",
-          width: inLayout ? "100%" : "100vw",
-          height: inLayout ? "100%" : "100dvh",
+          ...(inLayout && { width: "100%", height: "100%" }),
         }}
       >
         <LayoutOutputPluginApi>
@@ -779,9 +779,9 @@ const PluginRenderer = React.memo(
         ref={setPluginDiv}
         id={`pl-${resolvedPluginName}`}
         key={pluginId}
+        className={inLayout ? undefined : "full-viewport"}
         style={{
-          width: inLayout ? "100%" : "100vw",
-          height: inLayout ? "100%" : "100dvh",
+          ...(inLayout && { width: "100%", height: "100%" }),
           userSelect: "none",
           pointerEvents: "none",
         }}

@@ -123,7 +123,7 @@ function Root() {
         <OrganizationFonts />
         <ErrorProvider>
           <AudioCheckProvider>
-            <div style={{ width: "100vw", height: "100dvh" }}>
+            <div className="full-viewport">
               <LookSample
                 lookKey={lookSample.lookKey}
                 initialPluginName={lookSample.pluginName}
@@ -189,11 +189,7 @@ export const AppInner = ({
   );
 
   return (
-    <div
-      style={{ width: "100vw", height: "100dvh" }}
-      tabIndex={0}
-      onKeyDown={handleKeyPress}
-    >
+    <div className="full-viewport" tabIndex={0} onKeyDown={handleKeyPress}>
       {desktop.isDesktop ? (
         <DesktopHandler>
           <Body hostElementId={hostElementId} hostSpec={hostSpec} />

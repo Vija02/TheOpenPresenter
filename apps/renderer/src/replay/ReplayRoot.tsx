@@ -245,7 +245,7 @@ export const ReplayRoot = ({ rendererId }: { rendererId: string }) => {
   if (!doc) return null;
   return (
     <LocalPluginDataProvider key={docKey} document={doc} rendererId={outputId}>
-      <div style={{ width: "100vw", height: "100dvh" }}>
+      <div className="full-viewport">
         <Body hostElementId={null} hostSpec={null} />
       </div>
     </LocalPluginDataProvider>
