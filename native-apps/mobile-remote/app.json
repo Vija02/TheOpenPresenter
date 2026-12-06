@@ -2,7 +2,7 @@
   "expo": {
     "name": "TheOpenPresenter",
     "slug": "TheOpenPresenter-mobile",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "owner": "vija02",
     "scheme": "theopenpresenter-mobile",
     "platforms": ["ios", "android"],
