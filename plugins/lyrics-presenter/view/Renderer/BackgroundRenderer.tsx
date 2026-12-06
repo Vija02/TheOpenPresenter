@@ -1,4 +1,4 @@
-import { LayoutRenderer } from "@repo/layout/react";
+import { LayoutRenderer, useLayerSwap } from "@repo/layout/react";
 import { CSSProperties, useMemo } from "react";
 
 import { backgroundScope, resolveLiveBackground } from "../../src/activation";
@@ -43,6 +43,7 @@ const BackgroundRenderer = () => {
   );
   const since =
     backgroundRun && backgroundRun.key === liveKey ? backgroundRun.since : null;
+  const { layerStyle, cover } = useLayerSwap(liveKey);
 
   return (
     <div
@@ -59,13 +60,7 @@ const BackgroundRenderer = () => {
             key={key}
             data-background-key={key}
             data-active={isActive}
-            style={{
-              position: "absolute",
-              inset: 0,
-              zIndex: isActive ? 1 : 0,
-              opacity: isActive ? 1 : 0,
-              transition: "opacity 300ms ease-in-out",
-            }}
+            style={layerStyle(key)}
           >
             <LayoutRenderer
               doc={background}
@@ -76,6 +71,7 @@ const BackgroundRenderer = () => {
           </div>
         );
       })}
+      {cover}
     </div>
   );
 };
