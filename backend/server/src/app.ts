@@ -157,6 +157,7 @@ export async function makeApp({
   // These are our assets: images/etc; served out of the /backend/server/public folder (if present)
   await middleware.installSharedStatic(app);
   await middleware.installNativeAppLinks(app);
+  await middleware.installCastReceiver(app);
   if (isTest || isDev) {
     await middleware.installE2EServerCommand(app);
   }

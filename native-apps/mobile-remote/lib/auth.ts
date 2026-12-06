@@ -229,10 +229,9 @@ export async function loginWithBrowser(): Promise<"success" | "cancelled"> {
   return "success";
 }
 
-/** Opens a website page signed in as the app's user; falls back to a plain link. */
-export async function openWebsiteSignedIn(path: string) {
+/** A one-minute token another device swaps for its own session at /qr-auth/login */
+export async function getHandoffToken(): Promise<string | null> {
   const serverUrl = getServerUrl();
-  let url = `${serverUrl}${path}`;
   try {
     const sid = await readSessionCookie(serverUrl);
     const res = await fetch(`${serverUrl}/qr-auth/handoff`, {
@@ -244,10 +243,19 @@ export async function openWebsiteSignedIn(path: string) {
       },
     });
     const { token } = res.ok ? await res.json() : {};
-    if (token) {
-      url = `${serverUrl}/qr-auth/login?token=${encodeURIComponent(token)}&persist-session=1&next=${encodeURIComponent(path)}`;
-    }
-  } catch {}
+    return typeof token === "string" ? token : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Opens a website page signed in as the app's user; falls back to a plain link. */
+export async function openWebsiteSignedIn(path: string) {
+  const serverUrl = getServerUrl();
+  const token = await getHandoffToken();
+  const url = token
+    ? `${serverUrl}/qr-auth/login?token=${encodeURIComponent(token)}&persist-session=1&next=${encodeURIComponent(path)}`
+    : `${serverUrl}${path}`;
   await WebBrowser.openBrowserAsync(url).catch(() => {});
 }
 

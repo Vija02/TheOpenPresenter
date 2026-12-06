@@ -6,7 +6,11 @@ import {
 import { usePluginMetaData } from "@repo/shared";
 import { useCallback, useSyncExternalStore } from "react";
 
-import { stopNativeDisplay, useNativeDisplay } from "./nativeDisplay";
+import {
+  stopNativeCast,
+  stopNativeDisplay,
+  useNativeDisplay,
+} from "./nativeDisplay";
 import { usePresentingRenderers } from "./usePresentingRenderers";
 
 /** One watcher per project, stopped when the last listener goes */
@@ -92,13 +96,17 @@ export type OutputLiveStatus = {
 export const usePresentStatus = () => {
   const { data: presenting, refetch } = usePresentingRenderers();
   const { windows, closeWindows } = usePresentWindows();
-  const tvOutputId = useNativeDisplay().outputId;
+  const native = useNativeDisplay();
+  const tvOutputId = native.outputId;
+  const castOutputId = native.cast?.outputId ?? null;
 
   const statusOf = useCallback(
     (outputId: string): OutputLiveStatus => {
       const own = windows.filter((w) => w.outputId === outputId);
       const onDisplay =
-        (presenting ?? []).includes(outputId) || tvOutputId === outputId;
+        (presenting ?? []).includes(outputId) ||
+        tvOutputId === outputId ||
+        castOutputId === outputId;
       return {
         isLive: own.length > 0 || onDisplay,
         windows: own,
@@ -106,34 +114,38 @@ export const usePresentStatus = () => {
         canStop: onDisplay || own.some((w) => w.canClose),
       };
     },
-    [presenting, windows, tvOutputId],
+    [presenting, windows, tvOutputId, castOutputId],
   );
 
   const stoppableOutputIds = [
     ...new Set([
       ...(presenting ?? []),
       ...windows.filter((w) => w.canClose).map((w) => w.outputId),
+      // Unlike AirPlay, casting is started on purpose
+      ...(castOutputId ? [castOutputId] : []),
     ]),
   ];
 
   const stop = useCallback(
     async (outputId: string) => {
       if (outputId === tvOutputId) stopNativeDisplay();
+      if (outputId === castOutputId) stopNativeCast();
       await desktop.stopPresenting(outputId);
       closeWindows({ outputId });
       await refetch();
     },
-    [closeWindows, refetch, tvOutputId],
+    [closeWindows, refetch, tvOutputId, castOutputId],
   );
 
   const stopAll = useCallback(async () => {
     if (tvOutputId) stopNativeDisplay();
+    if (castOutputId) stopNativeCast();
     await Promise.all(
       (presenting ?? []).map((outputId) => desktop.stopPresenting(outputId)),
     );
     closeWindows();
     await refetch();
-  }, [closeWindows, presenting, refetch, tvOutputId]);
+  }, [closeWindows, presenting, refetch, tvOutputId, castOutputId]);
 
   const closeWindow = useCallback(
     (id: string) => closeWindows({ id }),

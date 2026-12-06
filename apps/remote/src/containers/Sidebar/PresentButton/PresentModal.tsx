@@ -17,6 +17,7 @@ import { useState } from "react";
 import {
   MdAirplay,
   MdArrowBack,
+  MdCast,
   MdCheckCircle,
   MdClose,
   MdDownload,
@@ -39,10 +40,12 @@ import { OutputSelect, OutputTree } from "./OutputTree";
 import { VirtualScreens } from "./VirtualScreens";
 import { onPresentClick } from "./desktopPresent";
 import {
+  castToNative,
   nativeDisplayName,
   nativeDisplaySupported,
   nativePlatform,
   showOnNativeDisplay,
+  stopNativeCast,
   stopNativeDisplay,
   useNativeDisplay,
 } from "./nativeDisplay";
@@ -378,56 +381,124 @@ const TvSection = ({
   const tv = useNativeDisplay();
   const nameOf = useOutputName();
   const outputName = nameOf(outputId);
+  const cast = tv.cast;
 
-  if (!tv.display) {
-    const ios = nativePlatform() === "ios";
-    return (
-      <div className="flex items-start gap-3 rounded-sm border border-stroke bg-surface-secondary p-3 text-sm">
-        <MdAirplay className="mt-0.5 size-5 shrink-0 text-secondary" />
-        <span className="min-w-0 flex-1">
-          <span className="block font-medium">
-            {ios ? "Show it on a TV with AirPlay" : "Show it on a TV"}
-          </span>
-          <span className="block text-xs text-secondary">
-            {ios
-              ? "Open Control Centre, tap Screen Mirroring and pick your TV. It will show up here."
-              : "Connect this device to the TV with a USB-C to HDMI cable. It will show up here."}
-          </span>
+  const hint = !tv.display && !cast?.device && (
+    <div className="flex items-start gap-3 rounded-sm border border-stroke bg-surface-secondary p-3 text-sm">
+      <MdAirplay className="mt-0.5 size-5 shrink-0 text-secondary" />
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">
+          {nativePlatform() === "ios"
+            ? "Show it on a TV with AirPlay"
+            : "Show it on a TV"}
         </span>
-      </div>
-    );
-  }
+        <span className="block text-xs text-secondary">
+          {nativePlatform() === "ios"
+            ? "Open Control Centre, tap Screen Mirroring and pick your TV. It will show up here."
+            : "Connect this device to the TV with a USB-C to HDMI cable. It will show up here."}
+        </span>
+      </span>
+    </div>
+  );
 
-  const name = nativeDisplayName(tv);
-  const showingThis = tv.outputId === outputId;
+  return (
+    <div className="flex flex-col gap-1">
+      {tv.display && (
+        <TvRow
+          icon={<MdAirplay />}
+          name={nativeDisplayName(tv)}
+          outputId={outputId}
+          showing={tv.outputId}
+          onShow={() => {
+            showOnNativeDisplay(outputId);
+            captureEvent("presented", { present_type: "phone_tv" });
+          }}
+          onStop={stopNativeDisplay}
+          onDone={onDone}
+        />
+      )}
+      {cast?.device && (
+        <TvRow
+          icon={<MdCast />}
+          name={cast.device.name}
+          outputId={outputId}
+          showing={cast.outputId}
+          onShow={() => {
+            castToNative(outputId);
+            captureEvent("presented", { present_type: "cast" });
+          }}
+          onStop={stopNativeCast}
+          onDone={onDone}
+        />
+      )}
+      {cast &&
+        !cast.device &&
+        cast.devices.map((d) => (
+          <DestinationRow
+            key={d.id}
+            icon={<MdCast />}
+            title={d.name}
+            description={
+              cast.connecting ? "Connecting…" : `Cast ${outputName} to it`
+            }
+            onClick={() => {
+              castToNative(outputId, d.id);
+              captureEvent("presented", { present_type: "cast" });
+              onDone();
+            }}
+          />
+        ))}
+      {hint}
+    </div>
+  );
+};
+const TvRow = ({
+  icon,
+  name,
+  outputId,
+  showing,
+  onShow,
+  onStop,
+  onDone,
+}: {
+  icon: React.ReactNode;
+  name: string;
+  outputId: string;
+  showing: string | null;
+  onShow: () => void;
+  onStop: () => void;
+  onDone: () => void;
+}) => {
+  const nameOf = useOutputName();
+  const outputName = nameOf(outputId);
+  const showingThis = showing === outputId;
 
   return (
     <div className="flex items-center gap-1">
       <div className="min-w-0 flex-1">
         <DestinationRow
-          icon={<MdAirplay />}
+          icon={icon}
           title={name}
           description={
             showingThis
               ? `Showing ${outputName}`
-              : tv.outputId
-                ? `Show ${outputName} instead of ${nameOf(tv.outputId)}`
+              : showing
+                ? `Show ${outputName} instead of ${nameOf(showing)}`
                 : `Show ${outputName} on it`
           }
           onClick={() => {
             if (!showingThis) {
-              showOnNativeDisplay(outputId);
-              captureEvent("presented", { present_type: "phone_tv" });
+              onShow();
               toast.success(`Showing ${outputName} on ${name}`);
             }
             onDone();
           }}
         />
       </div>
-      {tv.outputId && (
+      {showing && (
         <button
           type="button"
-          onClick={stopNativeDisplay}
+          onClick={onStop}
           aria-label={`Stop showing it on ${name}`}
           title={`Stop showing it on ${name}`}
           className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded text-tertiary transition-colors hover:bg-surface-primary-hover hover:text-fill-destructive focus:outline-none focus-visible:ring-2 focus-visible:ring-accent"

@@ -38,6 +38,10 @@ Android and iOS app for controlling presentations from a phone. It's a native sh
      - The screen stays on while the TV shows it, since locking the phone ends AirPlay. iOS only shows our view while the app is open. In the background the TV mirrors the phone again. Android keeps it showing.
      - The window closes when you leave the remote or the TV disconnects.
      - The native module handles several screens, each by its own id. The app only uses the first for now, so showing more than one TV later is a JS change that can ship as an update.
+   - **Cast to a Chromecast** (`lib/cast.ts`): Present → On a TV → "Cast to a TV" opens the phone's Cast picker. The Chromecast opens our receiver page, `/cast/receiver` (`backend/server/src/middleware/installCastReceiver.ts`), which shows the render page by itself. Casting keeps going when the phone locks or leaves the remote, until it's stopped.
+     - Signing in: the app sends the receiver a `/qr-auth/handoff` token once per cast, which the TV swaps for its own session (needs Redis).
+     - Only for the default server, since the receiver page has one fixed address. Studio projects cast through the cloud copy.
+     - Receiver ID `933BCAA7`, set in `app.config.js` (see "Google Cast" below).
 5. **Server** (`app/server.tsx`): defaults to `https://theopenpresenter.com`; self-hosters can enter their own address.
 
 Ready for "auto open based on a setting" later: `lib/projects.ts` already stores the last org and project. `app/index.tsx` is where a launch-time redirect would go.
@@ -121,6 +125,14 @@ If the app is set to a different server, these links open in the browser instead
   - `NATIVE_APP_ANDROID_CERT_SHA256`: the signing certificate fingerprints. The EAS one is on expo.dev, under the project's Credentials. With Play App Signing, also add Google's, from the Play Console's "App signing" page.
 - **When the app isn't installed**: `/open/...` shows a short "open this on your phone" page.
 - **Custom scheme**: `theopenpresenter-mobile://open/join?peer=…` works too, but some Android camera apps won't offer to open it.
+
+## Google Cast
+
+1. Register at the [Google Cast SDK Developer Console](https://cast.google.com/publish) ($5 once). Add a **Custom Receiver** with the URL `https://theopenpresenter.com/cast/receiver`. Its Application ID, `933BCAA7`, is the default in `app.config.js`. Changing it needs a new build.
+2. Until it's published, only devices added under **Cast Receiver Devices** (by serial number) can run it. A new device takes about 15 minutes to work.
+3. To test against a dev server, register a second receiver with `http://<your IP>:<port>/cast/receiver`, where the IP matches `ROOT_URL`, and build with `CAST_RECEIVER_APP_ID` set to its ID.
+
+Android's Cast SDK is pinned to 22.3.1 in `app.config.js`: 23+ needs compileSdk 37.
 
 ## Analytics
 

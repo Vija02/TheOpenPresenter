@@ -1,0 +1,38 @@
+diff --git a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java
+index aa910d5..1e7a988 100644
+--- a/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java
++++ b/node_modules/react-native-google-cast/android/src/main/java/com/reactnative/googlecast/api/RNGCDiscoveryManager.java
+@@ -110,14 +110,33 @@ public class RNGCDiscoveryManager
+ 
+   @ReactMethod
+   public void startDiscovery(final Promise promise) {
++    setScanning(true);
+     promise.resolve(null);
+   }
+ 
+   @ReactMethod
+   public void stopDiscovery(final Promise promise) {
++    setScanning(false);
+     promise.resolve(null);
+   }
+ 
++  // Without REQUEST_DISCOVERY the router only lists TVs something else found
++  private void setScanning(final boolean on) {
++    final ReactApplicationContext context = getReactApplicationContext();
++    context.runOnUiQueueThread(new Runnable() {
++      @Override
++      public void run() {
++        CastContext castContext = RNGCCastContext.getSharedInstance(context);
++        if (castContext == null) return;
++        MediaRouter.getInstance(context).addCallback(
++          castContext.getMergedSelector(),
++          mediaRouterCallback,
++          on ? MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY : 0);
++        mListenersAttached = true;
++      }
++    });
++  }
++
+   @Override
+   public void onHostResume() {
+     final ReactApplicationContext context = getReactApplicationContext();

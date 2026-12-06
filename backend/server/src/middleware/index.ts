@@ -2,6 +2,7 @@ import installAi from "./installAi";
 import installAnalyticsProxy from "./installAnalyticsProxy";
 import installAutoLogin from "./installAutoLogin";
 import installCSRFProtection from "./installCSRFProtection";
+import installCastReceiver from "./installCastReceiver";
 import installClientPluginStatic from "./installClientPluginStatic";
 import installCloudConnection from "./installCloudConnection";
 import installCloudSyncLive from "./installCloudSyncLive";
@@ -67,6 +68,7 @@ export {
   installImpersonation,
   installInitDemo,
   installLogging,
+  installCastReceiver,
   installNativeAppLinks,
   installObservability,
   installPassport,
