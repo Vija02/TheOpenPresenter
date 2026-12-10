@@ -42,8 +42,12 @@ export const EMPTY_ANNOTATED_TEXT = "\u200B";
 const toKebab = (key: string) =>
   key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
 
+/** Values come from shared docs */
+const escapeAttribute = (value: string) =>
+  value.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
 export const toCssText = (style: CSSProperties): string =>
   Object.entries(style)
     .filter(([, value]) => value !== undefined && value !== null)
-    .map(([key, value]) => `${toKebab(key)}:${value}`)
+    .map(([key, value]) => `${toKebab(key)}:${escapeAttribute(String(value))}`)
     .join(";");

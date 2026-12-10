@@ -1,7 +1,12 @@
 import { hash } from "ohash";
 
-import { SpanRoleStyle, TextTransform } from "../../schema/style";
+import {
+  SpanRoleStyle,
+  TextHighlight,
+  TextTransform,
+} from "../../schema/style";
 import { Span } from "../../template/spans";
+import { TextLine, spansToLines, splitLineEdges } from "../../text/columns";
 import {
   EMPTY_ANNOTATED_TEXT,
   annotatedStyle,
@@ -10,6 +15,7 @@ import {
   toCssText,
 } from "./annotation";
 import { getFontGeneration } from "./fontStatus";
+import { highlightHtml } from "./highlight";
 import { splitAtBreaks } from "./lines";
 
 export type MeasureSpec = {
@@ -70,7 +76,9 @@ export const spansToHtml = (
           : "",
         role.fontWeight !== undefined ? `font-weight:${role.fontWeight}` : "",
         role.fontStyle !== undefined ? `font-style:${role.fontStyle}` : "",
-        role.fontFamily !== undefined ? `font-family:${role.fontFamily}` : "",
+        role.fontFamily !== undefined
+          ? `font-family:${escapeHtml(role.fontFamily)}`
+          : "",
       ].filter(Boolean);
       // Only on the run that ends the span, as in `renderStyledLines`
       const margin =
@@ -97,6 +105,30 @@ export const spansToHtml = (
         .join("");
     })
     .join("");
+
+export const highlightedLineHtml = (
+  line: TextLine,
+  roles: Record<string, SpanRoleStyle> | null,
+  highlight: TextHighlight,
+): string => {
+  const { lead, words, trail } = splitLineEdges(line);
+  return (
+    escapeHtml(lead) +
+    highlightHtml(spansToHtml(words, roles), highlight) +
+    escapeHtml(trail)
+  );
+};
+
+export const highlightedSpansToHtml = (
+  spans: Span[],
+  roles: Record<string, SpanRoleStyle> | null,
+  highlight: TextHighlight | null | undefined,
+): string =>
+  highlight
+    ? spansToLines(spans)
+        .map((line) => highlightedLineHtml(line, roles, highlight))
+        .join("\n")
+    : spansToHtml(spans, roles);
 
 let measureNode: HTMLDivElement | null = null;
 

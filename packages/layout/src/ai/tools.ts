@@ -282,14 +282,37 @@ const TOOL_LIST = [
         units(),
         "Only used when fit is 'columns': space between columns, design units.",
       ),
+      highlight: opt(
+        z4.strictObject({
+          color: z4.string().describe("CSS colour, e.g. '#000000'."),
+          opacity: z4.number().min(0).max(1).describe("0-1."),
+          paddingX: z4.number().min(0).describe("em, e.g. 0.3."),
+          paddingY: z4.number().min(0).describe("em, e.g. 0.08."),
+          radius: z4.number().min(0).describe("em, e.g. 0."),
+        }),
+        "A colour behind each line of text, hugging the words.",
+      ),
+      removeHighlight: opt(z4.boolean(), "True turns the highlight off."),
     }),
-    run: (doc, { id, ...patch }) => {
+    run: (doc, { id, highlight, removeHighlight, ...patch }) => {
       const element = requireElement(doc, id);
       if (element.type !== "text") {
         throw new Error(`Element "${id}" is not text, so it has no style.`);
       }
+      const highlightPatch = removeHighlight
+        ? { highlight: null }
+        : highlight
+          ? {
+              highlight: {
+                paint: solidPaint(highlight.color, highlight.opacity),
+                paddingX: highlight.paddingX,
+                paddingY: highlight.paddingY,
+                radius: highlight.radius,
+              },
+            }
+          : {};
       return {
-        doc: patchTextStyle(doc, id, defined(patch)),
+        doc: patchTextStyle(doc, id, { ...defined(patch), ...highlightPatch }),
         summary: `Restyled ${id}.`,
       };
     },

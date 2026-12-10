@@ -47,7 +47,12 @@ export const TextEditOverlay = ({
   const fit = element.fit === "columns" ? "wrap" : element.fit;
 
   const editingElement = useMemo(
-    () => ({ ...element, fit, spans: [{ text: value, role: null }] }),
+    () => ({
+      ...element,
+      fit,
+      spans: [{ text: value, role: null }],
+      style: { ...element.style, highlight: null },
+    }),
     [element, fit, value],
   );
 
