@@ -176,7 +176,7 @@ type CaptureTake {
   id: UUID!
 
   """
-  Set by hand for the project's service, in place of its category's schedule.
+  Set by hand ahead of time. With `cancelled_at`, it means "don't record this project from its category" instead.
   """
   isPlanned: Boolean!
 
@@ -2992,54 +2992,6 @@ type EnsurePracticeOrganizationPayload {
   query: Query
 }
 
-"""All input for the `extendCapture` mutation."""
-input ExtendCaptureInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  minutes: Int
-  takeId: UUID!
-}
-
-"""The output of our `extendCapture` mutation."""
-type ExtendCapturePayload {
-  captureTake: CaptureTake
-
-  """An edge for our `CaptureTake`. May be used by Relay 1."""
-  captureTakeEdge(
-    """The method to use when ordering `CaptureTake`."""
-    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
-  ): CaptureTakesEdge
-
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """Reads a single `Organization` that is related to this `CaptureTake`."""
-  organization: Organization
-
-  """Reads a single `Project` that is related to this `CaptureTake`."""
-  project: Project
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-
-  """Reads a single `User` that is related to this `CaptureTake`."""
-  userByCancelledBy: User
-
-  """Reads a single `User` that is related to this `CaptureTake`."""
-  userByStartedBy: User
-
-  """Reads a single `User` that is related to this `CaptureTake`."""
-  userByStoppedBy: User
-}
-
 """All input for the `forgotPassword` mutation."""
 input ForgotPasswordInput {
   """
@@ -4796,16 +4748,6 @@ type Mutation {
   ): EnsurePracticeOrganizationPayload
 
   """
-  Makes a recording stop `minutes` later, or only when someone presses Stop when `minutes` is left out.
-  """
-  extendCapture(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: ExtendCaptureInput!
-  ): ExtendCapturePayload
-
-  """
   If you've forgotten your password, give us one of your email addresses and we'll send you a reset token.
   """
   forgotPassword(
@@ -4860,16 +4802,6 @@ type Mutation {
     """
     input: MergeOnboardingDataInput!
   ): MergeOnboardingDataPayload
-
-  """
-  Sets how the project is recorded: between `starts_at` and `stops_at`, not at all with `off`, or from its category with neither.
-  """
-  planCapture(
-    """
-    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
-    """
-    input: PlanCaptureInput!
-  ): PlanCapturePayload
 
   """Use this mutation to trigger a key press"""
   pluginKeyPress(
@@ -4935,6 +4867,14 @@ type Mutation {
     input: RequestScreenControlInput!
   ): RequestScreenControlPayload
 
+  """Moves a scheduled recording that hasn't started yet."""
+  rescheduleCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RescheduleCaptureInput!
+  ): RescheduleCapturePayload
+
   """
   If you didn't receive the verification code for this email, we can resend it. We silently cap the rate of resends on the backend, so calls to this function may not result in another email being sent if it has been called recently.
   """
@@ -4983,6 +4923,16 @@ type Mutation {
     input: SaveOrganizationOutputInput!
   ): SaveOrganizationOutputPayload
 
+  """
+  Schedules a recording of the project between `starts_at` and `stops_at`.
+  """
+  scheduleCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: ScheduleCaptureInput!
+  ): ScheduleCapturePayload
+
   """Trigger a key press on the project currently assigned to a screen"""
   screenKeyPress(
     """
@@ -4990,6 +4940,16 @@ type Mutation {
     """
     input: ScreenKeyPressInput!
   ): ScreenKeyPressPayload
+
+  """
+  Changes when a recording stops, or with `stops_at` left out, makes it go on until someone presses Stop.
+  """
+  setCaptureStop(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SetCaptureStopInput!
+  ): SetCaptureStopPayload
 
   """
   Subscribe or unsubscribe using the link from an email, without logging in.
@@ -5020,6 +4980,16 @@ type Mutation {
     """
     input: SetMyEmailSubscriptionInput!
   ): SetMyEmailSubscriptionPayload
+
+  """
+  Stops the project's category from recording it, or with `skip` false lets it again.
+  """
+  skipAutoCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SkipAutoCaptureInput!
+  ): SkipAutoCapturePayload
 
   """Starts recording the project, or returns the recording already going."""
   startCapture(
@@ -5086,6 +5056,14 @@ type Mutation {
     """
     input: UnlinkMediaFromPluginInput!
   ): UnlinkMediaFromPluginPayload
+
+  """Removes a scheduled recording that hasn't started yet."""
+  unscheduleCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UnscheduleCaptureInput!
+  ): UnscheduleCapturePayload
 
   """Updates a single `Category` using a unique key and a patch."""
   updateCategory(
@@ -6527,33 +6505,6 @@ type PageInfo {
   startCursor: Cursor
 }
 
-"""All input for the `planCapture` mutation."""
-input PlanCaptureInput {
-  """
-  An arbitrary string value with no semantic meaning. Will be included in the
-  payload verbatim. May be used to track mutations by the client.
-  """
-  clientMutationId: String
-  off: Boolean
-  projectId: UUID!
-  startsAt: Datetime
-  stopsAt: Datetime
-}
-
-"""The output of our `planCapture` mutation."""
-type PlanCapturePayload {
-  """
-  The exact same `clientMutationId` that was provided in the mutation input,
-  unchanged and unused. May be used by a client to track mutations.
-  """
-  clientMutationId: String
-
-  """
-  Our root query field type. Allows us to run any query from our mutation payload.
-  """
-  query: Query
-}
-
 input PluginKeyPressInput {
   keyType: String!
   projectId: String!
@@ -6577,6 +6528,11 @@ type PluginMeta {
 }
 
 type Project {
+  """
+  Someone said not to record this project from its category, and its time hasn't passed.
+  """
+  autoCaptureSkipped: Boolean
+
   """When recording starts from the project's category, if it will."""
   autoCaptureStartsAt: Datetime
 
@@ -6678,10 +6634,31 @@ type Project {
   organization: Organization
   organizationId: UUID!
 
-  """
-  The recording set by hand for this project, or its "don't record", if there is one.
-  """
-  plannedCaptureTake: CaptureTake
+  """Recordings set by hand that haven't started yet, soonest first."""
+  plannedCaptureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): CaptureTakesConnection!
 
   """Reads and enables pagination through a set of `ProjectMedia`."""
   projectMedias(
@@ -6785,6 +6762,34 @@ type Project {
     orderBy: [ScreensOrderBy!] = [PRIMARY_KEY_ASC]
   ): ScreensConnection!
   slug: String!
+
+  """
+  Recordings that have started, the latest first: the one going on now, then past ones.
+  """
+  startedCaptureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): CaptureTakesConnection!
   targetDate: Datetime
 
   """
@@ -6839,6 +6844,9 @@ A filter to be used against `Project` object types. All fields are combined with
 input ProjectFilter {
   """Checks for all expressions in this list."""
   and: [ProjectFilter!]
+
+  """Filter by the object’s `autoCaptureSkipped` field."""
+  autoCaptureSkipped: BooleanFilter
 
   """Filter by the object’s `autoCaptureStartsAt` field."""
   autoCaptureStartsAt: DatetimeFilter
@@ -8562,6 +8570,55 @@ type RequestScreenControlPayload {
   request: ScreenControlRequest
 }
 
+"""All input for the `rescheduleCapture` mutation."""
+input RescheduleCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  startsAt: Datetime!
+  stopsAt: Datetime!
+  takeId: UUID!
+}
+
+"""The output of our `rescheduleCapture` mutation."""
+type RescheduleCapturePayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
+}
+
 """All input for the `resendEmailVerificationCode` mutation."""
 input ResendEmailVerificationCodeInput {
   """
@@ -8687,6 +8744,55 @@ type SceneCreator {
   organizationTypes: [OrganizationType!]
   pluginName: String!
   title: String!
+}
+
+"""All input for the `scheduleCapture` mutation."""
+input ScheduleCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  projectId: UUID!
+  startsAt: Datetime!
+  stopsAt: Datetime!
+}
+
+"""The output of our `scheduleCapture` mutation."""
+type ScheduleCapturePayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
 }
 
 """
@@ -9898,6 +10004,54 @@ enum ScreensOrderBy {
   SLUG_DESC
 }
 
+"""All input for the `setCaptureStop` mutation."""
+input SetCaptureStopInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  stopsAt: Datetime
+  takeId: UUID!
+}
+
+"""The output of our `setCaptureStop` mutation."""
+type SetCaptureStopPayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
+}
+
 """All input for the `setEmailSubscriptionByToken` mutation."""
 input SetEmailSubscriptionByTokenInput {
   category: EmailCategory!
@@ -9999,6 +10153,31 @@ type SetMyEmailSubscriptionPayload {
     """The method to use when ordering `UserEmailPreference`."""
     orderBy: [UserEmailPreferencesOrderBy!] = [PRIMARY_KEY_ASC]
   ): UserEmailPreferencesEdge
+}
+
+"""All input for the `skipAutoCapture` mutation."""
+input SkipAutoCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  projectId: UUID!
+  skip: Boolean
+}
+
+"""The output of our `skipAutoCapture` mutation."""
+type SkipAutoCapturePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 type SponsorshipApplicationSummary {
@@ -10314,10 +10493,7 @@ type Subscription {
   """
   organizationPendingScreenControlRequestsUpdated(organizationId: UUID!): ScreenControlRequestSubscriptionPayload
 
-  """
-  Triggered when a project's recordings or recording schedule change.
-  Only a nudge: fetch them again.
-  """
+  """Triggered when a project's recordings or recording schedule change."""
   projectCaptureUpdated(projectId: UUID!): ProjectCaptureSubscriptionPayload
 
   """Triggered when the active controller for a screen changes."""
@@ -10634,6 +10810,30 @@ input UnlinkMediaFromPluginInput {
 
 type UnlinkMediaFromPluginPayload {
   success: Boolean!
+}
+
+"""All input for the `unscheduleCapture` mutation."""
+input UnscheduleCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  takeId: UUID!
+}
+
+"""The output of our `unscheduleCapture` mutation."""
+type UnscheduleCapturePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """All input for the `updateCategory` mutation."""

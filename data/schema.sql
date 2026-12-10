@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict IQ0Zn11ZwlBcwTTGXui6zpPraxfxyD38mfXtKhHz2DAfoLfuSs1lLLwHi6UGfUV
+\restrict iUspKA7a6BhSMOukJ2tVo7xt8BqjleQgL2MdHvie5mOTksmABmjXdDUVPuIb81y
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -409,16 +409,38 @@ CREATE FUNCTION app_hidden.auto_capture_window(project app_public.projects) RETU
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
-  select w
+  with others as (
+    select tstzrange(t.started_at, coalesce(t.stopped_at, t.stops_at)) as r,
+           t.stopped_at is not null as stopped
+      from app_public.capture_takes t
+     where t.project_id = project.id and t.cancelled_at is null
+  ),
+  bounds as (
+    select
+      w,
+      app_hidden.project_window(project) as core,
+      greatest(lower(w), (
+        select max(upper(o.r)) from others o
+         where o.r && w and upper(o.r) <= lower(app_hidden.project_window(project))
+      )) as lo,
+      least(upper(w), (
+        select min(lower(o.r)) from others o
+         where o.r && w and lower(o.r) >= upper(app_hidden.project_window(project))
+      )) as hi
     from app_hidden.capture_window(project) w
-   where upper(w) > now()
+    where w is not null
+  )
+  select tstzrange(b.lo, b.hi)
+    from bounds b
+   where b.lo < b.hi
+     and b.hi > now()
+     and not exists (
+       select 1 from others o
+        where o.r && b.core or (o.stopped and o.r && b.w)
+     )
      and not exists (
        select 1 from app_public.capture_takes t
-        where t.project_id = project.id
-          and (
-            t.is_planned
-            or tstzrange(t.started_at, coalesce(t.stopped_at, t.stops_at)) && w
-          )
+        where t.project_id = project.id and t.is_planned and t.cancelled_at is not null
      );
 $$;
 
@@ -461,6 +483,37 @@ $$;
 --
 
 COMMENT ON FUNCTION app_hidden.capture_window(project app_public.projects) IS 'When the project''s category records it, margins included. Null when it doesn''t.';
+
+
+--
+-- Name: check_capture_times(uuid, uuid, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: app_hidden; Owner: -
+--
+
+CREATE FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) RETURNS void
+    LANGUAGE plpgsql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  if starts_at is null or stops_at is null
+     or stops_at <= starts_at or stops_at <= now() then
+    raise exception 'Choose an end after the start' using errcode = 'CHECK';
+  end if;
+  -- Longer can't be played back
+  if stops_at - starts_at > interval '12 hours' then
+    raise exception 'A recording can be up to 12 hours' using errcode = 'CHECK';
+  end if;
+  if exists (
+    select 1 from app_public.capture_takes t
+     where t.project_id = check_capture_times.project_id
+       and t.id is distinct from except_take_id
+       and t.cancelled_at is null
+       and tstzrange(t.started_at, coalesce(t.stopped_at, t.stops_at))
+           && tstzrange(check_capture_times.starts_at, check_capture_times.stops_at)
+  ) then
+    raise exception 'That overlaps another recording' using errcode = 'CHECK';
+  end if;
+end;
+$$;
 
 
 --
@@ -577,7 +630,7 @@ COMMENT ON TABLE app_public.capture_takes IS 'One recording of a project: from i
 -- Name: COLUMN capture_takes.is_planned; Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON COLUMN app_public.capture_takes.is_planned IS 'Set by hand for the project''s service, in place of its category''s schedule.';
+COMMENT ON COLUMN app_public.capture_takes.is_planned IS 'Set by hand ahead of time. With `cancelled_at`, it means "don''t record this project from its category" instead.';
 
 
 --
@@ -3303,45 +3356,6 @@ COMMENT ON FUNCTION app_public.ensure_practice_organization() IS 'Returns the cu
 
 
 --
--- Name: extend_capture(uuid, integer); Type: FUNCTION; Schema: app_public; Owner: -
---
-
-CREATE FUNCTION app_public.extend_capture(take_id uuid, minutes integer DEFAULT NULL::integer) RETURNS app_public.capture_takes
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-    AS $$
-declare
-  take app_public.capture_takes;
-begin
-  if minutes is not null and minutes not between 1 and 240 then
-    raise exception 'Choose up to 4 hours' using errcode = 'CHECK';
-  end if;
-  take := app_hidden.lock_take_for_capture(take_id);
-  if not (take.started_at <= now() and take.stopped_at is null
-          and take.cancelled_at is null
-          and (take.stops_at is null or take.stops_at > now())) then
-    raise exception 'It''s not recording' using errcode = 'CHECK';
-  end if;
-  update app_public.capture_takes t
-     set stops_at = case
-       when minutes is null then null
-       else coalesce(t.stops_at, now()) + make_interval(mins => minutes)
-     end
-   where t.id = take.id
-  returning * into take;
-  return take;
-end;
-$$;
-
-
---
--- Name: FUNCTION extend_capture(take_id uuid, minutes integer); Type: COMMENT; Schema: app_public; Owner: -
---
-
-COMMENT ON FUNCTION app_public.extend_capture(take_id uuid, minutes integer) IS 'Makes a recording stop `minutes` later, or only when someone presses Stop when `minutes` is left out.';
-
-
---
 -- Name: forgot_password(public.citext); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -3911,58 +3925,6 @@ COMMENT ON FUNCTION app_public.organizations_sponsorship_application(org app_pub
 
 
 --
--- Name: plan_capture(uuid, timestamp with time zone, timestamp with time zone, boolean); Type: FUNCTION; Schema: app_public; Owner: -
---
-
-CREATE FUNCTION app_public.plan_capture(project_id uuid, starts_at timestamp with time zone DEFAULT NULL::timestamp with time zone, stops_at timestamp with time zone DEFAULT NULL::timestamp with time zone, off boolean DEFAULT false) RETURNS void
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
-    AS $$
-declare
-  project app_public.projects;
-begin
-  if (starts_at is null) <> (stops_at is null)
-     or (starts_at is not null and (stops_at <= starts_at or stops_at <= now())) then
-    raise exception 'Choose an end after the start' using errcode = 'CHECK';
-  end if;
-  if off and starts_at is not null then
-    raise exception 'Choose times or not recording, not both' using errcode = 'CHECK';
-  end if;
-  project := app_hidden.lock_project_for_capture(project_id);
-  if (app_public.projects_current_capture_take(project)).id is not null then
-    raise exception 'It''s already recording. Stop it or change when it stops instead.'
-      using errcode = 'DUPOF';
-  end if;
-
-  delete from app_public.capture_takes t
-   where t.project_id = project.id and t.is_planned
-     and (t.cancelled_at is not null or t.started_at > now());
-  -- What's left already recorded: keep it as a recording
-  update app_public.capture_takes t set is_planned = false
-   where t.project_id = project.id and t.is_planned;
-
-  if off then
-    insert into app_public.capture_takes
-      (organization_id, project_id, is_planned, cancelled_at, cancelled_by)
-    values (project.organization_id, project.id, true, now(), app_public.current_user_id());
-  elsif starts_at is not null then
-    insert into app_public.capture_takes
-      (organization_id, project_id, started_by, started_at, stops_at, is_planned)
-    values (project.organization_id, project.id, app_public.current_user_id(),
-            starts_at, stops_at, true);
-  end if;
-end;
-$$;
-
-
---
--- Name: FUNCTION plan_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone, off boolean); Type: COMMENT; Schema: app_public; Owner: -
---
-
-COMMENT ON FUNCTION app_public.plan_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone, off boolean) IS 'Sets how the project is recorded: between `starts_at` and `stops_at`, not at all with `off`, or from its category with neither.';
-
-
---
 -- Name: project_by_org_and_slug(text, text); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -3981,6 +3943,28 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_project_slug text) IS 'The project at this org and project slug, if the current visitor may see it.';
+
+
+--
+-- Name: projects_auto_capture_skipped(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.projects_auto_capture_skipped(project app_public.projects) RETURNS boolean
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select exists (
+    select 1 from app_public.capture_takes t
+     where t.project_id = project.id and t.is_planned and t.cancelled_at is not null
+  ) and coalesce(upper(app_hidden.capture_window(project)) > now(), false);
+$$;
+
+
+--
+-- Name: FUNCTION projects_auto_capture_skipped(project app_public.projects); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.projects_auto_capture_skipped(project app_public.projects) IS 'Someone said not to record this project from its category, and its time hasn''t passed.';
 
 
 --
@@ -4046,25 +4030,49 @@ COMMENT ON FUNCTION app_public.projects_current_capture_take(project app_public.
 
 
 --
--- Name: projects_planned_capture_take(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
+-- Name: projects_planned_capture_takes(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
-CREATE FUNCTION app_public.projects_planned_capture_take(project app_public.projects) RETURNS app_public.capture_takes
+CREATE FUNCTION app_public.projects_planned_capture_takes(project app_public.projects) RETURNS SETOF app_public.capture_takes
     LANGUAGE sql STABLE
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
   select * from app_public.capture_takes t
-   where t.project_id = project.id and t.is_planned
-   order by t.created_at desc
-   limit 1;
+   where t.project_id = project.id
+     and t.is_planned and t.cancelled_at is null
+     and t.started_at > now()
+   order by t.started_at;
 $$;
 
 
 --
--- Name: FUNCTION projects_planned_capture_take(project app_public.projects); Type: COMMENT; Schema: app_public; Owner: -
+-- Name: FUNCTION projects_planned_capture_takes(project app_public.projects); Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON FUNCTION app_public.projects_planned_capture_take(project app_public.projects) IS 'The recording set by hand for this project, or its "don''t record", if there is one.';
+COMMENT ON FUNCTION app_public.projects_planned_capture_takes(project app_public.projects) IS 'Recordings set by hand that haven''t started yet, soonest first.';
+
+
+--
+-- Name: projects_started_capture_takes(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.projects_started_capture_takes(project app_public.projects) RETURNS SETOF app_public.capture_takes
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select * from app_public.capture_takes t
+   where t.project_id = project.id
+     and t.cancelled_at is null
+     and t.started_at <= now()
+   order by t.started_at desc;
+$$;
+
+
+--
+-- Name: FUNCTION projects_started_capture_takes(project app_public.projects); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) IS 'Recordings that have started, the latest first: the one going on now, then past ones.';
 
 
 --
@@ -4580,6 +4588,49 @@ $$;
 
 
 --
+-- Name: reschedule_capture(uuid, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) RETURNS app_public.capture_takes
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  take app_public.capture_takes;
+begin
+  take := app_hidden.lock_take_for_capture(take_id);
+  if take.started_at <= now() and take.stopped_at is null
+     and take.cancelled_at is null
+     and (take.stops_at is null or take.stops_at > now()) then
+    raise exception 'It''s already recording. Change when it stops instead.'
+      using errcode = 'CHECK';
+  end if;
+  if not take.is_planned or take.cancelled_at is not null
+     or take.started_at <= now() then
+    raise exception 'That recording isn''t scheduled any more'
+      using errcode = 'CHECK';
+  end if;
+  if starts_at < now() then
+    raise exception 'Choose a start that hasn''t passed' using errcode = 'CHECK';
+  end if;
+  perform app_hidden.check_capture_times(take.project_id, take.id, starts_at, stops_at);
+  update app_public.capture_takes t
+     set started_at = starts_at, stops_at = reschedule_capture.stops_at
+   where t.id = take.id
+  returning * into take;
+  return take;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) IS 'Moves a scheduled recording that hasn''t started yet.';
+
+
+--
 -- Name: resend_email_verification_code(uuid); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4673,6 +4724,40 @@ COMMENT ON FUNCTION app_public.save_organization_output(organization_id uuid, ke
 
 
 --
+-- Name: schedule_capture(uuid, timestamp with time zone, timestamp with time zone); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) RETURNS app_public.capture_takes
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  project app_public.projects;
+  take app_public.capture_takes;
+begin
+  if starts_at < now() then
+    raise exception 'Choose a start that hasn''t passed' using errcode = 'CHECK';
+  end if;
+  project := app_hidden.lock_project_for_capture(project_id);
+  perform app_hidden.check_capture_times(project.id, null, starts_at, stops_at);
+  insert into app_public.capture_takes
+    (organization_id, project_id, started_by, started_at, stops_at, is_planned)
+  values (project.organization_id, project.id, app_public.current_user_id(),
+          starts_at, stops_at, true)
+  returning * into take;
+  return take;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) IS 'Schedules a recording of the project between `starts_at` and `stops_at`.';
+
+
+--
 -- Name: screen_by_code(text); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4725,6 +4810,52 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) IS 'Get the data required to login as guest.';
+
+
+--
+-- Name: set_capture_stop(uuid, timestamp with time zone); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS app_public.capture_takes
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  take app_public.capture_takes;
+begin
+  take := app_hidden.lock_take_for_capture(take_id);
+  if not (take.started_at <= now() and take.stopped_at is null
+          and take.cancelled_at is null
+          and (take.stops_at is null or take.stops_at > now())) then
+    raise exception 'It''s not recording' using errcode = 'CHECK';
+  end if;
+  if stops_at is not null then
+    if stops_at <= now() then
+      raise exception 'Choose a time that hasn''t passed' using errcode = 'CHECK';
+    end if;
+    perform app_hidden.check_capture_times(take.project_id, take.id, take.started_at, stops_at);
+  elsif exists (
+    select 1 from app_public.capture_takes t
+     where t.project_id = take.project_id and t.id <> take.id
+       and t.cancelled_at is null and t.started_at > now()
+  ) then
+    raise exception 'Another recording is scheduled after this one. Choose when it stops instead.'
+      using errcode = 'CHECK';
+  end if;
+  update app_public.capture_takes t
+     set stops_at = set_capture_stop.stops_at
+   where t.id = take.id
+  returning * into take;
+  return take;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION set_capture_stop(take_id uuid, stops_at timestamp with time zone); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timestamp with time zone) IS 'Changes when a recording stops, or with `stops_at` left out, makes it go on until someone presses Stop.';
 
 
 --
@@ -4869,6 +5000,36 @@ COMMENT ON FUNCTION app_public.set_my_email_subscription(category app_public.ema
 
 
 --
+-- Name: skip_auto_capture(uuid, boolean); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean DEFAULT true) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  project app_public.projects;
+begin
+  project := app_hidden.lock_project_for_capture(project_id);
+  delete from app_public.capture_takes t
+   where t.project_id = project.id and t.is_planned and t.cancelled_at is not null;
+  if skip then
+    insert into app_public.capture_takes
+      (organization_id, project_id, is_planned, cancelled_at, cancelled_by)
+    values (project.organization_id, project.id, true, now(), app_public.current_user_id());
+  end if;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION skip_auto_capture(project_id uuid, skip boolean); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean) IS 'Stops the project''s category from recording it, or with `skip` false lets it again.';
+
+
+--
 -- Name: start_capture(uuid); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4886,8 +5047,11 @@ begin
   if take.id is not null then
     return take;
   end if;
-  insert into app_public.capture_takes (organization_id, project_id, started_by)
-  values (project.organization_id, project.id, app_public.current_user_id())
+  insert into app_public.capture_takes (organization_id, project_id, started_by, stops_at)
+  values (project.organization_id, project.id, app_public.current_user_id(), (
+    select min(t.started_at) from app_public.capture_takes t
+     where t.project_id = project.id and t.cancelled_at is null and t.started_at > now()
+  ))
   returning * into take;
   return take;
 end;
@@ -5186,6 +5350,41 @@ begin
   return null;
 end;
 $$;
+
+
+--
+-- Name: unschedule_capture(uuid); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.unschedule_capture(take_id uuid) RETURNS void
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  take app_public.capture_takes;
+begin
+  take := app_hidden.lock_take_for_capture(take_id);
+  if take.started_at <= now() and take.stopped_at is null
+     and take.cancelled_at is null
+     and (take.stops_at is null or take.stops_at > now()) then
+    raise exception 'It''s already recording. Press Stop instead.'
+      using errcode = 'CHECK';
+  end if;
+  if not take.is_planned or take.cancelled_at is not null
+     or take.started_at <= now() then
+    raise exception 'That recording isn''t scheduled any more'
+      using errcode = 'CHECK';
+  end if;
+  delete from app_public.capture_takes t where t.id = take.id;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION unschedule_capture(take_id uuid); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.unschedule_capture(take_id uuid) IS 'Removes a scheduled recording that hasn''t started yet.';
 
 
 --
@@ -9837,6 +10036,14 @@ GRANT ALL ON FUNCTION app_hidden.capture_window(project app_public.projects) TO 
 
 
 --
+-- Name: FUNCTION check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone); Type: ACL; Schema: app_hidden; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
+
+
+--
 -- Name: FUNCTION copy_project_content(p_from uuid, p_to uuid); Type: ACL; Schema: app_hidden; Owner: -
 --
 
@@ -10543,14 +10750,6 @@ GRANT ALL ON FUNCTION app_public.ensure_practice_organization() TO theopenpresen
 
 
 --
--- Name: FUNCTION extend_capture(take_id uuid, minutes integer); Type: ACL; Schema: app_public; Owner: -
---
-
-REVOKE ALL ON FUNCTION app_public.extend_capture(take_id uuid, minutes integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.extend_capture(take_id uuid, minutes integer) TO theopenpresenter_alt4_visitor;
-
-
---
 -- Name: FUNCTION forgot_password(email public.citext); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -10707,19 +10906,19 @@ GRANT ALL ON FUNCTION app_public.organizations_sponsorship_application(org app_p
 
 
 --
--- Name: FUNCTION plan_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone, off boolean); Type: ACL; Schema: app_public; Owner: -
---
-
-REVOKE ALL ON FUNCTION app_public.plan_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone, off boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.plan_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone, off boolean) TO theopenpresenter_alt4_visitor;
-
-
---
 -- Name: FUNCTION project_by_org_and_slug(p_org_slug text, p_project_slug text); Type: ACL; Schema: app_public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_project_slug text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_project_slug text) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION projects_auto_capture_skipped(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.projects_auto_capture_skipped(project app_public.projects) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.projects_auto_capture_skipped(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -10747,11 +10946,19 @@ GRANT ALL ON FUNCTION app_public.projects_current_capture_take(project app_publi
 
 
 --
--- Name: FUNCTION projects_planned_capture_take(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
+-- Name: FUNCTION projects_planned_capture_takes(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
 --
 
-REVOKE ALL ON FUNCTION app_public.projects_planned_capture_take(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_planned_capture_take(project app_public.projects) TO theopenpresenter_alt4_visitor;
+REVOKE ALL ON FUNCTION app_public.projects_planned_capture_takes(project app_public.projects) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.projects_planned_capture_takes(project app_public.projects) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION projects_started_capture_takes(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11054,6 +11261,14 @@ GRANT ALL ON FUNCTION app_public.request_join_to_organization(organization_id uu
 
 
 --
+-- Name: FUNCTION reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
+
+
+--
 -- Name: FUNCTION resend_email_verification_code(email_id uuid); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -11078,6 +11293,14 @@ GRANT ALL ON FUNCTION app_public.save_organization_output(organization_id uuid, 
 
 
 --
+-- Name: FUNCTION schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
+
+
+--
 -- Name: FUNCTION screen_by_code(p_code text); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -11091,6 +11314,14 @@ GRANT ALL ON FUNCTION app_public.screen_by_code(p_code text) TO theopenpresenter
 
 REVOKE ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION set_capture_stop(take_id uuid, stops_at timestamp with time zone); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timestamp with time zone) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11122,6 +11353,14 @@ GRANT SELECT ON TABLE app_public.user_email_preferences TO theopenpresenter_alt4
 
 REVOKE ALL ON FUNCTION app_public.set_my_email_subscription(category app_public.email_category, subscribed boolean) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.set_my_email_subscription(category app_public.email_category, subscribed boolean) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION skip_auto_capture(project_id uuid, skip boolean); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11194,6 +11433,14 @@ GRANT ALL ON FUNCTION app_public.transfer_organization_billing_contact(organizat
 
 REVOKE ALL ON FUNCTION app_public.transfer_organization_ownership(organization_id uuid, user_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.transfer_organization_ownership(organization_id uuid, user_id uuid) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION unschedule_capture(take_id uuid); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.unschedule_capture(take_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.unschedule_capture(take_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11734,5 +11981,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict IQ0Zn11ZwlBcwTTGXui6zpPraxfxyD38mfXtKhHz2DAfoLfuSs1lLLwHi6UGfUV
+\unrestrict iUspKA7a6BhSMOukJ2tVo7xt8BqjleQgL2MdHvie5mOTksmABmjXdDUVPuIb81y
 

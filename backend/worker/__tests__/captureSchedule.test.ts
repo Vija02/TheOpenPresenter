@@ -176,17 +176,45 @@ describe("recording from the category", () => {
     expect(await takes(id)).toHaveLength(1);
   });
 
-  it("gives way to times set by hand", async () => {
+  it("gives way to a recording set by hand at the same time", async () => {
     const { id } = await makeProject(10);
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, is_planned, started_at, stops_at)
+       values ($1, $2, true, now() - interval '1 minute', now() + interval '1 hour')`,
+      [orgId, id],
+    );
+    expect((await autoWindow(id)).starts_at).toBeNull();
+    await run();
+    expect(await takes(id)).toHaveLength(1);
+  });
+
+  it("still records alongside one set by hand at another time", async () => {
+    const { id, start } = await makeProject(10);
     await query(
       `insert into app_public.capture_takes
          (organization_id, project_id, is_planned, started_at, stops_at)
        values ($1, $2, true, now() + interval '3 hours', now() + interval '4 hours')`,
       [orgId, id],
     );
-    expect((await autoWindow(id)).starts_at).toBeNull();
+    expect((await autoWindow(id)).starts_at).toEqual(at(start, -15));
     await run();
-    expect(await takes(id)).toHaveLength(1);
+    expect(await takes(id)).toHaveLength(2);
+  });
+
+  it("only shortens its margins for one set by hand next to it", async () => {
+    const { id, start } = await makeProject(120);
+    // Starts 20 minutes after the service, inside the 30 minute margin
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, is_planned, started_at, stops_at)
+       values ($1, $2, true, $3, $4)`,
+      [orgId, id, at(start, 80), at(start, 180)],
+    );
+    expect(await autoWindow(id)).toEqual({
+      starts_at: at(start, -15),
+      stops_at: at(start, 80),
+    });
   });
 
   it("leaves an earlier Record press to carry on", async () => {
