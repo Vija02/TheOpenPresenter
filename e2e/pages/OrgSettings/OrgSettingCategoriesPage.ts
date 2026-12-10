@@ -50,6 +50,7 @@ export class OrgSettingCategoriesPage {
     await this.categoryNameInput.fill(name);
     await this.nextButton.click();
     await this.nextButton.click();
+    await this.nextButton.click();
     await this.createCategoryButton.click();
   }
 }

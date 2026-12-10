@@ -12,6 +12,9 @@ fragment Category on Category {
   autoPresent
   autoPresentScreenIds
   autoPresentLeadMinutes
+  captureAutoRecord
+  captureLeadMinutes
+  captureTrailMinutes
   templateProjectId
   templateProject {
     id
