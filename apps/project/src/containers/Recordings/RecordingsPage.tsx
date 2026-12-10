@@ -76,7 +76,7 @@ const Replay = ({
         />
         {replayEnd(session) !== session.endedAt && (
           <p className="text-xs text-secondary">
-            This session is longer than 12 hours. Only the first 12 play.
+            This recording is longer than 12 hours. Only the first 12 play.
           </p>
         )}
       </div>
@@ -93,30 +93,24 @@ export const RecordingsPage = ({ orgSlug }: { orgSlug: string }) => {
   const { sessions, error } = useOrganizationSessions(orgSlug);
   const [params, setParams] = useSearchParams();
 
-  const projectId = params.get("project");
-  const start = params.get("start");
+  const recordingId = params.get("recording");
   const t = params.get("t");
   const output = params.get("output") ?? "1";
 
   const selected = useMemo(
-    () =>
-      sessions?.find(
-        (s) =>
-          s.projectId === projectId &&
-          new Date(s.startedAt).getTime() === new Date(start ?? "").getTime(),
-      ) ?? null,
-    [sessions, projectId, start],
+    () => sessions?.find((s) => s.id === recordingId) ?? null,
+    [sessions, recordingId],
   );
+
+  // Links from before recordings had ids name a project and start instead
+  const oldLink = params.has("project");
 
   // Nothing picked: open the latest
   useEffect(() => {
-    if (!projectId && sessions?.[0]) {
-      setParams(
-        { project: sessions[0].projectId, start: sessions[0].startedAt },
-        { replace: true },
-      );
+    if (!recordingId && !oldLink && sessions?.[0]) {
+      setParams({ recording: sessions[0].id }, { replace: true });
     }
-  }, [projectId, sessions, setParams]);
+  }, [recordingId, oldLink, sessions, setParams]);
 
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:h-[calc(100dvh-8rem)] lg:min-h-[560px] lg:grid-cols-[300px_minmax(0,1fr)_320px]">
@@ -124,9 +118,7 @@ export const RecordingsPage = ({ orgSlug }: { orgSlug: string }) => {
         sessions={sessions}
         error={error}
         selected={selected ? sessionKey(selected) : null}
-        onSelect={(s) =>
-          setParams({ project: s.projectId, start: s.startedAt })
-        }
+        onSelect={(s) => setParams({ recording: s.id })}
       />
       {selected ? (
         <Replay
@@ -147,9 +139,11 @@ export const RecordingsPage = ({ orgSlug }: { orgSlug: string }) => {
         />
       ) : (
         <div className="flex items-center justify-center rounded-sm border border-dashed border-stroke p-6 text-center text-sm text-secondary lg:col-span-2">
-          {sessions?.length === 0
-            ? "Nothing recorded yet. Projects are recorded as they're used."
-            : "Pick a recording to watch it again."}
+          {sessions && (recordingId || oldLink)
+            ? "Couldn't find that recording. Pick one from the list."
+            : sessions?.length === 0
+              ? "Nothing recorded yet. Press Record in a project, or turn on recording for its category."
+              : "Pick a recording to watch it again."}
         </div>
       )}
     </div>
