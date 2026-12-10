@@ -398,25 +398,72 @@ describe("replay queries", () => {
     expect(start.getMap().get("imported")).toBeUndefined();
   });
 
-  it("lists sessions across the organization with who took part", async () => {
+  it("lists the recordings people started, with who took part", async () => {
     const alice = await createUser("testrecording_a", "Alice");
-    const [a, b] = changes(["1", "2"]);
+    const [a, b, c] = changes(["1", "2", "3"]);
     await query(
       `insert into app_private.project_document_updates
          (project_id, created_at, source, author_user_id, update)
        values ($1, '2026-12-06T09:00:00Z', 'connection', $2, $3),
-              ($1, '2026-12-06T09:05:00Z', 'server', null, $4)`,
-      [projectId, alice.userId, Buffer.from(a!), Buffer.from(b!)],
+              ($1, '2026-12-06T09:05:00Z', 'server', null, $4),
+              ($1, '2026-12-06T11:00:00Z', 'connection', $2, $5)`,
+      [
+        projectId,
+        alice.userId,
+        Buffer.from(a!),
+        Buffer.from(b!),
+        Buffer.from(c!),
+      ],
     );
     const [{ organization_id }] = await query(
       `select organization_id from app_public.projects where id = $1`,
       [projectId],
     );
 
+    // Changes alone aren't a recording
+    expect(await listOrganizationSessions(pool, organization_id, 10)).toEqual(
+      [],
+    );
+
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, started_at, stopped_at)
+       values ($1, $2, '2026-12-06T08:55:00Z', '2026-12-06T09:30:00Z')`,
+      [organization_id, projectId],
+    );
     const sessions = await listOrganizationSessions(pool, organization_id, 10);
-    expect(sessions).toMatchObject([
-      { projectId, projectName: "P", changes: 2, authors: ["Alice"] },
-    ]);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({
+      projectId,
+      projectName: "P",
+      changes: 2,
+      authors: ["Alice"],
+      inProgress: false,
+    });
+    expect(sessions[0]!.startedAt.toISOString()).toBe(
+      "2026-12-06T08:55:00.000Z",
+    );
+    expect(sessions[0]!.endedAt.toISOString()).toBe("2026-12-06T09:30:00.000Z");
+
+    // Ended at its planned stop; planned ahead or removed isn't a recording
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, started_at, stops_at, cancelled_at, is_planned)
+       values ($1, $2, '2026-12-06T10:55:00Z', '2026-12-06T11:30:00Z', null, true),
+              ($1, $2, now() + interval '1 day', now() + interval '2 days', null, true),
+              ($1, $2, '2026-12-06T12:00:00Z', '2026-12-06T13:00:00Z', now(), true)`,
+      [organization_id, projectId],
+    );
+    const withPlanned = await listOrganizationSessions(
+      pool,
+      organization_id,
+      10,
+    );
+    expect(withPlanned).toHaveLength(2);
+    expect(withPlanned[0]).toMatchObject({ changes: 1, inProgress: false });
+    expect(withPlanned[0]!.endedAt.toISOString()).toBe(
+      "2026-12-06T11:30:00.000Z",
+    );
   });
 
   it("shows a reopen only in the session that follows it", async () => {
@@ -526,28 +573,6 @@ describe("replay queries", () => {
     ]);
   });
 
-  it("groups changes into sessions split by quiet gaps", async () => {
-    const [a, b, c] = changes(["1", "2", "3"]);
-    await insertUpdate("2026-12-06T09:00:00Z", a!);
-    await insertUpdate("2026-12-06T09:20:00Z", b!);
-    await insertUpdate("2026-12-07T10:00:00Z", c!);
-
-    const [{ organization_id }] = await query(
-      `select organization_id from app_public.projects where id = $1`,
-      [projectId],
-    );
-    const sessions = await listOrganizationSessions(pool, organization_id, 10);
-    expect(
-      sessions.map((s) => [
-        s.startedAt.toISOString(),
-        s.endedAt.toISOString(),
-        s.changes,
-      ]),
-    ).toEqual([
-      ["2026-12-07T10:00:00.000Z", "2026-12-07T10:00:00.000Z", 1],
-      ["2026-12-06T09:00:00.000Z", "2026-12-06T09:20:00.000Z", 2],
-    ]);
-  });
 
   it("returns what's needed to rebuild at the start and play to the end", async () => {
     const [a, b, c] = changes(["1", "2", "3"]);

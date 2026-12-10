@@ -219,6 +219,32 @@ const screenHeartbeatTopicFromArgs = async (
 };
 
 /*
+ * Per-project PG NOTIFY channel for recordings
+ */
+const projectCaptureTopicFromArgs = async (
+  args: { projectId: string },
+  context: { [key: string]: any },
+  _resolveInfo: GraphQLResolveInfo,
+) => {
+  const {
+    rows: [row],
+  } = await context.pgClient.query(
+    `
+      select exists(
+        select 1 from app_public.projects
+        where id = $1::uuid
+          and organization_id in (select app_public.current_user_member_organization_ids())
+      ) as allowed
+    `,
+    [args.projectId],
+  );
+  if (!row?.allowed) {
+    throw new Error("You do not have access to this project");
+  }
+  return `graphql:capture:${args.projectId}`;
+};
+
+/*
  * This plugin adds a number of custom subscriptions to our schema. By making
  * sure our subscriptions are tightly focussed we can ensure that our schema
  * remains scalable and that developers do not get overwhelmed with too many
@@ -257,6 +283,10 @@ const SubscriptionsPlugin = makeExtendSchemaPlugin((build) => {
 
       type ScreenHeartbeatSubscriptionPayload {
         heartbeat: ScreenHeartbeat
+        event: String
+      }
+
+      type ProjectCaptureSubscriptionPayload {
         event: String
       }
 
@@ -320,6 +350,15 @@ const SubscriptionsPlugin = makeExtendSchemaPlugin((build) => {
           screenId: UUID!
         ): ScreenHeartbeatSubscriptionPayload @pgSubscription(topic: ${embed(
           screenHeartbeatTopicFromArgs,
+        )})
+
+        """
+        Triggered when a project's recordings or recording schedule change.
+        """
+        projectCaptureUpdated(
+          projectId: UUID!
+        ): ProjectCaptureSubscriptionPayload @pgSubscription(topic: ${embed(
+          projectCaptureTopicFromArgs,
         )})
       }
     `,

@@ -19,25 +19,21 @@ export type ReplayWindow = {
   truncated: boolean;
 };
 
-export type RecordingSession = {
-  startedAt: Date;
-  endedAt: Date;
-  changes: number;
-};
-
-/** Changes further apart than this start a new session */
-const SESSION_GAP = "30 minutes";
 const MAX_UPDATES = 20_000;
 
 const AUTHOR = cloud.RECORDING_AUTHOR_SQL;
 
-/** Sessions are listed for the most recently used projects only */
-const RECENT_PROJECTS = 50;
-
-export type OrganizationSession = RecordingSession & {
+/** A recording someone started (or the schedule did), with what changed in it */
+export type OrganizationSession = {
+  id: string;
   projectId: string;
   projectName: string;
   projectSlug: string;
+  startedAt: Date;
+  /** Now, while it's still recording */
+  endedAt: Date;
+  inProgress: boolean;
+  changes: number;
   authors: string[];
 };
 
@@ -47,58 +43,51 @@ export const listOrganizationSessions = async (
   limit: number,
 ): Promise<OrganizationSession[]> => {
   const { rows } = await pool.query<{
+    id: string;
     project_id: string;
     project_name: string;
     project_slug: string;
     started_at: Date;
     ended_at: Date;
+    in_progress: boolean;
     changes: number;
     authors: string[];
   }>(
-    `with recent as (
-       -- One index lookup per project, rather than every row of the organization
-       select p.id
-         from app_public.projects p
-        where p.organization_id = $1
-        order by (select max(created_at)
-                    from app_private.project_document_updates d
-                   where d.project_id = p.id) desc nulls last
-        limit $4
-     ), gaps as (
-       select d.id, d.project_id, d.created_at,
-              ${AUTHOR} as author,
-              d.created_at - lag(d.created_at)
-                over (partition by d.project_id order by d.created_at, d.id)
-                as gap
-         from app_private.project_document_updates d
-         left join app_public.users u on u.id = d.author_user_id
-         left join app_public.screens s on s.id = d.author_screen_id
-        where d.project_id in (select id from recent)
-     ), numbered as (
-       select project_id, created_at, author,
-              count(*) filter (where gap is null or gap > $2::interval)
-                over (partition by project_id order by created_at, id
-                      rows unbounded preceding) as session
-         from gaps
-     )
-     select n.project_id, p.name as project_name, p.slug as project_slug,
-            min(n.created_at) as started_at, max(n.created_at) as ended_at,
-            count(*)::int as changes,
-            coalesce(array_agg(distinct n.author)
-              filter (where n.author is not null), '{}') as authors
-       from numbered n
-       join app_public.projects p on p.id = n.project_id
-      group by n.project_id, p.name, p.slug, n.session
-      order by started_at desc
-      limit $3`,
-    [organizationId, SESSION_GAP, limit, RECENT_PROJECTS],
+    `select t.id, t.project_id, p.name as project_name, p.slug as project_slug,
+            t.started_at, e.ended_at, e.ended_at >= now() as in_progress,
+            stats.changes, stats.authors
+       from app_public.capture_takes t
+       join app_public.projects p on p.id = t.project_id
+       -- Until Stop, or its planned end; now while it's still going
+       cross join lateral (
+         select least(coalesce(t.stopped_at, t.stops_at, now()), now()) as ended_at
+       ) e
+       cross join lateral (
+         select count(*)::int as changes,
+                coalesce(array_agg(distinct ${AUTHOR})
+                  filter (where ${AUTHOR} is not null), '{}') as authors
+           from app_private.project_document_updates d
+           left join app_public.users u on u.id = d.author_user_id
+           left join app_public.screens s on s.id = d.author_screen_id
+          where d.project_id = t.project_id
+            and d.created_at >= t.started_at
+            and d.created_at <= e.ended_at
+       ) stats
+      where t.organization_id = $1
+        -- Planned ones that haven't started, or were removed, aren't recordings
+        and t.started_at <= now() and t.cancelled_at is null
+      order by t.started_at desc
+      limit $2`,
+    [organizationId, limit],
   );
   return rows.map((r) => ({
+    id: r.id,
     projectId: r.project_id,
     projectName: r.project_name,
     projectSlug: r.project_slug,
     startedAt: r.started_at,
     endedAt: r.ended_at,
+    inProgress: r.in_progress,
     changes: r.changes,
     authors: r.authors,
   }));
