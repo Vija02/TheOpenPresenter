@@ -14,6 +14,11 @@
   svg {
     @apply size-3.5;
   }
+
+  /* Cancels the icon buttons' padding, as the counts do, so the gaps match */
+  [data-slot="button"] {
+    @apply -mx-1;
+  }
 }
 
 .rt--footer--counts {
