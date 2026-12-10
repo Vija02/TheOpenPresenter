@@ -21,6 +21,7 @@ import { useSidebarSections } from "../../contexts/sidebarSections";
 import { useNavigateWithParams } from "../../hooks/useNavigateWithParams";
 import { useSceneIcon } from "../../hooks/useSceneIcon";
 import { getSceneOwnershipStatus } from "../../util/sceneOwnership";
+import { CaptureButton } from "../Capture/CaptureButton";
 import ManageScenesModal from "../ManageScenesModal";
 import PreviewPanel from "../PreviewPanel";
 import { PresentButton } from "./PresentButton";
@@ -212,6 +213,7 @@ export const SidebarContent = ({
             >
               <RendererManagementModal />
             </OverlayToggle>
+            <CaptureButton withLabel />
             <OverlayToggle
               toggler={({ onToggle }) => (
                 <Button onClick={onToggle} variant="ghost" size="sm">

@@ -1,0 +1,64 @@
+mutation StartCapture($projectId: UUID!) {
+  startCapture(input: { projectId: $projectId }) {
+    captureTake {
+      ...CaptureTake
+    }
+  }
+}
+
+mutation StopCapture($takeId: UUID!) {
+  stopCapture(input: { takeId: $takeId }) {
+    captureTake {
+      id
+    }
+  }
+}
+
+# Without stopsAt, it records until someone presses Stop
+mutation SetCaptureStop($takeId: UUID!, $stopsAt: Datetime) {
+  setCaptureStop(input: { takeId: $takeId, stopsAt: $stopsAt }) {
+    captureTake {
+      id
+    }
+  }
+}
+
+mutation ScheduleCapture(
+  $projectId: UUID!
+  $startsAt: Datetime!
+  $stopsAt: Datetime!
+) {
+  scheduleCapture(
+    input: { projectId: $projectId, startsAt: $startsAt, stopsAt: $stopsAt }
+  ) {
+    captureTake {
+      id
+    }
+  }
+}
+
+mutation RescheduleCapture(
+  $takeId: UUID!
+  $startsAt: Datetime!
+  $stopsAt: Datetime!
+) {
+  rescheduleCapture(
+    input: { takeId: $takeId, startsAt: $startsAt, stopsAt: $stopsAt }
+  ) {
+    captureTake {
+      id
+    }
+  }
+}
+
+mutation UnscheduleCapture($takeId: UUID!) {
+  unscheduleCapture(input: { takeId: $takeId }) {
+    clientMutationId
+  }
+}
+
+mutation SkipAutoCapture($projectId: UUID!, $skip: Boolean!) {
+  skipAutoCapture(input: { projectId: $projectId, skip: $skip }) {
+    clientMutationId
+  }
+}

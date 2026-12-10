@@ -1,0 +1,107 @@
+@reference "@repo/tailwind-config/index.css";
+
+.rt--capture {
+  @apply flex flex-col gap-4;
+}
+
+.rt--capture-header {
+  @apply flex items-center gap-1;
+}
+
+.rt--capture-idle {
+  @apply flex items-center gap-3 rounded-sm bg-surface-secondary p-4;
+}
+
+.rt--capture-idle-icon {
+  @apply flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-primary;
+}
+
+.rt--capture-idle-icon > span {
+  @apply size-3 rounded-full bg-current text-tertiary;
+}
+
+.rt--capture-idle-text {
+  @apply flex min-w-0 flex-1 flex-col gap-0.5;
+}
+
+.rt--capture-status-text {
+  @apply flex min-w-0 flex-col gap-1;
+}
+
+.rt--capture-status-title {
+  @apply flex items-center gap-2 text-sm font-semibold;
+}
+
+.rt--capture-status-detail {
+  @apply flex flex-col gap-1 text-sm text-secondary;
+}
+
+.rt--capture-dot {
+  @apply inline-block size-2.5 rounded-full bg-fill-destructive;
+}
+
+.rt--capture-icon {
+  @apply text-secondary;
+}
+
+.rt--capture-icon--recording {
+  @apply text-fill-destructive;
+}
+
+.rt--capture-section {
+  @apply flex flex-col gap-2;
+}
+
+.rt--capture-section-header {
+  @apply flex items-center justify-between gap-2;
+}
+
+/* Quiet, so the section's rows stand out */
+.rt--capture-header-button {
+  @apply text-secondary hover:text-primary;
+}
+
+.rt--capture-section-header h3 {
+  @apply text-sm font-semibold;
+}
+
+.rt--capture-takes {
+  @apply flex flex-col divide-y divide-stroke rounded-sm border border-stroke;
+}
+
+.rt--capture-take {
+  @apply flex items-center justify-between gap-3 px-3 py-2;
+}
+
+.rt--capture-choices {
+  @apply inline-flex flex-wrap items-baseline gap-x-3 gap-y-1;
+}
+
+.rt--capture-link {
+  @apply cursor-pointer underline underline-offset-2 hover:text-primary disabled:cursor-not-allowed disabled:opacity-50;
+}
+
+.rt--capture-schedule-form {
+  @apply grid grid-cols-2 gap-3 sm:grid-cols-[1fr_8rem_8rem];
+}
+
+.rt--capture-schedule-field:first-child {
+  @apply col-span-2 sm:col-span-1;
+}
+
+.rt--capture-schedule-field {
+  @apply flex flex-col gap-1 text-sm;
+}
+
+.rt--capture-schedule-form > p,
+.rt--capture-schedule-actions {
+  @apply col-span-2 sm:col-span-3;
+}
+
+.rt--capture-schedule-actions {
+  @apply flex justify-end gap-2;
+}
+
+.rt--capture-stop-form {
+  @apply flex flex-col gap-3;
+}

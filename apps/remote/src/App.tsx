@@ -14,6 +14,7 @@ import { useEffect } from "react";
 import { Route, Switch, useParams } from "wouter";
 
 import "./App.css";
+import { CaptureHost } from "./containers/Capture/CaptureHost";
 import CentralContainer from "./containers/CentralContainer";
 import { ProjectCueGuide } from "./containers/CueGuide/ProjectCueGuide";
 import { OrganizationFonts } from "./containers/Fonts/OrganizationFonts";
@@ -87,6 +88,7 @@ const Inner = () => {
       <TopBar />
       <CentralContainer />
       <PresentHereHost />
+      <CaptureHost />
       <OrganizationFonts />
       <ProjectCueGuide />
       <GetAppSheet />
