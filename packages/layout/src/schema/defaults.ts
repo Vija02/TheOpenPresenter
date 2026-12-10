@@ -15,9 +15,15 @@ import {
   TextElement,
 } from "./element";
 import { LayoutFeed } from "./feed";
-import { Effect, FillPaint, Shadow, Stroke } from "./paint";
+import { Effect, FillPaint, Shadow, Stroke, solidPaint } from "./paint";
 import { FULL_BLEED, Rect } from "./rect";
-import { SpanRoleStyle, TextFitMode, TextStyle, TextStylePatch } from "./style";
+import {
+  SpanRoleStyle,
+  TextFitMode,
+  TextHighlight,
+  TextStyle,
+  TextStylePatch,
+} from "./style";
 
 export const DEFAULT_ASPECT_RATIO: AspectRatio = { width: 16, height: 9 };
 
@@ -62,7 +68,15 @@ export const defaultTextStyle: TextStyle = {
   paddingLeft: 0,
   maxColumns: 4,
   columnGap: 3,
+  highlight: null,
 };
+
+export const defaultTextHighlight = (color = "#000000"): TextHighlight => ({
+  paint: solidPaint(color, 0.6),
+  paddingX: 0.3,
+  paddingY: 0.08,
+  radius: 0,
+});
 
 /** Appearance shared by every element kind. */
 export type AppearanceOptions = {
