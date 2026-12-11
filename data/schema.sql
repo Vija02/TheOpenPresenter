@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict BPSkgP7wSPEsdHpcrUuDeESeHz387brdiJtNfQEZd6XYTQVg6BVvSScaza9wJ1P
+\restrict VfXK1phj7FvPYBUqcdhOGwTHBU1c4CCRkgs1SjKNsdgrkdBrEXok34A5lt36FqN
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -182,7 +182,12 @@ CREATE TYPE app_public.cloud_sync_trigger AS ENUM (
 --
 
 CREATE TYPE app_public.email_category AS ENUM (
-    'onboarding'
+    'onboarding',
+    'product_updates',
+    'tips',
+    'summaries',
+    'reminders',
+    'feedback'
 );
 
 
@@ -11083,5 +11088,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict BPSkgP7wSPEsdHpcrUuDeESeHz387brdiJtNfQEZd6XYTQVg6BVvSScaza9wJ1P
+\unrestrict VfXK1phj7FvPYBUqcdhOGwTHBU1c4CCRkgs1SjKNsdgrkdBrEXok34A5lt36FqN
 

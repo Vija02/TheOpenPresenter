@@ -5,10 +5,9 @@ mutation SetMyEmailSubscription(
   setMyEmailSubscription(
     input: { category: $category, subscribed: $subscribed }
   ) {
-    userEmailPreference {
-      userId
-      category
-      subscribed
+    # Returning the user refreshes the settings page, even before a row exists
+    user {
+      ...EmailPreferences_User
     }
   }
 }

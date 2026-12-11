@@ -4,7 +4,13 @@ import type { WithPgClient } from "graphile-worker";
  * Optional (non-account) emails a user can unsubscribe from. Must match the
  * `app_public.email_category` enum in the database.
  */
-export type EmailCategory = "onboarding";
+export type EmailCategory =
+  | "onboarding"
+  | "product_updates"
+  | "tips"
+  | "summaries"
+  | "reminders"
+  | "feedback";
 
 export interface OptionalEmailRecipient {
   userId: string;

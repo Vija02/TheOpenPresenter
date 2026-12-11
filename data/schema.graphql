@@ -2786,7 +2786,12 @@ type DuplicateProjectPayload {
 
 """Kinds of optional email a user can unsubscribe from."""
 enum EmailCategory {
+  FEEDBACK
   ONBOARDING
+  PRODUCT_UPDATES
+  REMINDERS
+  SUMMARIES
+  TIPS
 }
 
 """All input for the `ensurePracticeOrganization` mutation."""
