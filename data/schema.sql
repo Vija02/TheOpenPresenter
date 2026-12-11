@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict iUspKA7a6BhSMOukJ2tVo7xt8BqjleQgL2MdHvie5mOTksmABmjXdDUVPuIb81y
+\restrict DyyO80TYLuSQVSTRsjXiqF5WKiqD8uIg3jzWFRvzF9QcEvCLZsZyqHRc4syPIZO
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -402,6 +402,24 @@ COMMENT ON COLUMN app_public.projects.target_time IS 'When on `target_date` it s
 
 
 --
+-- Name: auto_capture_take_id(app_public.projects); Type: FUNCTION; Schema: app_hidden; Owner: -
+--
+
+CREATE FUNCTION app_hidden.auto_capture_take_id(project app_public.projects) RETURNS uuid
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select md5(
+    coalesce(project.cloud_project_id, project.id)::text
+      || '/' || to_char(project.target_date at time zone 'UTC', 'YYYY-MM-DD')
+      || '/' || coalesce(to_char(coalesce(project.target_time, c.start_time), 'HH24:MI:SS'), '')
+  )::uuid
+  from app_public.categories c
+  where c.id = project.category_id;
+$$;
+
+
+--
 -- Name: auto_capture_window(app_public.projects); Type: FUNCTION; Schema: app_hidden; Owner: -
 --
 
@@ -615,6 +633,7 @@ CREATE TABLE app_public.capture_takes (
     cancelled_at timestamp with time zone,
     is_planned boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT capture_takes_check CHECK (((stops_at IS NULL) OR (stops_at > started_at)))
 );
 
@@ -623,7 +642,10 @@ CREATE TABLE app_public.capture_takes (
 -- Name: TABLE capture_takes; Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON TABLE app_public.capture_takes IS 'One recording of a project: from its category''s schedule, planned by hand, or started by pressing Record.';
+COMMENT ON TABLE app_public.capture_takes IS '@cloudSync
+@cloudSyncConflict cloudWins
+@omit create,update,delete
+One recording of a project: from its category''s schedule, planned by hand, or started by pressing Record.';
 
 
 --
@@ -7790,6 +7812,13 @@ CREATE TRIGGER _500_send_approved AFTER UPDATE OF status ON app_private.sponsors
 
 
 --
+-- Name: capture_takes _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.capture_takes FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
+
+
+--
 -- Name: categories _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -9120,6 +9149,13 @@ ALTER TABLE app_public.cloud_connections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_public.cloud_sync_runs ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: capture_takes delete_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY delete_for_org_member ON app_public.capture_takes FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
 -- Name: cloud_connections delete_own; Type: POLICY; Schema: app_public; Owner: -
 --
 
@@ -9201,6 +9237,15 @@ CREATE POLICY delete_own_org ON app_public.projects FOR DELETE USING ((organizat
 --
 
 CREATE POLICY delete_own_org ON app_public.tags FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: capture_takes insert_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY insert_for_org_member ON app_public.capture_takes FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
+   FROM app_public.projects p
+  WHERE (p.organization_id = capture_takes.organization_id)))));
 
 
 --
@@ -9832,6 +9877,15 @@ CREATE POLICY select_self ON app_public.screen_guest_sessions FOR SELECT USING (
 ALTER TABLE app_public.tags ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: capture_takes update_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY update_for_org_member ON app_public.capture_takes FOR UPDATE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids))) WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
+   FROM app_public.projects p
+  WHERE (p.organization_id = capture_takes.organization_id)))));
+
+
+--
 -- Name: cloud_connections update_only_when_empty; Type: POLICY; Schema: app_public; Owner: -
 --
 
@@ -10020,6 +10074,14 @@ GRANT INSERT(target_time),UPDATE(target_time) ON TABLE app_public.projects TO th
 
 
 --
+-- Name: FUNCTION auto_capture_take_id(project app_public.projects); Type: ACL; Schema: app_hidden; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_hidden.auto_capture_take_id(project app_public.projects) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.auto_capture_take_id(project app_public.projects) TO theopenpresenter_alt4_visitor;
+
+
+--
 -- Name: FUNCTION auto_capture_window(project app_public.projects); Type: ACL; Schema: app_hidden; Owner: -
 --
 
@@ -10071,7 +10133,7 @@ GRANT ALL ON FUNCTION app_hidden.lock_project_for_capture(project_id uuid) TO th
 -- Name: TABLE capture_takes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.capture_takes TO theopenpresenter_alt4_visitor;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_takes TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11981,5 +12043,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict iUspKA7a6BhSMOukJ2tVo7xt8BqjleQgL2MdHvie5mOTksmABmjXdDUVPuIb81y
+\unrestrict DyyO80TYLuSQVSTRsjXiqF5WKiqD8uIg3jzWFRvzF9QcEvCLZsZyqHRc4syPIZO
 

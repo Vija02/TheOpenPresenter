@@ -1045,7 +1045,11 @@ describe("organization outputs", () => {
       [orgId],
     );
     fake.tables.set(OUTPUTS, [
-      { ...cloudOutput("Main"), key: "1", output: { name: "Main", layout: {} } },
+      {
+        ...cloudOutput("Main"),
+        key: "1",
+        output: { name: "Main", layout: {} },
+      },
     ]);
     expect(await sync()).toMatchObject({ conflicts: 1, pushRejected: 0 });
 
@@ -1072,5 +1076,91 @@ describe("organization outputs", () => {
     expect(fake.tables.get(OUTPUTS)).toMatchObject([
       { key: STAGE, output: { name: "Lobby" }, deleted_at: null },
     ]);
+  });
+});
+
+describe("capture_takes", () => {
+  const TAKES = "app_public.capture_takes";
+  const TAKE_ID = "7a4e0000-0000-4000-8000-000000000001";
+  const CLOUD_PROJECT = "c2000000-0000-4000-8000-000000000001";
+
+  const cloudTake = (stoppedAt: string | null, updatedAt: string): Row => ({
+    id: TAKE_ID,
+    organization_id: CLOUD_ORG_ID,
+    project_id: CLOUD_PROJECT,
+    started_by: CLOUD_USER_ID,
+    started_at: "2026-01-04T09:45:00+00:00",
+    stops_at: "2026-01-04T11:30:00+00:00",
+    stopped_by: null,
+    stopped_at: stoppedAt,
+    cancelled_by: null,
+    cancelled_at: null,
+    is_planned: false,
+    created_at: "2026-01-04T09:45:00+00:00",
+    updated_at: updatedAt,
+  });
+
+  let projectId: string;
+  beforeEach(async () => {
+    [{ id: projectId }] = await query(
+      `insert into app_public.projects
+         (organization_id, slug, name, cloud_project_id, cloud_connection_id)
+       values ($1, 'sunday', 'Sunday', $2, $3) returning id`,
+      [orgId, CLOUD_PROJECT, connection.id],
+    );
+  });
+
+  const localTakes = () =>
+    query(
+      `select id, project_id, started_by, stopped_at from ${TAKES}
+        where organization_id = $1`,
+      [orgId],
+    );
+
+  it("syncs, letting the cloud win a conflict", async () => {
+    const { tables } = await introspectCloudSyncTables(pool);
+    expect(
+      tables.find((t) => `${t.schema}.${t.table}` === TAKES),
+    ).toMatchObject({ conflict: "cloudWins", projectColumns: ["project_id"] });
+  });
+
+  it("pulls a recording into the project it maps to", async () => {
+    fake.tables.set(TAKES, [cloudTake(null, "2026-01-04T09:45:00+00:00")]);
+
+    expect(await sync()).toMatchObject({ pulled: 1, failedTables: 0 });
+    expect(await localTakes()).toEqual([
+      {
+        id: TAKE_ID,
+        project_id: projectId,
+        started_by: null,
+        stopped_at: null,
+      },
+    ]);
+  });
+
+  it("pushes a Stop pressed here", async () => {
+    fake.tables.set(TAKES, [cloudTake(null, "2026-01-04T09:45:00+00:00")]);
+    await sync();
+    await query(`update ${TAKES} set stopped_at = now() where id = $1`, [
+      TAKE_ID,
+    ]);
+
+    expect(await sync()).toMatchObject({ pushed: 1, pushRejected: 0 });
+    expect(fake.tables.get(TAKES)![0]!.stopped_at).not.toBeNull();
+  });
+
+  it("keeps one row when both sides started the same automatic recording", async () => {
+    await query(
+      `insert into ${TAKES} (id, organization_id, project_id, started_at, stops_at)
+       values ($1, $2, $3, '2026-01-04T09:45:00+00:00', '2026-01-04T11:30:00+00:00')`,
+      [TAKE_ID, orgId, projectId],
+    );
+    fake.tables.set(TAKES, [
+      { ...cloudTake(null, "2026-01-04T09:45:00+00:00"), started_by: null },
+    ]);
+
+    expect(await sync()).toMatchObject({ conflicts: 0, failedTables: 0 });
+    expect(await localTakes()).toHaveLength(1);
+    expect(fake.tables.get(TAKES)).toHaveLength(1);
   });
 });

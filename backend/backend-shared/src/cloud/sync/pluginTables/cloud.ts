@@ -189,7 +189,8 @@ const applyOne = async (
 
   if (!current) {
     row[table.organizationColumn] = organizationId;
-    for (const c of userColumns) row[c] = userId;
+    // Empty stays empty: eg. a recording nobody has stopped yet
+    for (const c of userColumns) if (change.row[c] != null) row[c] = userId;
     // Columns the caller may not set (e.g. timestamps under column grants)
     // fall back to their defaults and triggers.
     const insertColumns = Object.keys(row)

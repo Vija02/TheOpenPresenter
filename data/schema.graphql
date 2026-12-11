@@ -192,6 +192,7 @@ type CaptureTake {
   stoppedAt: Datetime
   stoppedBy: UUID
   stopsAt: Datetime
+  updatedAt: Datetime!
 
   """Reads a single `User` that is related to this `CaptureTake`."""
   userByCancelledBy: User

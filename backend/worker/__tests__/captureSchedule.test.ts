@@ -217,6 +217,48 @@ describe("recording from the category", () => {
     });
   });
 
+  it("starts with an id every server works out the same", async () => {
+    const { id } = await makeProject(10);
+    // The same service as the cloud has it: its id is the local copy's link
+    const [{ id: cloudId }] = await query(
+      `insert into app_public.projects
+         (organization_id, category_id, slug, name, target_date, target_time)
+       select organization_id, category_id, 'cloud', name, target_date, target_time
+         from app_public.projects where id = $1
+       returning id`,
+      [id],
+    );
+    await query(
+      `update app_public.projects set cloud_project_id = $2 where id = $1`,
+      [id, cloudId],
+    );
+    const idOf = async (projectId: string, timeZone: string) => {
+      const client = await pool.connect();
+      try {
+        await client.query(`set time zone '${timeZone}'`);
+        const { rows } = await client.query(
+          `select app_hidden.auto_capture_take_id(p) as id
+             from app_public.projects p where p.id = $1`,
+          [projectId],
+        );
+        return rows[0].id as string;
+      } finally {
+        await client.query("reset time zone");
+        client.release();
+      }
+    };
+
+    const expected = await idOf(cloudId, "UTC");
+    expect(await idOf(id, "Asia/Jakarta")).toBe(expected);
+    // Only one copy can record in one database
+    await query(
+      `update app_public.projects set category_id = null where id = $1`,
+      [cloudId],
+    );
+    await run();
+    expect((await takes(id))[0].id).toBe(expected);
+  });
+
   it("leaves an earlier Record press to carry on", async () => {
     const { id } = await makeProject(10);
     await query(

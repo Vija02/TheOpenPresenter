@@ -135,6 +135,58 @@ describe("applyPushedChanges", () => {
     });
   });
 
+  it("leaves a pushed row's empty user columns empty", async () => {
+    await inCloud(async ({ client, orgId, userId }) => {
+      const {
+        rows: [{ id: projectId }],
+      } = await client.query(
+        `insert into app_public.projects (organization_id, slug, name)
+         values ($1, 'sunday', 'Sunday') returning id`,
+        [orgId],
+      );
+      const takeId = "7a4e0000-0000-4000-8000-000000000001";
+      const [result] = await applyPushedChanges(
+        client,
+        tableNamed("capture_takes"),
+        orgId,
+        userId,
+        [
+          {
+            key: { id: takeId },
+            expectedUpdatedAt: null,
+            // Started by hand there, and not stopped yet
+            row: {
+              id: takeId,
+              organization_id: OTHER_ORG_ID,
+              project_id: projectId,
+              started_by: "05e70000-0000-4000-8000-000000000001",
+              started_at: "2026-01-04T09:45:00+00:00",
+              stopped_by: null,
+              cancelled_by: null,
+              is_planned: false,
+              created_at: "2026-01-04T09:45:00+00:00",
+              updated_at: "2026-01-04T09:45:00+00:00",
+            },
+          },
+        ],
+      );
+
+      expect(result).toMatchObject({ status: "applied" });
+      const {
+        rows: [take],
+      } = await client.query(
+        `select started_by, stopped_by, cancelled_by
+           from app_public.capture_takes where id = $1`,
+        [takeId],
+      );
+      expect(take).toEqual({
+        started_by: userId,
+        stopped_by: null,
+        cancelled_by: null,
+      });
+    });
+  });
+
   it("refuses to create over a row that already exists", async () => {
     await inCloud(async ({ client, orgId, userId }) => {
       const table = tableNamed("saved_song");
@@ -457,7 +509,13 @@ describe("as the cloud's visitor role", () => {
         table,
         orgId,
         userId,
-        [{ key: { slug: "foyer" }, expectedUpdatedAt: null, row: screen(null) }],
+        [
+          {
+            key: { slug: "foyer" },
+            expectedUpdatedAt: null,
+            row: screen(null),
+          },
+        ],
       )) as { status: string; updatedAt: string }[];
       expect(created).toMatchObject({ status: "applied" });
 

@@ -22,18 +22,24 @@ const task: Task = async (_payload, { withPgClient, logger }) => {
         );
         const { rowCount } = await client.query(
           `insert into app_public.capture_takes
-             (organization_id, project_id, started_at, stops_at)
-           select p.organization_id, p.id, lower(w), upper(w)
+             (id, organization_id, project_id, started_at, stops_at)
+           select app_hidden.auto_capture_take_id(p), p.organization_id, p.id,
+                  lower(w), upper(w)
              from app_public.projects p,
                   app_hidden.auto_capture_window(p) w
-            where p.id = $1 and lower(w) <= now()`,
+            where p.id = $1 and lower(w) <= now()
+           -- Already made by the cloud, or a studio, and synced here
+           on conflict (id) do nothing`,
           [id],
         );
         await client.query("commit");
         count += rowCount ?? 0;
       } catch (err) {
         await client.query("rollback");
-        throw err;
+        // One project's problem mustn't stop the rest recording
+        logger.error(
+          `capture_takes__schedule: couldn't start project ${id}: ${err}`,
+        );
       }
     }
     return count;
