@@ -1,0 +1,259 @@
+@reference "@repo/tailwind-config/index.css";
+
+/* Pages before the camera: sign in, allow the camera */
+.camera-page {
+  @apply mx-auto flex min-h-dvh w-full max-w-xl flex-col gap-3 p-4;
+}
+
+.camera-empty {
+  @apply flex flex-1 flex-col items-center justify-center gap-2 text-center;
+}
+
+.camera-status {
+  @apply text-lg font-semibold;
+}
+
+.camera-select {
+  @apply h-9 w-full rounded-sm border border-stroke bg-transparent px-2 text-sm disabled:opacity-50;
+}
+
+.camera-fields {
+  @apply flex flex-col gap-1.5;
+}
+
+.camera-off {
+  @apply flex flex-col items-center gap-2 text-sm text-white/60;
+}
+
+/* Steady, not pulsing: it's on screen for hours */
+.camera-dot {
+  @apply inline-block size-2 rounded-full bg-current;
+}
+
+/* What the status icon shows when tapped */
+.camera-status-card {
+  @apply flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-3 p-4 text-sm;
+}
+
+.camera-status-head {
+  @apply flex items-start gap-2.5;
+}
+
+.camera-status-light {
+  @apply mt-1.5 size-2 shrink-0 rounded-full bg-neutral-400;
+}
+
+.camera-status-light--recording {
+  @apply bg-red-500;
+}
+
+.camera-status-light--idle {
+  @apply bg-transparent ring-1 ring-neutral-400;
+}
+
+.camera-status-rows {
+  @apply grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 border-t border-stroke pt-3 text-xs;
+}
+
+.camera-status-rows dt {
+  @apply text-secondary;
+}
+
+.camera-status-rows dd {
+  @apply min-w-0;
+}
+
+/* Laid out like a video call: status on top, the picture, then the controls */
+.camera-pro {
+  @apply grid h-dvh w-full overflow-hidden bg-neutral-900 text-white;
+  grid-template-areas: "top" "main" "bar";
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right)
+    env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+.camera-pro-top {
+  grid-area: top;
+  @apply flex h-14 min-w-0 items-center gap-3 px-5 text-sm;
+}
+
+.camera-pro-time {
+  @apply flex items-center gap-2 font-medium tabular-nums;
+}
+
+.camera-pro-time--recording {
+  @apply text-red-400;
+}
+
+.camera-pro-sep {
+  @apply h-4 w-px bg-white/30;
+}
+
+.camera-pro-project {
+  @apply flex min-w-0 items-center font-medium;
+}
+
+.camera-pro-room {
+  @apply ml-auto shrink-0 text-xs text-white/60;
+}
+
+.camera-pro-main {
+  grid-area: main;
+  @apply relative min-h-0 px-5;
+}
+
+.camera-pro-tile {
+  @apply relative flex size-full items-center justify-center overflow-hidden rounded-xl bg-black;
+}
+
+.camera-pro-tile video {
+  @apply size-full object-contain;
+}
+
+.camera-pro-nametag {
+  @apply absolute bottom-3 left-4 max-w-[60%] truncate text-sm font-medium drop-shadow;
+}
+
+.camera-pro-cards {
+  @apply absolute bottom-4 left-8 flex w-80 flex-col gap-2;
+}
+
+/* What it's doing and when it records next, left of the controls */
+.camera-pro-info {
+  @apply flex min-w-0 flex-col justify-center gap-0.5 text-sm;
+}
+
+/* One line each, so the bar keeps its height */
+.camera-pro-info p {
+  @apply truncate;
+}
+
+.camera-pro-bar {
+  /* Info, controls, and an empty column so the controls stay centred */
+  grid-area: bar;
+  @apply grid min-h-20 grid-cols-[1fr_auto_1fr] items-center gap-4 px-5 py-3;
+}
+
+.camera-pro-controls {
+  @apply flex items-center gap-2 rounded-2xl bg-neutral-800 p-2;
+}
+
+.camera-pro-button,
+.camera-pro-device {
+  @apply flex h-12 cursor-pointer items-center justify-center gap-1 rounded-full bg-neutral-700 text-xl hover:bg-neutral-600 disabled:cursor-default disabled:opacity-50 disabled:hover:bg-neutral-700;
+}
+
+.camera-pro-button {
+  @apply w-12;
+}
+
+.camera-pro-device {
+  @apply pl-3 pr-4;
+}
+
+/* Like ending a call: red while it's on, so turning it off is deliberate */
+.camera-pro-power {
+  @apply ml-1 flex h-12 cursor-pointer items-center gap-2 rounded-full bg-fill-default px-6 text-sm font-medium text-fill-default-fg hover:opacity-90 disabled:cursor-default disabled:opacity-50;
+}
+
+.camera-pro-power--on {
+  @apply bg-red-600 text-white hover:bg-red-500;
+}
+
+/* Phones only: the status icon and the timer over the picture */
+.camera-pro-status,
+.camera-pro-chip {
+  @apply hidden;
+}
+
+.camera-pro-chip {
+  @apply absolute left-3 top-3 items-center gap-1.5 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium tabular-nums text-red-400;
+}
+
+.camera-pro-chevron {
+  @apply text-white/70;
+}
+
+/* Phones: icons only, the words a tap away on the status icon */
+@media (max-width: 48rem), (orientation: landscape) and (max-height: 32rem) {
+  .camera-pro {
+    grid-template-areas: "main" "bar";
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .camera-pro-top,
+  .camera-pro-info,
+  .camera-pro-chevron,
+  .camera-pro-power-label {
+    @apply hidden;
+  }
+  .camera-pro-status {
+    @apply flex;
+  }
+  .camera-pro-chip {
+    @apply flex;
+  }
+  .camera-pro-main {
+    @apply p-0;
+  }
+  .camera-pro-tile {
+    @apply rounded-none;
+  }
+  .camera-pro-cards {
+    @apply inset-x-3 bottom-3 w-auto;
+  }
+  .camera-pro-bar {
+    @apply flex min-h-0 items-center justify-center p-3;
+  }
+  .camera-pro-controls {
+    @apply gap-3 bg-transparent p-0;
+  }
+  .camera-pro-device {
+    @apply w-12 p-0;
+  }
+  .camera-pro-power {
+    @apply ml-0 w-12 justify-center p-0;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 32rem) {
+  .camera-pro {
+    grid-template-areas: "main bar";
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .camera-pro-bar {
+    @apply overflow-y-auto px-2;
+  }
+  .camera-pro-controls {
+    @apply flex-col gap-2;
+  }
+  .camera-pro-cards {
+    @apply right-auto w-72;
+  }
+}
+
+.camera-pro-status .camera-dot {
+  @apply size-3;
+}
+
+/* Asking before turning off mid-recording: dark, like the controls */
+.camera-confirm {
+  @apply flex w-72 max-w-[calc(100vw-1rem)] flex-col gap-1 border-neutral-700 bg-neutral-800 p-4 text-sm text-white;
+}
+
+.camera-confirm-actions {
+  @apply mt-3 flex justify-end gap-2;
+}
+
+.camera-confirm-keep,
+.camera-confirm-stop {
+  @apply h-9 cursor-pointer whitespace-nowrap rounded-full px-4 text-sm font-medium;
+}
+
+.camera-confirm-keep {
+  @apply bg-neutral-700 hover:bg-neutral-600;
+}
+
+.camera-confirm-stop {
+  @apply bg-red-600 hover:bg-red-500;
+}
