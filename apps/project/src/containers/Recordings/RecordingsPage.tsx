@@ -69,7 +69,7 @@ const Replay = ({
 
   return (
     <>
-      <div className="stack-col min-h-0 items-stretch gap-2">
+      <div className="stack-col min-h-0 items-stretch gap-2 overflow-y-auto">
         <div className="shrink-0">
           <ReplayPlayer
             replay={replay}
