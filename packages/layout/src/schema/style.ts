@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { shadowValidator, strokeValidator } from "./paint";
+import { shadowValidator, solidPaintValidator, strokeValidator } from "./paint";
 
 export const horizontalAlignments = ["left", "center", "right"] as const;
 export type HorizontalAlignment = (typeof horizontalAlignments)[number];
@@ -46,6 +46,16 @@ export type TextTransform = (typeof textTransforms)[number];
 export const textDirections = ["auto", "ltr", "rtl"] as const;
 export type TextDirection = (typeof textDirections)[number];
 
+/** Sizes are `em`, so they follow the fitted font size */
+export const textHighlightValidator = z.object({
+  paint: solidPaintValidator,
+  paddingX: z.number(),
+  paddingY: z.number(),
+  radius: z.number(),
+});
+
+export type TextHighlight = z.infer<typeof textHighlightValidator>;
+
 /** Scalars are design units. Partial styles exist only as `TextStylePatch`. */
 export const textStyleValidator = z.object({
   fontFamily: z.string(),
@@ -76,6 +86,7 @@ export const textStyleValidator = z.object({
   maxColumns: z.number().default(4),
   /** `columns` fit only: space between columns, in design units. */
   columnGap: z.number().default(3),
+  highlight: textHighlightValidator.nullable().default(null),
 });
 
 export type TextStyle = z.infer<typeof textStyleValidator>;
@@ -123,10 +134,16 @@ export const resolveColumns = (
 /**
  * Omits what cannot apply to an inline span: `fontSize` is absolute design
  * units where a span needs `fontScale` off the resolved size, and `align`,
- * `valign` and `direction` are block level.
+ * `valign`, `direction` and `highlight` are block level.
  */
 export const spanRoleStyleValidator = textStylePatchValidator
-  .omit({ fontSize: true, align: true, valign: true, direction: true })
+  .omit({
+    fontSize: true,
+    align: true,
+    valign: true,
+    direction: true,
+    highlight: true,
+  })
   .extend({
     /** Multiplier of the element's resolved font size. */
     fontScale: z.number().optional(),

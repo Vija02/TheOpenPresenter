@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef } from "react";
 
-import { toPx } from "../geometry/scale";
+import {
+  rectToPx,
+  scaleStageMetrics,
+  textRenderScale,
+  toPx,
+} from "../geometry/scale";
 import { useStage } from "../react/context/StageContext";
 import { ElementView } from "../react/elements/ElementView";
 import { fitFontSize, spansToHtml } from "../react/text/measure";
@@ -47,7 +52,12 @@ export const TextEditOverlay = ({
   const fit = element.fit === "columns" ? "wrap" : element.fit;
 
   const editingElement = useMemo(
-    () => ({ ...element, fit, spans: [{ text: value, role: null }] }),
+    () => ({
+      ...element,
+      fit,
+      spans: [{ text: value, role: null }],
+      style: { ...element.style, highlight: null },
+    }),
     [element, fit, value],
   );
 
@@ -64,13 +74,16 @@ export const TextEditOverlay = ({
     if (fit === "declared") return;
 
     const host = hostRef.current;
-    const box = ref.current;
     // TextElementView puts fontSize on the parent of the text container.
     const sized = host?.parentElement;
-    if (!host || !box || !sized) return;
+    if (!host || !sized) return;
 
-    const rect = box.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) return;
+    // The renderer lays text out scaled up on small stages; size to match.
+    // From the layout, not the screen, which zoom and rotation skew.
+    const scale = textRenderScale(metrics);
+    const m = scaleStageMetrics(metrics, scale);
+    const box = rectToPx(element.rect, m);
+    if (box.width <= 0 || box.height <= 0) return;
 
     // Read back rather than recompute: letterSpacing is declared in design
     // units and already resolved to px by the renderer's own styling.
@@ -83,8 +96,8 @@ export const TextEditOverlay = ({
     sized.style.fontSize = `${fitFontSize(
       {
         html: spansToHtml([{ text: host.innerText, role: null }], null),
-        width: Math.max(0, rect.width - toPx(padLeft + padRight, metrics)),
-        height: Math.max(0, rect.height - toPx(padTop + padBottom, metrics)),
+        width: Math.max(0, box.width - toPx(padLeft + padRight, m)),
+        height: Math.max(0, box.height - toPx(padTop + padBottom, m)),
         fontFamily: element.style.fontFamily,
         fontWeight: element.style.fontWeight,
         fontStyle: element.style.fontStyle,
@@ -94,7 +107,7 @@ export const TextEditOverlay = ({
         textTransform: element.style.textTransform ?? "none",
       },
       fit === "shrinkToFit"
-        ? { maxFontSize: toPx(element.style.fontSize, metrics) }
+        ? { maxFontSize: toPx(element.style.fontSize, m) }
         : undefined,
     )}px`;
   };

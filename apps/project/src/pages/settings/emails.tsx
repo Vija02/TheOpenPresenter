@@ -1,6 +1,6 @@
 import { Redirect } from "@/components/Redirect";
 import { SharedLayoutLoggedIn } from "@/components/SharedLayoutLoggedIn";
-import { emailCategoryInfo } from "@/lib/emailCategories";
+import { emailCategories, emailCategoryInfo } from "@/lib/emailCategories";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   EmailCategory,
@@ -66,7 +66,11 @@ function Email({
         cancelText="No"
         key="remove"
       >
-        <Button size="sm" variant="link" data-testid="settingsemails-button-delete">
+        <Button
+          size="sm"
+          variant="link"
+          data-testid="settingsemails-button-delete"
+        >
           Delete
         </Button>
       </PopConfirm>
@@ -243,7 +247,7 @@ function EmailPreferences({ user }: { user: EmailPreferences_UserFragment }) {
         about your account.
       </p>
       <div className="stack-col items-stretch gap-3">
-        {Object.values(EmailCategory).map((category) => {
+        {emailCategories.map((category) => {
           const { label, description } = emailCategoryInfo[category];
           const id = `email-preference-${category.toLowerCase()}`;
           return (

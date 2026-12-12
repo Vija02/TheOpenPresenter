@@ -1,6 +1,7 @@
 import { patchTextStyle } from "../../../doc/edit";
-import { SHADOW_PRESETS } from "../../../schema/defaults";
+import { SHADOW_PRESETS, defaultTextHighlight } from "../../../schema/defaults";
 import { Stroke, solidPaint } from "../../../schema/paint";
+import { TextHighlight } from "../../../schema/style";
 import {
   ColorField,
   CompactNumberField,
@@ -26,6 +27,13 @@ export const EffectsSection = ({
 }: TextSectionProps) => {
   const id = element.id;
   const stroke = element.style.outline;
+  const highlight = element.style.highlight ?? null;
+
+  const patchHighlight = (patch: Partial<TextHighlight>) =>
+    highlight &&
+    onChange(
+      patchTextStyle(doc, id, { highlight: { ...highlight, ...patch } }),
+    );
 
   const current =
     element.style.shadows.length === 0
@@ -105,6 +113,83 @@ export const EffectsSection = ({
             />
           </div>
         </Row>
+      )}
+
+      <Row label="Highlight">
+        <SelectField
+          value={highlight ? "on" : "none"}
+          onChange={(v) =>
+            onChange(
+              patchTextStyle(doc, id, {
+                highlight: v === "on" ? defaultTextHighlight() : null,
+              }),
+            )
+          }
+          options={[
+            { value: "none", label: "None" },
+            { value: "on", label: "Behind each line" },
+          ]}
+        />
+      </Row>
+
+      {highlight && (
+        <>
+          <Row label="Highlight colour">
+            <div className="flex min-w-0 items-center gap-2">
+              <ColorField
+                value={highlight.paint.color}
+                onChange={(v) =>
+                  patchHighlight({
+                    paint: solidPaint(v, highlight.paint.opacity),
+                  })
+                }
+              />
+              <CompactNumberField
+                value={Math.round(highlight.paint.opacity * 100)}
+                min={0}
+                max={100}
+                suffix="%"
+                label="Highlight opacity"
+                onChange={(v) =>
+                  patchHighlight({
+                    paint: solidPaint(highlight.paint.color, v / 100),
+                  })
+                }
+              />
+            </div>
+          </Row>
+
+          <Row label="Highlight space">
+            <div className="flex min-w-0 items-center gap-2">
+              <CompactNumberField
+                value={Math.round(highlight.paddingX * 100)}
+                min={0}
+                max={200}
+                suffix="↔"
+                label="Space at the sides"
+                onChange={(v) => patchHighlight({ paddingX: v / 100 })}
+              />
+              <CompactNumberField
+                value={Math.round(highlight.paddingY * 100)}
+                min={0}
+                max={100}
+                suffix="↕"
+                label="Space above and below"
+                onChange={(v) => patchHighlight({ paddingY: v / 100 })}
+              />
+            </div>
+          </Row>
+
+          <Row label="Highlight corners">
+            <CompactNumberField
+              value={Math.round(highlight.radius * 100)}
+              min={0}
+              max={100}
+              label="Highlight corner rounding"
+              onChange={(v) => patchHighlight({ radius: v / 100 })}
+            />
+          </Row>
+        </>
       )}
     </Section>
   );

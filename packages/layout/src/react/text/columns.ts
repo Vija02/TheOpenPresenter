@@ -1,10 +1,14 @@
 import { hash } from "ohash";
 import { CSSProperties } from "react";
 
-import { SpanRoleStyle, TextTransform } from "../../schema/style";
+import {
+  SpanRoleStyle,
+  TextHighlight,
+  TextTransform,
+} from "../../schema/style";
 import { LineRef, TextBlock, solveColumns } from "../../text/columns";
 import { getFontGeneration } from "./fontStatus";
-import { spansToHtml } from "./measure";
+import { highlightedLineHtml, spansToHtml } from "./measure";
 
 /**
  * The structure below is shared by the measure node and `TextElementView`, so
@@ -42,6 +46,7 @@ export type ColumnFitSpec = {
   /** px */
   columnGap: number;
   maxColumns: number;
+  highlight: TextHighlight | null;
 };
 
 export type ColumnFit = {
@@ -88,12 +93,14 @@ const getMeasureNode = (): HTMLDivElement => {
 };
 
 const lineNode = (
-  blocks: TextBlock[],
-  roles: ColumnFitSpec["roles"],
+  spec: ColumnFitSpec,
   { block, line }: LineRef,
 ): HTMLDivElement => {
   const el = document.createElement("div");
-  el.innerHTML = spansToHtml(blocks[block]![line]!, roles);
+  const spans = spec.blocks[block]![line]!;
+  el.innerHTML = spec.highlight
+    ? highlightedLineHtml(spans, spec.roles, spec.highlight)
+    : spansToHtml(spans, spec.roles);
   return el;
 };
 
@@ -147,7 +154,7 @@ export const fitColumns = (spec: ColumnFitSpec): ColumnFit => {
   // --- every line, once, at the reference size ----------------------------
   const lineNodes = spec.blocks.map((block, b) =>
     block.map((_, line) => {
-      const el = lineNode(spec.blocks, spec.roles, { block: b, line });
+      const el = lineNode(spec, { block: b, line });
       el.style.width = "max-content";
       return el;
     }),
@@ -183,7 +190,7 @@ export const fitColumns = (spec: ColumnFitSpec): ColumnFit => {
     const col = document.createElement("div");
     col.style.flex = "0 0 auto";
     column.forEach((ref, i) => {
-      const el = lineNode(spec.blocks, spec.roles, ref);
+      const el = lineNode(spec, ref);
       if (startsBlock(column, i)) {
         Object.assign(el.style, blockStartStyle(spec.lineHeight));
       }

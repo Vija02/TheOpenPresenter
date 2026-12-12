@@ -1,4 +1,5 @@
 import { desktop } from "@repo/desktop-bridge";
+import { isGuideActive, parseOnboardingData } from "@repo/lib";
 import { captureEvent } from "@repo/observability/initAnalytics";
 import { usePluginMetaData } from "@repo/shared";
 import {
@@ -58,10 +59,14 @@ const isHidden = () => {
 };
 
 export const GetAppSheet = () => {
-  const { isPublicAccess } = usePluginMetaData();
+  const { isPublicAccess, currentUser, projectSlug } = usePluginMetaData();
+  const onboarding = parseOnboardingData(currentUser?.onboardingData);
+  // Cue is guiding them through this project. If so, don't show this.
+  const inGuide =
+    isGuideActive(onboarding) && onboarding.guideProjectSlug === projectSlug;
   // Guests on a shared link can't sign in to the app
   const [platform] = useState(() =>
-    isPublicAccess || isHidden() ? null : detectPlatform(),
+    isPublicAccess || inGuide || isHidden() ? null : detectPlatform(),
   );
   const [open, setOpen] = useState(platform !== null);
 

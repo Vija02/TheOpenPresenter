@@ -88,9 +88,11 @@ jobs:
 
   # Deploy staging environment for PRs
   deploy:
+    # Staging deploys are disabled for now; drop `false &&` to re-enable
     if: >
+      false && (
       (github.event_name == 'pull_request' && github.event.action != 'closed') ||
-      (github.event_name == 'workflow_dispatch' && github.event.inputs.pr_number != '')
+      (github.event_name == 'workflow_dispatch' && github.event.inputs.pr_number != ''))
     needs: [build, build-migrator]
     runs-on: ubuntu-latest
     permissions:
@@ -194,7 +196,8 @@ jobs:
 
   # Cleanup when PR is closed or merged
   cleanup:
-    if: github.event_name == 'pull_request' && github.event.action == 'closed'
+    # Disabled along with staging deploys
+    if: false && github.event_name == 'pull_request' && github.event.action == 'closed'
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
@@ -219,7 +222,8 @@ jobs:
 
   # Scheduled cleanup for expired environments (7 days)
   scheduled-cleanup:
-    if: github.event_name == 'schedule'
+    # Disabled along with staging deploys
+    if: false && github.event_name == 'schedule'
     runs-on: ubuntu-latest
 
     steps:

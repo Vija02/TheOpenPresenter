@@ -17,9 +17,9 @@
           font-family="Inter, Lato, Helvetica, Arial, sans-serif"
           padding="10px 25px"
           >You're getting this because you signed up for [[projectName]].<br />
-          <a href="[[unsubscribeLink]]" style="color: gray">Unsubscribe</a>
+          <a ses:no-track href="[[unsubscribeLink]]" style="color: gray">Unsubscribe</a>
           &middot;
-          <a href="[[emailSettingsLink]]" style="color: gray"
+          <a ses:no-track href="[[emailSettingsLink]]" style="color: gray"
             >Email settings</a
           ></mj-text
         >

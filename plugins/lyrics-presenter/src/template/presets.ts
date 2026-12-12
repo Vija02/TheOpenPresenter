@@ -14,6 +14,7 @@ import {
   VerticalAlignment,
   createLayoutDoc,
   createTextElement,
+  defaultTextHighlight,
   solidPaint,
 } from "@repo/layout";
 
@@ -123,6 +124,13 @@ export const lyricsDoc = ({
   });
 };
 
+const highlightStyle = (): TextStylePatch => ({
+  highlight: defaultTextHighlight(),
+  shadows: [],
+  outline: null,
+  lineHeight: 1.35,
+});
+
 /** Main slides: the lyrics over the whole screen */
 export const mainTemplates: Template[] = [
   {
@@ -142,6 +150,12 @@ export const mainTemplates: Template[] = [
     name: "Bottom",
     bindings: lyricsBindings,
     doc: lyricsDoc({ style: { valign: "bottom" } }),
+  },
+  {
+    id: "highlight",
+    name: "Highlight",
+    bindings: lyricsBindings,
+    doc: lyricsDoc({ style: highlightStyle() }),
   },
 ];
 
@@ -167,6 +181,15 @@ export const lowerThirdTemplates: Template[] = [
     doc: lyricsDoc({
       body: { x: 5, y: 72, w: 90, h: 22 },
       style: { valign: "bottom" },
+    }),
+  },
+  {
+    id: "lower-third-highlight",
+    name: "Lower third highlight",
+    bindings: lyricsBindings,
+    doc: lyricsDoc({
+      body: { x: 5, y: 72, w: 90, h: 22 },
+      style: { ...highlightStyle(), valign: "bottom" },
     }),
   },
 ];

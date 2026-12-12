@@ -38,6 +38,7 @@ GEOMETRY
   - With "paddingIsLinked" true (the default), the single "padding" value applies to all four sides.
   - With it false, "paddingTop"/"paddingRight"/"paddingBottom"/"paddingLeft" apply instead. Both sets are stored, so set the ones for the mode you want and leave the others alone.
 - "stroke" is the element's outline, a ring around the box. "style.outline" is a glyph stroke that follows the letter shapes (shown as "Stroke" in the UI). Both use {paint, width, align}, width in design units. For "style.outline" only "center" align has any effect.
+- "style.highlight" is a colour behind each line of text that hugs the words (the "highlighter" caption look), unlike "fill", which paints the whole box. It is {paint, paddingX, paddingY, radius} or null; paint is a solid paint, and paddingX, paddingY and radius are in em (fractions of the font size), e.g. 0.3, 0.08, 0. set_text_style sets it with "highlight" and clears it with "removeHighlight".
 - "rotation" is degrees. "opacity" is 0-1.
 
 ENUMS

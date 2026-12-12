@@ -17,11 +17,10 @@ const isBlankLine = (line: TextLine): boolean =>
   line.every((s) => s.text.trim() === "" && !s.above);
 
 /**
- * Lines split on `\n`, blocks on one or more blank lines. A span crossing a
- * newline is cut in two with its role kept on both halves, and its annotation
- * on the first.
+ * Lines split on `\n`, blank ones kept. A span crossing a newline is cut in
+ * two with its role kept on both halves, and its annotation on the first.
  */
-export const spansToBlocks = (spans: Span[]): TextBlock[] => {
+export const spansToLines = (spans: Span[]): TextLine[] => {
   const lines: TextLine[] = [[]];
   for (const s of spans) {
     s.text
@@ -37,6 +36,43 @@ export const spansToBlocks = (spans: Span[]): TextBlock[] => {
         if (part !== "" || piece.above) lines[lines.length - 1]!.push(piece);
       });
   }
+  return lines;
+};
+
+export type HighlightedLine = { lead: string; words: TextLine; trail: string };
+
+/** So a highlight hugs the words. The spaces are kept, outside it */
+export const splitLineEdges = (line: TextLine): HighlightedLine => {
+  const words = line.map((s) => ({ ...s }));
+  let lead = "";
+  let trail = "";
+
+  while (words.length > 0 && !words[0]!.above) {
+    const first = words[0]!;
+    const text = first.text.trimStart();
+    lead += first.text.slice(0, first.text.length - text.length);
+    if (text !== "") {
+      first.text = text;
+      break;
+    }
+    words.shift();
+  }
+  while (words.length > 0 && !words[words.length - 1]!.above) {
+    const last = words[words.length - 1]!;
+    const text = last.text.trimEnd();
+    trail = last.text.slice(text.length) + trail;
+    if (text !== "") {
+      last.text = text;
+      break;
+    }
+    words.pop();
+  }
+  return { lead, words, trail };
+};
+
+/** As `spansToLines`, then blocks split on one or more blank lines. */
+export const spansToBlocks = (spans: Span[]): TextBlock[] => {
+  const lines = spansToLines(spans);
 
   const blocks: TextBlock[] = [];
   let current: TextBlock = [];
