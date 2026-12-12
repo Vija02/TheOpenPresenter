@@ -167,6 +167,8 @@ const OrganizationSettingsCategoriesPageInner: FC<
   });
   const projects = projectsData?.organizationBySlug?.projects.nodes ?? [];
   const screens = data?.organizationBySlug?.screens.nodes ?? [];
+  const recordingEnabled =
+    !!data?.organizationBySlug?.experimentalFeaturesEnabled;
 
   // Show a dragged order right away, until the server's order catches up
   const [localOrder, setLocalOrder] = useState<string[] | null>(null);
@@ -271,6 +273,7 @@ const OrganizationSettingsCategoriesPageInner: FC<
               takenNames={fetched?.map((c) => c.name)}
               projects={projects}
               screens={screens}
+              recordingEnabled={recordingEnabled}
               error={error}
               onCreate={newOnCreate}
               onCancel={newOnClose}
@@ -294,6 +297,7 @@ const OrganizationSettingsCategoriesPageInner: FC<
                 .map((c) => c.name)}
               projects={projects}
               screens={screens}
+              recordingEnabled={recordingEnabled}
               error={editError}
               onCreate={onEdit}
               onCancel={() => setEditingCategory(null)}

@@ -5,17 +5,19 @@ import { useMemo, useState } from "react";
 import { formatDuration, initials } from "./format";
 
 export type OrganizationSession = {
+  id: string;
   projectId: string;
   projectName: string;
   projectSlug: string;
   startedAt: string;
+  /** Now, while it's still recording */
   endedAt: string;
+  inProgress: boolean;
   changes: number;
   authors: string[];
 };
 
-export const sessionKey = (s: OrganizationSession) =>
-  `${s.projectId}@${s.startedAt}`;
+export const sessionKey = (s: OrganizationSession) => s.id;
 
 const People = ({ names }: { names: string[] }) => (
   <div className="flex -space-x-1">
@@ -87,7 +89,7 @@ export const SessionList = ({
           <p className="p-3 text-sm text-secondary">
             {sessions?.length
               ? "Nothing matches."
-              : "Nothing recorded yet. Use a project and it shows up here."}
+              : "Nothing recorded yet. Press Record in a project and it shows up here."}
           </p>
         )}
         {shown?.map((s) => {
@@ -113,7 +115,9 @@ export const SessionList = ({
                   {s.projectName || "Untitled"}
                 </span>
                 <span className="shrink-0 text-xs text-secondary">
-                  {formatDistanceToNow(start, { addSuffix: true })}
+                  {s.inProgress
+                    ? "Recording"
+                    : formatDistanceToNow(start, { addSuffix: true })}
                 </span>
               </div>
               <div className="mt-1 flex items-center justify-between gap-2 text-xs text-secondary">

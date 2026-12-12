@@ -30,12 +30,19 @@ const setScale = (next: number) => {
   subscribers.forEach((callback) => callback());
 };
 
-/** Lets the preview window mute and unmute this renderer after load. */
+/** Lets the preview window mute this renderer, or a replay set its level */
 export const listenForOutputVolumeChanges = () => {
   window.addEventListener("message", (event) => {
     if (event.origin !== window.location.origin) return;
     if (event.data?.type !== PREVIEW_MUTE_MESSAGE) return;
 
-    setScale(event.data.muted ? 0 : 1);
+    const { muted, volume } = event.data;
+    setScale(
+      typeof volume === "number" && Number.isFinite(volume)
+        ? Math.min(1, Math.max(0, volume))
+        : muted
+          ? 0
+          : 1,
+    );
   });
 };

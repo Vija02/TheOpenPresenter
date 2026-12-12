@@ -116,6 +116,48 @@ strings and not numbers.
 scalar BigInt
 
 """
+A filter to be used against BigInt fields. All fields are combined with a logical ‘and.’
+"""
+input BigIntFilter {
+  """
+  Not equal to the specified value, treating null like an ordinary value.
+  """
+  distinctFrom: BigInt
+
+  """Equal to the specified value."""
+  equalTo: BigInt
+
+  """Greater than the specified value."""
+  greaterThan: BigInt
+
+  """Greater than or equal to the specified value."""
+  greaterThanOrEqualTo: BigInt
+
+  """Included in the specified list."""
+  in: [BigInt!]
+
+  """
+  Is null (if `true` is specified) or is not null (if `false` is specified).
+  """
+  isNull: Boolean
+
+  """Less than the specified value."""
+  lessThan: BigInt
+
+  """Less than or equal to the specified value."""
+  lessThanOrEqualTo: BigInt
+
+  """Equal to the specified value, treating null like an ordinary value."""
+  notDistinctFrom: BigInt
+
+  """Not equal to the specified value."""
+  notEqualTo: BigInt
+
+  """Not included in the specified list."""
+  notIn: [BigInt!]
+}
+
+"""
 A filter to be used against Boolean fields. All fields are combined with a logical ‘and.’
 """
 input BooleanFilter {
@@ -164,6 +206,632 @@ input BuildClientPluginVersionInput {
 type BuildClientPluginVersionPayload {
   buildLog: String!
   success: Boolean!
+}
+
+"""A device turned on as a camera for a project."""
+type CaptureSource {
+  """Reads and enables pagination through a set of `CaptureTrack`."""
+  captureTracksBySourceId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrack`."""
+    orderBy: [CaptureTracksOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTracksConnection!
+  createdAt: Datetime!
+  id: UUID!
+
+  """
+  Whether it records when the project does. Turned on and off from the device or the project.
+  """
+  isEnabled: Boolean!
+  label: String!
+
+  """
+  When the camera last checked in with this server. Null if it never has.
+  """
+  lastSeenAt: Datetime
+
+  """What the camera recorded last, to show how its upload is going."""
+  latestTrack: CaptureTrack
+
+  """Reads a single `Organization` that is related to this `CaptureSource`."""
+  organization: Organization
+  organizationId: UUID!
+
+  """Reads a single `Project` that is related to this `CaptureSource`."""
+  project: Project
+  projectId: UUID!
+
+  """
+  Removed from the project's cameras; its device is signed out. Its videos are kept.
+  """
+  removedAt: Datetime
+  updatedAt: Datetime!
+}
+
+"""
+A condition to be used against `CaptureSource` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input CaptureSourceCondition {
+  """Checks for equality with the object’s `id` field."""
+  id: UUID
+
+  """Checks for equality with the object’s `organizationId` field."""
+  organizationId: UUID
+
+  """Checks for equality with the object’s `projectId` field."""
+  projectId: UUID
+}
+
+"""
+A filter to be used against `CaptureSource` object types. All fields are combined with a logical ‘and.’
+"""
+input CaptureSourceFilter {
+  """Checks for all expressions in this list."""
+  and: [CaptureSourceFilter!]
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `lastSeenAt` field."""
+  lastSeenAt: DatetimeFilter
+
+  """Negates the expression."""
+  not: CaptureSourceFilter
+
+  """Checks for any expressions in this list."""
+  or: [CaptureSourceFilter!]
+
+  """Filter by the object’s `organizationId` field."""
+  organizationId: UUIDFilter
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+}
+
+"""A connection to a list of `CaptureSource` values."""
+type CaptureSourcesConnection {
+  """
+  A list of edges which contains the `CaptureSource` and cursor to aid in pagination.
+  """
+  edges: [CaptureSourcesEdge!]!
+
+  """A list of `CaptureSource` objects."""
+  nodes: [CaptureSource!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `CaptureSource` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `CaptureSource` edge in the connection."""
+type CaptureSourcesEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `CaptureSource` at the end of the edge."""
+  node: CaptureSource!
+}
+
+"""Methods to use when ordering `CaptureSource`."""
+enum CaptureSourcesOrderBy {
+  ID_ASC
+  ID_DESC
+  NATURAL
+  ORGANIZATION_ID_ASC
+  ORGANIZATION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROJECT_ID_ASC
+  PROJECT_ID_DESC
+}
+
+"""
+One recording of a project: from its category's schedule, planned by hand, or started by pressing Record.
+"""
+type CaptureTake {
+  cancelledAt: Datetime
+  cancelledBy: UUID
+
+  """Reads and enables pagination through a set of `CaptureTrack`."""
+  captureTracksByTakeId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrack`."""
+    orderBy: [CaptureTracksOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTracksConnection!
+  createdAt: Datetime!
+  id: UUID!
+
+  """
+  Set by hand ahead of time. With `cancelled_at`, it means "don't record this project from its category" instead.
+  """
+  isPlanned: Boolean!
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+  organizationId: UUID!
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+  projectId: UUID!
+  startedAt: Datetime!
+  startedBy: UUID
+  stoppedAt: Datetime
+  stoppedBy: UUID
+  stopsAt: Datetime
+  updatedAt: Datetime!
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
+}
+
+"""
+A condition to be used against `CaptureTake` object types. All fields are tested
+for equality and combined with a logical ‘and.’
+"""
+input CaptureTakeCondition {
+  """Checks for equality with the object’s `cancelledBy` field."""
+  cancelledBy: UUID
+
+  """Checks for equality with the object’s `id` field."""
+  id: UUID
+
+  """Checks for equality with the object’s `organizationId` field."""
+  organizationId: UUID
+
+  """Checks for equality with the object’s `projectId` field."""
+  projectId: UUID
+
+  """Checks for equality with the object’s `startedAt` field."""
+  startedAt: Datetime
+
+  """Checks for equality with the object’s `startedBy` field."""
+  startedBy: UUID
+
+  """Checks for equality with the object’s `stoppedBy` field."""
+  stoppedBy: UUID
+}
+
+"""
+A filter to be used against `CaptureTake` object types. All fields are combined with a logical ‘and.’
+"""
+input CaptureTakeFilter {
+  """Checks for all expressions in this list."""
+  and: [CaptureTakeFilter!]
+
+  """Filter by the object’s `cancelledBy` field."""
+  cancelledBy: UUIDFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: CaptureTakeFilter
+
+  """Checks for any expressions in this list."""
+  or: [CaptureTakeFilter!]
+
+  """Filter by the object’s `organizationId` field."""
+  organizationId: UUIDFilter
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+
+  """Filter by the object’s `startedAt` field."""
+  startedAt: DatetimeFilter
+
+  """Filter by the object’s `startedBy` field."""
+  startedBy: UUIDFilter
+
+  """Filter by the object’s `stoppedBy` field."""
+  stoppedBy: UUIDFilter
+}
+
+"""A connection to a list of `CaptureTake` values."""
+type CaptureTakesConnection {
+  """
+  A list of edges which contains the `CaptureTake` and cursor to aid in pagination.
+  """
+  edges: [CaptureTakesEdge!]!
+
+  """A list of `CaptureTake` objects."""
+  nodes: [CaptureTake!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `CaptureTake` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `CaptureTake` edge in the connection."""
+type CaptureTakesEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `CaptureTake` at the end of the edge."""
+  node: CaptureTake!
+}
+
+"""Methods to use when ordering `CaptureTake`."""
+enum CaptureTakesOrderBy {
+  CANCELLED_BY_ASC
+  CANCELLED_BY_DESC
+  ID_ASC
+  ID_DESC
+  NATURAL
+  ORGANIZATION_ID_ASC
+  ORGANIZATION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROJECT_ID_ASC
+  PROJECT_ID_DESC
+  STARTED_AT_ASC
+  STARTED_AT_DESC
+  STARTED_BY_ASC
+  STARTED_BY_DESC
+  STOPPED_BY_ASC
+  STOPPED_BY_DESC
+}
+
+"""
+One camera's video in a recording, or one part of it after the camera restarted.
+"""
+type CaptureTrack {
+  """How much the camera has recorded that hasn't reached this server yet."""
+  bytesToUpload: BigInt
+
+  """Reads and enables pagination through a set of `CaptureTrackVersion`."""
+  captureTrackVersionsByTrackId(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackVersionCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackVersionFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrackVersion`."""
+    orderBy: [CaptureTrackVersionsOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTrackVersionsConnection!
+  clockOffsetMs: Int!
+  createdAt: Datetime!
+  durationMs: BigInt
+  endedAt: Datetime
+  endedReason: String
+  id: UUID!
+  mimeType: String!
+
+  """Reads a single `Organization` that is related to this `CaptureTrack`."""
+  organization: Organization
+  organizationId: UUID!
+  pieceCount: Int
+
+  """Reads a single `Project` that is related to this `CaptureTrack`."""
+  project: Project
+  projectId: UUID!
+
+  """Reads a single `CaptureSource` that is related to this `CaptureTrack`."""
+  source: CaptureSource
+  sourceId: UUID!
+  startedAt: Datetime!
+
+  """Reads a single `CaptureTake` that is related to this `CaptureTrack`."""
+  take: CaptureTake
+  takeId: UUID!
+  updatedAt: Datetime!
+
+  """
+  `recording`, `uploading`, `processing`, `done` or `failed`. Null on a server the camera doesn't upload to.
+  """
+  uploadStatus: String
+}
+
+"""
+A condition to be used against `CaptureTrack` object types. All fields are
+tested for equality and combined with a logical ‘and.’
+"""
+input CaptureTrackCondition {
+  """Checks for equality with the object’s `id` field."""
+  id: UUID
+
+  """Checks for equality with the object’s `organizationId` field."""
+  organizationId: UUID
+
+  """Checks for equality with the object’s `projectId` field."""
+  projectId: UUID
+
+  """Checks for equality with the object’s `sourceId` field."""
+  sourceId: UUID
+
+  """Checks for equality with the object’s `takeId` field."""
+  takeId: UUID
+}
+
+"""
+A filter to be used against `CaptureTrack` object types. All fields are combined with a logical ‘and.’
+"""
+input CaptureTrackFilter {
+  """Checks for all expressions in this list."""
+  and: [CaptureTrackFilter!]
+
+  """Filter by the object’s `bytesToUpload` field."""
+  bytesToUpload: BigIntFilter
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Negates the expression."""
+  not: CaptureTrackFilter
+
+  """Checks for any expressions in this list."""
+  or: [CaptureTrackFilter!]
+
+  """Filter by the object’s `organizationId` field."""
+  organizationId: UUIDFilter
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+
+  """Filter by the object’s `sourceId` field."""
+  sourceId: UUIDFilter
+
+  """Filter by the object’s `takeId` field."""
+  takeId: UUIDFilter
+
+  """Filter by the object’s `uploadStatus` field."""
+  uploadStatus: StringFilter
+}
+
+"""A video joined from a track's pieces."""
+type CaptureTrackVersion {
+  createdAt: Datetime!
+  id: UUID!
+  isComplete: Boolean!
+
+  """Reads a single `Media` that is related to this `CaptureTrackVersion`."""
+  media: Media
+  mediaId: UUID!
+
+  """
+  Reads a single `Organization` that is related to this `CaptureTrackVersion`.
+  """
+  organization: Organization
+  organizationId: UUID!
+  piecesIncluded: Int!
+
+  """
+  Reads a single `Project` that is related to this `CaptureTrackVersion`.
+  """
+  project: Project
+  projectId: UUID!
+
+  """
+  Reads a single `CaptureTrack` that is related to this `CaptureTrackVersion`.
+  """
+  track: CaptureTrack
+  trackId: UUID!
+  updatedAt: Datetime!
+}
+
+"""
+A condition to be used against `CaptureTrackVersion` object types. All fields
+are tested for equality and combined with a logical ‘and.’
+"""
+input CaptureTrackVersionCondition {
+  """Checks for equality with the object’s `id` field."""
+  id: UUID
+
+  """Checks for equality with the object’s `mediaId` field."""
+  mediaId: UUID
+
+  """Checks for equality with the object’s `organizationId` field."""
+  organizationId: UUID
+
+  """Checks for equality with the object’s `projectId` field."""
+  projectId: UUID
+
+  """Checks for equality with the object’s `trackId` field."""
+  trackId: UUID
+}
+
+"""
+A filter to be used against `CaptureTrackVersion` object types. All fields are combined with a logical ‘and.’
+"""
+input CaptureTrackVersionFilter {
+  """Checks for all expressions in this list."""
+  and: [CaptureTrackVersionFilter!]
+
+  """Filter by the object’s `id` field."""
+  id: UUIDFilter
+
+  """Filter by the object’s `mediaId` field."""
+  mediaId: UUIDFilter
+
+  """Negates the expression."""
+  not: CaptureTrackVersionFilter
+
+  """Checks for any expressions in this list."""
+  or: [CaptureTrackVersionFilter!]
+
+  """Filter by the object’s `organizationId` field."""
+  organizationId: UUIDFilter
+
+  """Filter by the object’s `projectId` field."""
+  projectId: UUIDFilter
+
+  """Filter by the object’s `trackId` field."""
+  trackId: UUIDFilter
+}
+
+"""A connection to a list of `CaptureTrackVersion` values."""
+type CaptureTrackVersionsConnection {
+  """
+  A list of edges which contains the `CaptureTrackVersion` and cursor to aid in pagination.
+  """
+  edges: [CaptureTrackVersionsEdge!]!
+
+  """A list of `CaptureTrackVersion` objects."""
+  nodes: [CaptureTrackVersion!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """
+  The count of *all* `CaptureTrackVersion` you could get from the connection.
+  """
+  totalCount: Int!
+}
+
+"""A `CaptureTrackVersion` edge in the connection."""
+type CaptureTrackVersionsEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `CaptureTrackVersion` at the end of the edge."""
+  node: CaptureTrackVersion!
+}
+
+"""Methods to use when ordering `CaptureTrackVersion`."""
+enum CaptureTrackVersionsOrderBy {
+  ID_ASC
+  ID_DESC
+  MEDIA_ID_ASC
+  MEDIA_ID_DESC
+  NATURAL
+  ORGANIZATION_ID_ASC
+  ORGANIZATION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROJECT_ID_ASC
+  PROJECT_ID_DESC
+  TRACK_ID_ASC
+  TRACK_ID_DESC
+}
+
+"""A connection to a list of `CaptureTrack` values."""
+type CaptureTracksConnection {
+  """
+  A list of edges which contains the `CaptureTrack` and cursor to aid in pagination.
+  """
+  edges: [CaptureTracksEdge!]!
+
+  """A list of `CaptureTrack` objects."""
+  nodes: [CaptureTrack!]!
+
+  """Information to aid in pagination."""
+  pageInfo: PageInfo!
+
+  """The count of *all* `CaptureTrack` you could get from the connection."""
+  totalCount: Int!
+}
+
+"""A `CaptureTrack` edge in the connection."""
+type CaptureTracksEdge {
+  """A cursor for use in pagination."""
+  cursor: Cursor
+
+  """The `CaptureTrack` at the end of the edge."""
+  node: CaptureTrack!
+}
+
+"""Methods to use when ordering `CaptureTrack`."""
+enum CaptureTracksOrderBy {
+  ID_ASC
+  ID_DESC
+  NATURAL
+  ORGANIZATION_ID_ASC
+  ORGANIZATION_ID_DESC
+  PRIMARY_KEY_ASC
+  PRIMARY_KEY_DESC
+  PROJECT_ID_ASC
+  PROJECT_ID_DESC
+  SOURCE_ID_ASC
+  SOURCE_ID_DESC
+  TAKE_ID_ASC
+  TAKE_ID_DESC
 }
 
 """A connection to a list of `Category` values."""
@@ -228,6 +896,15 @@ type Category {
   """How many minutes before the start to switch the screens."""
   autoPresentLeadMinutes: Int!
   autoPresentScreenIds: [UUID]!
+
+  """Record each project in this category at its time."""
+  captureAutoRecord: Boolean!
+
+  """How many minutes before a project's time recording starts."""
+  captureLeadMinutes: Int!
+
+  """How many minutes after a project ends recording carries on."""
+  captureTrailMinutes: Int!
   createdAt: Datetime!
 
   """Usual length in minutes."""
@@ -369,6 +1046,15 @@ input CategoryInput {
   autoPresentLeadMinutes: Int
   autoPresentScreenIds: [UUID]
 
+  """Record each project in this category at its time."""
+  captureAutoRecord: Boolean
+
+  """How many minutes before a project's time recording starts."""
+  captureLeadMinutes: Int
+
+  """How many minutes after a project ends recording carries on."""
+  captureTrailMinutes: Int
+
   """Usual length in minutes."""
   durationMinutes: Int
 
@@ -417,6 +1103,15 @@ input CategoryPatch {
   """How many minutes before the start to switch the screens."""
   autoPresentLeadMinutes: Int
   autoPresentScreenIds: [UUID]
+
+  """Record each project in this category at its time."""
+  captureAutoRecord: Boolean
+
+  """How many minutes before a project's time recording starts."""
+  captureLeadMinutes: Int
+
+  """How many minutes after a project ends recording carries on."""
+  captureTrailMinutes: Int
 
   """Usual length in minutes."""
   durationMinutes: Int
@@ -1412,6 +2107,31 @@ input CreateAnonScreenGuestSessionInput {
 
 type CreateAnonScreenGuestSessionPayload {
   success: Boolean!
+}
+
+"""All input for the `createCaptureInvite` mutation."""
+input CreateCaptureInviteInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  projectId: UUID!
+}
+
+"""The output of our `createCaptureInvite` mutation."""
+type CreateCaptureInvitePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  string: String
 }
 
 """All input for the create `Category` mutation."""
@@ -3000,6 +3720,39 @@ type MakeEmailPrimaryPayload {
 }
 
 type Media {
+  """Reads and enables pagination through a set of `CaptureTrackVersion`."""
+  captureTrackVersions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackVersionCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackVersionFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrackVersion`."""
+    orderBy: [CaptureTrackVersionsOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTrackVersionsConnection!
   createdAt: Datetime!
 
   """Reads a single `User` that is related to this `Media`."""
@@ -4276,6 +5029,16 @@ type Mutation {
     input: CreateAnonScreenGuestSessionInput!
   ): CreateAnonScreenGuestSessionPayload
 
+  """
+  A code that turns devices into cameras for the project. It works for a day.
+  """
+  createCaptureInvite(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: CreateCaptureInviteInput!
+  ): CreateCaptureInvitePayload
+
   """Creates a single `Category`."""
   createCategory(
     """
@@ -4652,12 +5415,32 @@ type Mutation {
     """
     input: RegisterInput!
   ): RegisterPayload
+
+  """
+  Makes this device a camera for the project. Returns the credential it records with.
+  """
+  registerCaptureCamera(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RegisterCaptureCameraInput!
+  ): RegisterCaptureCameraPayload
   releaseScreenControl(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
     """
     input: ReleaseScreenControlInput!
   ): ReleaseScreenControlPayload
+
+  """
+  Removes a camera from the project and signs its device out. Its videos are kept.
+  """
+  removeCaptureSource(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RemoveCaptureSourceInput!
+  ): RemoveCaptureSourcePayload
 
   """
   The owner of an `Organization` may remove an `OrganizationMember` with this mutation.
@@ -4668,6 +5451,14 @@ type Mutation {
     """
     input: RemoveFromOrganizationInput!
   ): RemoveFromOrganizationPayload
+
+  """Renames a camera."""
+  renameCaptureSource(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RenameCaptureSourceInput!
+  ): RenameCaptureSourcePayload
 
   """Sets the order of the given categories to the order of the array."""
   reorderCategories(
@@ -4698,6 +5489,14 @@ type Mutation {
     """
     input: RequestScreenControlInput!
   ): RequestScreenControlPayload
+
+  """Moves a scheduled recording that hasn't started yet."""
+  rescheduleCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RescheduleCaptureInput!
+  ): RescheduleCapturePayload
 
   """
   If you didn't receive the verification code for this email, we can resend it. We silently cap the rate of resends on the backend, so calls to this function may not result in another email being sent if it has been called recently.
@@ -4747,6 +5546,16 @@ type Mutation {
     input: SaveOrganizationOutputInput!
   ): SaveOrganizationOutputPayload
 
+  """
+  Schedules a recording of the project between `starts_at` and `stops_at`.
+  """
+  scheduleCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: ScheduleCaptureInput!
+  ): ScheduleCapturePayload
+
   """Trigger a key press on the project currently assigned to a screen"""
   screenKeyPress(
     """
@@ -4754,6 +5563,24 @@ type Mutation {
     """
     input: ScreenKeyPressInput!
   ): ScreenKeyPressPayload
+
+  """Turns a camera on or off. Off, it doesn't record with the project."""
+  setCaptureSourceEnabled(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SetCaptureSourceEnabledInput!
+  ): SetCaptureSourceEnabledPayload
+
+  """
+  Changes when a recording stops, or with `stops_at` left out, makes it go on until someone presses Stop.
+  """
+  setCaptureStop(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SetCaptureStopInput!
+  ): SetCaptureStopPayload
 
   """
   Subscribe or unsubscribe using the link from an email, without logging in.
@@ -4784,6 +5611,32 @@ type Mutation {
     """
     input: SetMyEmailSubscriptionInput!
   ): SetMyEmailSubscriptionPayload
+
+  """
+  Stops the project's category from recording it, or with `skip` false lets it again.
+  """
+  skipAutoCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: SkipAutoCaptureInput!
+  ): SkipAutoCapturePayload
+
+  """Starts recording the project, or returns the recording already going."""
+  startCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: StartCaptureInput!
+  ): StartCapturePayload
+
+  """Stops a recording. Does nothing if it has already stopped."""
+  stopCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: StopCaptureInput!
+  ): StopCapturePayload
 
   """Use this mutation to sync a cloud connection"""
   syncCloudConnection(
@@ -4834,6 +5687,14 @@ type Mutation {
     """
     input: UnlinkMediaFromPluginInput!
   ): UnlinkMediaFromPluginPayload
+
+  """Removes a scheduled recording that hasn't started yet."""
+  unscheduleCapture(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: UnscheduleCaptureInput!
+  ): UnscheduleCapturePayload
 
   """Updates a single `Category` using a unique key and a patch."""
   updateCategory(
@@ -4947,6 +5808,142 @@ type Organization {
   Current billing plan and Stripe subscription status for the organization. `plan` reflects effective entitlement, so a Lifetime purchase or an active sponsorship reads as 'business' with no active subscription.
   """
   billingInfo: OrganizationBillingInfo
+
+  """Reads and enables pagination through a set of `CaptureSource`."""
+  captureSources(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureSourceCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureSourceFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureSource`."""
+    orderBy: [CaptureSourcesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureSourcesConnection!
+
+  """Reads and enables pagination through a set of `CaptureTake`."""
+  captureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTakeCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesConnection!
+
+  """Reads and enables pagination through a set of `CaptureTrackVersion`."""
+  captureTrackVersions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackVersionCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackVersionFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrackVersion`."""
+    orderBy: [CaptureTrackVersionsOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTrackVersionsConnection!
+
+  """Reads and enables pagination through a set of `CaptureTrack`."""
+  captureTracks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrack`."""
+    orderBy: [CaptureTracksOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTracksConnection!
 
   """Reads and enables pagination through a set of `Category`."""
   categories(
@@ -6264,6 +7261,179 @@ type PluginMeta {
 }
 
 type Project {
+  """
+  Someone said not to record this project from its category, and its time hasn't passed.
+  """
+  autoCaptureSkipped: Boolean
+
+  """When recording starts from the project's category, if it will."""
+  autoCaptureStartsAt: Datetime
+
+  """When recording from the project's category stops, if it will."""
+  autoCaptureStopsAt: Datetime
+
+  """The devices used as cameras for this project, on or off, oldest first."""
+  cameras(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureSourceFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): CaptureSourcesConnection!
+
+  """Reads and enables pagination through a set of `CaptureSource`."""
+  captureSources(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureSourceCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureSourceFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureSource`."""
+    orderBy: [CaptureSourcesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureSourcesConnection!
+
+  """Reads and enables pagination through a set of `CaptureTake`."""
+  captureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTakeCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesConnection!
+
+  """Reads and enables pagination through a set of `CaptureTrackVersion`."""
+  captureTrackVersions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackVersionCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackVersionFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrackVersion`."""
+    orderBy: [CaptureTrackVersionsOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTrackVersionsConnection!
+
+  """Reads and enables pagination through a set of `CaptureTrack`."""
+  captureTracks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrack`."""
+    orderBy: [CaptureTracksOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTracksConnection!
+
   """Reads and enables pagination through a set of `Category`."""
   categoriesByTemplateProjectId(
     """Read all values in the set after (below) this cursor."""
@@ -6310,6 +7480,9 @@ type Project {
   """Reads a single `User` that is related to this `Project`."""
   creatorUser: User
   creatorUserId: UUID
+
+  """The recording going on now, if there is one."""
+  currentCaptureTake: CaptureTake
   document: String
   id: UUID!
   isPublic: Boolean
@@ -6321,6 +7494,32 @@ type Project {
   """Reads a single `Organization` that is related to this `Project`."""
   organization: Organization
   organizationId: UUID!
+
+  """Recordings set by hand that haven't started yet, soonest first."""
+  plannedCaptureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): CaptureTakesConnection!
 
   """Reads and enables pagination through a set of `ProjectMedia`."""
   projectMedias(
@@ -6424,6 +7623,34 @@ type Project {
     orderBy: [ScreensOrderBy!] = [PRIMARY_KEY_ASC]
   ): ScreensConnection!
   slug: String!
+
+  """
+  Recordings that have started, the latest first: the one going on now, then past ones.
+  """
+  startedCaptureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): CaptureTakesConnection!
   targetDate: Datetime
 
   """
@@ -6431,6 +7658,10 @@ type Project {
   """
   targetTime: Time
   updatedAt: Datetime!
+}
+
+type ProjectCaptureSubscriptionPayload {
+  event: String
 }
 
 """
@@ -6474,6 +7705,15 @@ A filter to be used against `Project` object types. All fields are combined with
 input ProjectFilter {
   """Checks for all expressions in this list."""
   and: [ProjectFilter!]
+
+  """Filter by the object’s `autoCaptureSkipped` field."""
+  autoCaptureSkipped: BooleanFilter
+
+  """Filter by the object’s `autoCaptureStartsAt` field."""
+  autoCaptureStartsAt: DatetimeFilter
+
+  """Filter by the object’s `autoCaptureStopsAt` field."""
+  autoCaptureStopsAt: DatetimeFilter
 
   """Filter by the object’s `categoryId` field."""
   categoryId: UUIDFilter
@@ -6795,6 +8035,146 @@ enum ProjectsOrderBy {
 type Query {
   """Get all the media of a project including its dependencies"""
   allMediaOfProjects(input: AllMediaOfProjectsInput): [Media]
+  captureSource(id: UUID!): CaptureSource
+
+  """Reads and enables pagination through a set of `CaptureSource`."""
+  captureSources(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureSourceCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureSourceFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureSource`."""
+    orderBy: [CaptureSourcesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureSourcesConnection
+  captureTake(id: UUID!): CaptureTake
+
+  """Reads and enables pagination through a set of `CaptureTake`."""
+  captureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTakeCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesConnection
+  captureTrack(id: UUID!): CaptureTrack
+  captureTrackVersion(id: UUID!): CaptureTrackVersion
+
+  """Reads and enables pagination through a set of `CaptureTrackVersion`."""
+  captureTrackVersions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackVersionCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackVersionFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrackVersion`."""
+    orderBy: [CaptureTrackVersionsOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTrackVersionsConnection
+
+  """Reads and enables pagination through a set of `CaptureTrack`."""
+  captureTracks(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrack`."""
+    orderBy: [CaptureTracksOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTracksConnection
 
   """Reads and enables pagination through a set of `Category`."""
   categories(
@@ -7958,6 +9338,33 @@ type Query {
   ): UserEmailPreferencesConnection
 }
 
+"""All input for the `registerCaptureCamera` mutation."""
+input RegisterCaptureCameraInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  deviceKey: String!
+  label: String!
+  projectId: UUID!
+}
+
+"""The output of our `registerCaptureCamera` mutation."""
+type RegisterCaptureCameraPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  string: String
+}
+
 input RegisterInput {
   avatarUrl: String
   email: String!
@@ -8043,6 +9450,44 @@ type RemoteViewWebComponentConfig {
   alwaysRender: Boolean
 }
 
+"""All input for the `removeCaptureSource` mutation."""
+input RemoveCaptureSourceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  sourceId: UUID!
+}
+
+"""The output of our `removeCaptureSource` mutation."""
+type RemoveCaptureSourcePayload {
+  captureSource: CaptureSource
+
+  """An edge for our `CaptureSource`. May be used by Relay 1."""
+  captureSourceEdge(
+    """The method to use when ordering `CaptureSource`."""
+    orderBy: [CaptureSourcesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureSourcesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureSource`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureSource`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 """All input for the `removeFromOrganization` mutation."""
 input RemoveFromOrganizationInput {
   """
@@ -8061,6 +9506,45 @@ type RemoveFromOrganizationPayload {
   unchanged and unused. May be used by a client to track mutations.
   """
   clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `renameCaptureSource` mutation."""
+input RenameCaptureSourceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  label: String!
+  sourceId: UUID!
+}
+
+"""The output of our `renameCaptureSource` mutation."""
+type RenameCaptureSourcePayload {
+  captureSource: CaptureSource
+
+  """An edge for our `CaptureSource`. May be used by Relay 1."""
+  captureSourceEdge(
+    """The method to use when ordering `CaptureSource`."""
+    orderBy: [CaptureSourcesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureSourcesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureSource`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureSource`."""
+  project: Project
 
   """
   Our root query field type. Allows us to run any query from our mutation payload.
@@ -8154,6 +9638,55 @@ type RequestScreenControlPayload {
 
   """Set when the policy required manual approval."""
   request: ScreenControlRequest
+}
+
+"""All input for the `rescheduleCapture` mutation."""
+input RescheduleCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  startsAt: Datetime!
+  stopsAt: Datetime!
+  takeId: UUID!
+}
+
+"""The output of our `rescheduleCapture` mutation."""
+type RescheduleCapturePayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
 }
 
 """All input for the `resendEmailVerificationCode` mutation."""
@@ -8281,6 +9814,55 @@ type SceneCreator {
   organizationTypes: [OrganizationType!]
   pluginName: String!
   title: String!
+}
+
+"""All input for the `scheduleCapture` mutation."""
+input ScheduleCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  projectId: UUID!
+  startsAt: Datetime!
+  stopsAt: Datetime!
+}
+
+"""The output of our `scheduleCapture` mutation."""
+type ScheduleCapturePayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
 }
 
 """
@@ -9492,6 +11074,93 @@ enum ScreensOrderBy {
   SLUG_DESC
 }
 
+"""All input for the `setCaptureSourceEnabled` mutation."""
+input SetCaptureSourceEnabledInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  isEnabled: Boolean!
+  sourceId: UUID!
+}
+
+"""The output of our `setCaptureSourceEnabled` mutation."""
+type SetCaptureSourceEnabledPayload {
+  captureSource: CaptureSource
+
+  """An edge for our `CaptureSource`. May be used by Relay 1."""
+  captureSourceEdge(
+    """The method to use when ordering `CaptureSource`."""
+    orderBy: [CaptureSourcesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureSourcesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureSource`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureSource`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
+"""All input for the `setCaptureStop` mutation."""
+input SetCaptureStopInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  stopsAt: Datetime
+  takeId: UUID!
+}
+
+"""The output of our `setCaptureStop` mutation."""
+type SetCaptureStopPayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
+}
+
 """All input for the `setEmailSubscriptionByToken` mutation."""
 input SetEmailSubscriptionByTokenInput {
   category: EmailCategory!
@@ -9595,10 +11264,129 @@ type SetMyEmailSubscriptionPayload {
   ): UserEmailPreferencesEdge
 }
 
+"""All input for the `skipAutoCapture` mutation."""
+input SkipAutoCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  projectId: UUID!
+  skip: Boolean
+}
+
+"""The output of our `skipAutoCapture` mutation."""
+type SkipAutoCapturePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+}
+
 type SponsorshipApplicationSummary {
   decidedAt: Datetime
   status: String
   submittedAt: Datetime
+}
+
+"""All input for the `startCapture` mutation."""
+input StartCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  projectId: UUID!
+}
+
+"""The output of our `startCapture` mutation."""
+type StartCapturePayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
+}
+
+"""All input for the `stopCapture` mutation."""
+input StopCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  takeId: UUID!
+}
+
+"""The output of our `stopCapture` mutation."""
+type StopCapturePayload {
+  captureTake: CaptureTake
+
+  """An edge for our `CaptureTake`. May be used by Relay 1."""
+  captureTakeEdge(
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesEdge
+
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """Reads a single `Organization` that is related to this `CaptureTake`."""
+  organization: Organization
+
+  """Reads a single `Project` that is related to this `CaptureTake`."""
+  project: Project
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByCancelledBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStartedBy: User
+
+  """Reads a single `User` that is related to this `CaptureTake`."""
+  userByStoppedBy: User
 }
 
 """
@@ -9813,6 +11601,9 @@ type Subscription {
   given organization is created, updated, or deleted.
   """
   organizationPendingScreenControlRequestsUpdated(organizationId: UUID!): ScreenControlRequestSubscriptionPayload
+
+  """Triggered when a project's recordings or recording schedule change."""
+  projectCaptureUpdated(projectId: UUID!): ProjectCaptureSubscriptionPayload
 
   """Triggered when the active controller for a screen changes."""
   screenActiveControllerUpdated(screenId: UUID!): ScreenActiveControllerSubscriptionPayload
@@ -10128,6 +11919,30 @@ input UnlinkMediaFromPluginInput {
 
 type UnlinkMediaFromPluginPayload {
   success: Boolean!
+}
+
+"""All input for the `unscheduleCapture` mutation."""
+input UnscheduleCaptureInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  takeId: UUID!
+}
+
+"""The output of our `unscheduleCapture` mutation."""
+type UnscheduleCapturePayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
 }
 
 """All input for the `updateCategory` mutation."""
@@ -10656,6 +12471,108 @@ type UpsertClientPluginDraftPayload {
 type User {
   """Optional avatar URL."""
   avatarUrl: String
+
+  """Reads and enables pagination through a set of `CaptureTake`."""
+  captureTakesByCancelledBy(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTakeCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesConnection!
+
+  """Reads and enables pagination through a set of `CaptureTake`."""
+  captureTakesByStartedBy(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTakeCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesConnection!
+
+  """Reads and enables pagination through a set of `CaptureTake`."""
+  captureTakesByStoppedBy(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTakeCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTake`."""
+    orderBy: [CaptureTakesOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTakesConnection!
 
   """Reads and enables pagination through a set of `CloudConnection`."""
   cloudConnectionsByCreatorUserId(

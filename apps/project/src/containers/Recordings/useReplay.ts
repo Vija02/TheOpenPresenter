@@ -26,10 +26,12 @@ export const useReplay = (
   const [position, setPosition] = useState<number | null>(null);
   const [playing, setPlaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [speed, setSpeed] = useState(1);
   const startAtRef = useRef(startAt);
   startAtRef.current = startAt;
 
   const send = useCallback((command: ReplayCommand) => {
+    if (command.type === "replay:play") setSpeed(command.speed);
     frame.current?.contentWindow?.postMessage(command, window.location.origin);
   }, []);
 
@@ -84,6 +86,7 @@ export const useReplay = (
     loaded,
     position,
     playing,
+    speed,
     error,
     send,
     outputId: shownOutput,

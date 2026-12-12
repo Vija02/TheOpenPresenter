@@ -51,6 +51,11 @@ const OrganizationSlugPluginsPage = lazyWithRetry(
   () => import("./pages/o/[slug]/plugins"),
   { fallback: <Skeleton className="h-40" />, catchCrashes: false },
 );
+// Only camera devices open it, and it brings the recorder
+const CameraPage = lazyWithRetry(() => import("./pages/camera"), {
+  fallback: <Skeleton className="h-40" />,
+  catchCrashes: false,
+});
 const OrganizationSlugRecordingsPage = lazyWithRetry(
   () => import("./pages/o/[slug]/recordings"),
   { fallback: <Skeleton className="h-40" />, catchCrashes: false },
@@ -242,6 +247,9 @@ function App() {
         </Route>
         <Route path="/verify">
           <VerifyPage />
+        </Route>
+        <Route path="/camera">
+          <CameraPage />
         </Route>
         {/* !! IMPORTANT !! */}
         {/* Read the notice on the top of this file */}

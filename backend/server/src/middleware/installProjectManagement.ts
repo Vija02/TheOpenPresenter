@@ -25,6 +25,7 @@ const paths = [
   "/reset",
   "/unsubscribe",
   "/verify",
+  "/camera",
 ];
 
 export default async function installProjectManagement(

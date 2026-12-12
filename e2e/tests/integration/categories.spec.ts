@@ -41,12 +41,14 @@ test.describe("Categories", () => {
     await page
       .getByRole("option", { name: "Every Sunday", exact: true })
       .click();
+    await page.getByRole("tab", { name: "Automation" }).click();
     await expect(autoCreate).not.toBeChecked();
     await autoCreate.click();
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
     await openSchedule();
+    await page.getByRole("tab", { name: "Automation" }).click();
     await expect(autoCreate).toBeChecked();
   });
 
@@ -63,13 +65,13 @@ test.describe("Categories", () => {
     });
     await page.reload();
 
-    const openSchedule = async () => {
+    const openAutomation = async () => {
       await categoryCard(page, "Sunday Morning")
         .getByRole("button", { name: "Edit category" })
         .click();
-      await page.getByRole("tab", { name: "Schedule" }).click();
+      await page.getByRole("tab", { name: "Automation" }).click();
     };
-    await openSchedule();
+    await openAutomation();
     await page
       .getByRole("checkbox", { name: "Show on virtual screens automatically" })
       .click();
@@ -80,7 +82,7 @@ test.describe("Categories", () => {
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    await openSchedule();
+    await openAutomation();
     await expect(
       page.getByRole("checkbox", {
         name: "Show on virtual screens automatically",
@@ -259,6 +261,7 @@ test.describe("Categories", () => {
     await expect(dialog.getByTestId("category-schedule-summary")).toContainText(
       "Every Saturday, 10:00 AM",
     );
+    await dialog.getByRole("button", { name: "Next" }).click();
     await dialog.getByRole("button", { name: "Next" }).click();
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
     const youth = categoryCard(page, "Youth");

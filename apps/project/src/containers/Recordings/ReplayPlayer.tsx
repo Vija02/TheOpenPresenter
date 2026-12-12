@@ -14,8 +14,10 @@ import {
 } from "react-icons/md";
 import { PiPauseFill, PiPlayFill } from "react-icons/pi";
 
+import { VolumeControl } from "./VolumeControl";
 import { KINDS, formatDateTime, formatDuration } from "./format";
 import type { useReplay } from "./useReplay";
+import { useVolume } from "./useVolume";
 
 const SPEEDS = [1, 2, 4, 8, 16];
 
@@ -113,17 +115,34 @@ export const ReplayPlayer = ({
   projectHref,
   outputId,
   onOutputChange,
+  canSkip = true,
 }: {
   replay: Replay;
   title: string;
   projectHref: string;
   outputId: string;
   onOutputChange: (outputId: string) => void;
+  /** Off with camera video: quiet on screen is when the camera matters */
+  canSkip?: boolean;
 }) => {
   const { frame, loaded, position, playing, error, send } = replay;
+  const sound = useVolume("replay");
+
+  useEffect(() => {
+    if (!loaded) return;
+    frame.current?.contentWindow?.postMessage(
+      {
+        type: "preview:setMuted",
+        muted: sound.level === 0,
+        volume: sound.level,
+      },
+      window.location.origin,
+    );
+  }, [frame, loaded, sound.level]);
   const container = useRef<HTMLDivElement>(null);
   const [speed, setSpeed] = useState(1);
-  const [skipInactivity, setSkipInactivity] = useState(true);
+  const [skipWanted, setSkipWanted] = useState(false);
+  const skipInactivity = canSkip && skipWanted;
   const [fullscreen, setFullscreen] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -164,6 +183,13 @@ export const ReplayPlayer = ({
       send({ type: "replay:play", speed: rate, skipInactivity: skip }),
     [send, speed, skipInactivity],
   );
+  // Camera video arrived mid-play: stop skipping, or the two drift apart
+  useEffect(() => {
+    if (canSkip || !skipWanted) return;
+    setSkipWanted(false);
+    if (playing) play(speed, false);
+  }, [canSkip, skipWanted, playing, play, speed]);
+
   const toggle = useCallback(
     () => (playing ? send({ type: "replay:pause" }) : play()),
     [playing, play, send],
@@ -256,16 +282,18 @@ export const ReplayPlayer = ({
               ))}
             </select>
           )}
-          <label className="flex items-center gap-2 text-xs">
-            <Switch
-              checked={skipInactivity}
-              onCheckedChange={(value) => {
-                setSkipInactivity(value);
-                if (playing) play(speed, value);
-              }}
-            />
-            Skip quiet parts
-          </label>
+          {canSkip && (
+            <label className="flex items-center gap-2 text-xs">
+              <Switch
+                checked={skipInactivity}
+                onCheckedChange={(value) => {
+                  setSkipWanted(value);
+                  if (playing) play(speed, value);
+                }}
+              />
+              Skip quiet parts
+            </label>
+          )}
           <select
             className="h-7 rounded-sm border border-stroke px-1 text-xs"
             value={speed}
@@ -363,41 +391,44 @@ export const ReplayPlayer = ({
         <span className="ml-3 hidden text-xs text-secondary tabular-nums sm:inline">
           {position !== null && formatDateTime(position)}
         </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="ml-auto"
-          title={copied ? "Link copied" : "Copy link to this moment"}
-          onClick={copyLink}
-        >
-          {copied ? (
-            <MdCheck className="size-5 text-green-600" />
-          ) : (
-            <MdLink className="size-5" />
-          )}
-        </Button>
-        <span ref={shortcutsButton} className="hidden md:inline-flex">
+        {/* Together, so they wrap as one */}
+        <div className="ml-auto flex items-center">
+          <VolumeControl name="Replay" volume={sound} />
           <Button
             size="icon"
             variant="ghost"
-            title="Keyboard shortcuts"
-            onClick={() => setShowShortcuts((shown) => !shown)}
+            title={copied ? "Link copied" : "Copy link to this moment"}
+            onClick={copyLink}
           >
-            <MdKeyboard className="size-5" />
+            {copied ? (
+              <MdCheck className="size-5 text-green-600" />
+            ) : (
+              <MdLink className="size-5" />
+            )}
           </Button>
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          title="Full screen (F)"
-          onClick={toggleFullscreen}
-        >
-          {fullscreen ? (
-            <MdFullscreenExit className="size-5" />
-          ) : (
-            <MdFullscreen className="size-5" />
-          )}
-        </Button>
+          <span ref={shortcutsButton} className="hidden md:inline-flex">
+            <Button
+              size="icon"
+              variant="ghost"
+              title="Keyboard shortcuts"
+              onClick={() => setShowShortcuts((shown) => !shown)}
+            >
+              <MdKeyboard className="size-5" />
+            </Button>
+          </span>
+          <Button
+            size="icon"
+            variant="ghost"
+            title="Full screen (F)"
+            onClick={toggleFullscreen}
+          >
+            {fullscreen ? (
+              <MdFullscreenExit className="size-5" />
+            ) : (
+              <MdFullscreen className="size-5" />
+            )}
+          </Button>
+        </div>
       </div>
       {showShortcuts && (
         <div

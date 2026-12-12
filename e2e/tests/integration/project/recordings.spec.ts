@@ -65,11 +65,24 @@ const login = (e2eCommand: any, experimentalFeatures = true) => {
   });
 };
 
-/** Black screen on, then off again, in the remote */
+/** The ● in the remote's footer opens Recording, where Record and Stop are */
+const pressInRecording = async (page: Page, name: "Record" | "Stop") => {
+  await page
+    .getByRole("button", { name: /^Record(ing)?$/ })
+    .first()
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Recording" });
+  await dialog.getByRole("button", { name, exact: true }).click();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+};
+
+/** Recorded with Record: black screen on, then off again, in the remote */
 const recordBlackScreen = async (page: Page) => {
   await page.goto(`/app/${ORG_SLUG}/${PROJECT_SLUG}`);
   const black = page.getByRole("button", { name: "Black", exact: true });
   await expect(black).toBeVisible();
+  await pressInRecording(page, "Record");
   // Apart, so each lands in its own recorded change
   await page.waitForTimeout(1500);
   await black.click();
@@ -77,6 +90,7 @@ const recordBlackScreen = async (page: Page) => {
   await black.click();
   // Changes are written about every half second
   await page.waitForTimeout(1500);
+  await pressInRecording(page, "Stop");
 };
 
 const activity = (page: Page, label: string) =>
@@ -115,7 +129,9 @@ test.describe("Recordings", () => {
     const replay = page.frameLocator('iframe[title="Replay"]');
     const blackOverlay = replay.locator(".bg-black.z-\\[999\\]");
     await expect(
-      replay.locator(".lay--text-content", { hasText: "Live line marker" }).first(),
+      replay
+        .locator(".lay--text-content", { hasText: "Live line marker" })
+        .first(),
     ).toBeVisible();
 
     await activity(page, "Black screen").click();
@@ -146,10 +162,8 @@ test.describe("Recordings", () => {
     await expect(page.getByTitle(/^Play/)).toBeVisible({ timeout: 15_000 });
     await expect(activity(page, "Back to the scene")).toHaveClass(/bg-blue-50/);
 
-    // The URL picks the session, so a reload opens the same one
-    const url = page.url();
-    expect(url).toContain("project=");
-    expect(url).toContain("start=");
+    // The URL picks the recording, so a reload opens the same one
+    expect(page.url()).toMatch(/recording=[0-9a-f-]{36}/);
     await page.reload();
     await expect(activity(page, "Black screen")).toBeVisible();
   });

@@ -32,7 +32,7 @@ const OrganizationRecordingsPage = () => {
     >
       {organizationLoadingElement ||
         (organization?.experimentalFeaturesEnabled ? (
-          <div className="stack-col items-stretch gap-3">
+          <div className="stack-col items-stretch gap-3 lg:h-[calc(100dvh-8rem)] lg:min-h-[560px]">
             {showPlanNotice && (
               <Alert
                 title="Recordings is a Cloud plan feature"

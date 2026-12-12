@@ -53,7 +53,7 @@ import {
   useState,
 } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { FaDesktop, FaRegCalendarCheck } from "react-icons/fa";
+import { FaDesktop, FaRegCalendarCheck, FaVideo } from "react-icons/fa";
 import { CombinedError } from "urql";
 import { z } from "zod";
 
@@ -73,6 +73,9 @@ export type CategoryValues = {
   autoPresent: boolean;
   autoPresentScreenIds: string[];
   autoPresentLeadMinutes: number;
+  captureAutoRecord: boolean;
+  captureLeadMinutes: number;
+  captureTrailMinutes: number;
 };
 
 export type TemplateProjectOption = {
@@ -87,6 +90,8 @@ export type CategoryEditPropTypes = {
   initialCategory?: Partial<CategoryFragment>;
   projects: TemplateProjectOption[];
   screens: { id: string; name: string }[];
+  /** Recording is an experimental feature */
+  recordingEnabled?: boolean;
   onCreate: (category: CategoryValues) => Promise<any>;
   onCancel: () => void;
   onDelete?: () => void;
@@ -119,6 +124,9 @@ const formSchema = z
     autoPresent: z.boolean(),
     autoPresentScreenIds: z.array(z.string()),
     autoPresentLeadMinutes: z.number(),
+    captureAutoRecord: z.boolean(),
+    captureLeadMinutes: z.number(),
+    captureTrailMinutes: z.number(),
   })
   .refine((v) => !v.repeats || v.unit !== "week" || v.weekdays.length > 0, {
     message: "Pick at least one day",
@@ -126,7 +134,7 @@ const formSchema = z
   });
 type FormInputs = z.infer<typeof formSchema>;
 
-type Section = "general" | "schedule" | "template";
+type Section = "general" | "schedule" | "template" | "automation";
 const SECTIONS: {
   value: Section;
   label: string;
@@ -151,13 +159,22 @@ const SECTIONS: {
       "anchor",
       "startTime",
       "durationMinutes",
+    ],
+  },
+  { value: "template", label: "Template", fields: ["templateProjectId"] },
+  {
+    value: "automation",
+    label: "Automation",
+    fields: [
       "autoCreateProjects",
       "autoPresent",
       "autoPresentScreenIds",
       "autoPresentLeadMinutes",
+      "captureAutoRecord",
+      "captureLeadMinutes",
+      "captureTrailMinutes",
     ],
   },
-  { value: "template", label: "Template", fields: ["templateProjectId"] },
 ];
 
 const SCHEDULE_OPTIONS = [
@@ -195,6 +212,16 @@ const LEAD_OPTIONS = [0, 15, 30, 45, 60, 90, 120].map((m) => ({
   value: m,
 }));
 
+const RECORD_LEAD_OPTIONS = [0, 5, 10, 15, 30, 60].map((m) => ({
+  label: m === 0 ? "When it starts" : `${formatDuration(m)} before`,
+  value: m,
+}));
+
+const RECORD_TRAIL_OPTIONS = [0, 15, 30, 60, 90, 120].map((m) => ({
+  label: m === 0 ? "When it ends" : `${formatDuration(m)} after`,
+  value: m,
+}));
+
 const describeAutoPresent = (
   leadMinutes: number,
   // null: the projects' own times; "": none, so the whole day
@@ -211,6 +238,33 @@ const describeAutoPresent = (
     ? `Will switch at ${at} the day before`
     : `Will switch at ${at}`;
 };
+
+const describeAutoRecord = (
+  leadMinutes: number,
+  trailMinutes: number,
+  // null or "": the projects' own times
+  startTime: string | null,
+  durationMinutes: number | null,
+): { title: string; note?: string } => {
+  if (!startTime) {
+    return {
+      title: "Will record each project at its own time",
+      note: "Projects without a time aren't recorded.",
+    };
+  }
+  // Without a length, an hour, as for showing on screens
+  const end = addMinutes(startTime, (durationMinutes || 60) + trailMinutes);
+  return {
+    title: `Will record ${formatTimeLabel(addMinutes(startTime, -leadMinutes))} to ${formatTimeLabel(end)}`,
+  };
+};
+
+const RecordSummary = ({ title, note }: { title: string; note?: string }) => (
+  <div className="stack-col items-stretch gap-0.5 min-w-0">
+    <p className="text-sm font-semibold">{title}</p>
+    {note && <p className="text-sm text-secondary">{note}</p>}
+  </div>
+);
 
 const toCadence = (v: FormInputs): CategoryCadence | null => {
   if (!v.repeats) return null;
@@ -269,6 +323,9 @@ const toFormInputs = (category: Partial<CategoryFragment>): FormInputs => {
       (id): id is string => !!id,
     ),
     autoPresentLeadMinutes: category.autoPresentLeadMinutes ?? 30,
+    captureAutoRecord: category.captureAutoRecord ?? false,
+    captureLeadMinutes: category.captureLeadMinutes ?? 15,
+    captureTrailMinutes: category.captureTrailMinutes ?? 30,
   };
 };
 
@@ -276,6 +333,7 @@ export function CategoryEdit({
   initialCategory = {},
   projects,
   screens,
+  recordingEnabled = false,
   onCreate,
   onCancel,
   onDelete,
@@ -393,6 +451,9 @@ export function CategoryEdit({
         autoPresent: v.autoPresent && screenIds.length > 0,
         autoPresentScreenIds: screenIds,
         autoPresentLeadMinutes: v.autoPresentLeadMinutes,
+        captureAutoRecord: v.captureAutoRecord,
+        captureLeadMinutes: v.captureLeadMinutes,
+        captureTrailMinutes: v.captureTrailMinutes,
       });
     },
     [onCreate, anchorToSave, initialCategory.recurrence, takenNames, screens],
@@ -440,6 +501,8 @@ export function CategoryEdit({
     const opts = { shouldDirty: true };
     form.setValue("repeats", value !== "none", opts);
     form.setValue("advanced", value === "custom", opts);
+    // It can't create projects without one
+    if (value === "none") form.setValue("autoCreateProjects", false, opts);
     if (value.startsWith("day:")) {
       form.setValue("unit", "week", opts);
       form.setValue("interval", 1, opts);
@@ -763,15 +826,38 @@ export function CategoryEdit({
                           be edited here.
                         </p>
                       )}
-
-                      <CheckboxControl
-                        control={form.control}
-                        name="autoCreateProjects"
-                        label="Automatically create my projects"
-                        description="Your project will be created the day after your previous one."
-                      />
                     </>
                   )}
+                </TabsContent>
+
+                <TabsContent
+                  value="template"
+                  className="stack-col items-stretch gap-3"
+                >
+                  <SelectControl
+                    control={form.control}
+                    name="templateProjectId"
+                    label="Start from"
+                    description="New projects in this category start as a copy of this project."
+                    options={projectOptions}
+                  />
+                </TabsContent>
+
+                <TabsContent
+                  value="automation"
+                  className="stack-col items-stretch gap-4"
+                >
+                  <CheckboxControl
+                    control={form.control}
+                    name="autoCreateProjects"
+                    label="Automatically create my projects"
+                    description={
+                      values.repeats
+                        ? "Your project will be created the day after your previous one."
+                        : "Set a schedule to use this."
+                    }
+                    disabled={!values.repeats}
+                  />
 
                   <CheckboxControl
                     control={form.control}
@@ -825,19 +911,53 @@ export function CategoryEdit({
                         )}
                       </>
                     ))}
-                </TabsContent>
 
-                <TabsContent
-                  value="template"
-                  className="stack-col items-stretch gap-3"
-                >
-                  <SelectControl
-                    control={form.control}
-                    name="templateProjectId"
-                    label="Start from"
-                    description="New projects in this category start as a copy of this project."
-                    options={projectOptions}
-                  />
+                  {recordingEnabled && (
+                    <>
+                      <CheckboxControl
+                        control={form.control}
+                        name="captureAutoRecord"
+                        label="Record automatically"
+                        description="Records each project, so you can watch it back later."
+                      />
+                      {values.captureAutoRecord && (
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                          <SelectControl
+                            control={form.control}
+                            name="captureLeadMinutes"
+                            label="Start"
+                            aria-label="Start"
+                            isSearchable={false}
+                            options={RECORD_LEAD_OPTIONS}
+                          />
+                          <SelectControl
+                            control={form.control}
+                            name="captureTrailMinutes"
+                            label="Stop"
+                            aria-label="Stop"
+                            isSearchable={false}
+                            options={RECORD_TRAIL_OPTIONS}
+                          />
+                        </div>
+                      )}
+                      {values.captureAutoRecord && (
+                        <div
+                          className="flex items-start gap-3 rounded-md bg-surface-secondary p-3"
+                          data-testid="category-auto-record-summary"
+                        >
+                          <FaVideo className="mt-0.5 shrink-0 text-fill-success" />
+                          <RecordSummary
+                            {...describeAutoRecord(
+                              values.captureLeadMinutes,
+                              values.captureTrailMinutes,
+                              values.repeats ? values.startTime : null,
+                              values.durationMinutes,
+                            )}
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
                 </TabsContent>
 
                 {onDelete && (

@@ -1,0 +1,18 @@
+# Logged in, the page can set this device up for a project itself
+query CameraCurrentUser {
+  currentUser {
+    id
+  }
+}
+
+mutation RegisterCaptureCamera(
+  $projectId: UUID!
+  $deviceKey: String!
+  $label: String!
+) {
+  registerCaptureCamera(
+    input: { projectId: $projectId, deviceKey: $deviceKey, label: $label }
+  ) {
+    string
+  }
+}

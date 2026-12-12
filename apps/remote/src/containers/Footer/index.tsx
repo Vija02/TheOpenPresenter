@@ -7,6 +7,7 @@ import { VscDebug } from "react-icons/vsc";
 import { useStore } from "zustand";
 
 import { zoomLevelStore } from "../../contexts/zoomLevel";
+import { CaptureButton } from "../Capture/CaptureButton";
 import DebugDrawer from "../Sidebar/Debug/DebugDrawer";
 import ConnectionModal from "./ConnectionModal";
 import "./index.css";
@@ -46,6 +47,7 @@ const Footer = () => {
         >
           <ConnectionModal />
         </OverlayToggle>
+        <CaptureButton />
         {import.meta.env.DEV && (
           <OverlayToggle
             toggler={({ onToggle }) => (

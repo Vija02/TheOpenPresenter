@@ -1045,7 +1045,11 @@ describe("organization outputs", () => {
       [orgId],
     );
     fake.tables.set(OUTPUTS, [
-      { ...cloudOutput("Main"), key: "1", output: { name: "Main", layout: {} } },
+      {
+        ...cloudOutput("Main"),
+        key: "1",
+        output: { name: "Main", layout: {} },
+      },
     ]);
     expect(await sync()).toMatchObject({ conflicts: 1, pushRejected: 0 });
 
@@ -1072,5 +1076,287 @@ describe("organization outputs", () => {
     expect(fake.tables.get(OUTPUTS)).toMatchObject([
       { key: STAGE, output: { name: "Lobby" }, deleted_at: null },
     ]);
+  });
+});
+
+describe("capture_takes", () => {
+  const TAKES = "app_public.capture_takes";
+  const TAKE_ID = "7a4e0000-0000-4000-8000-000000000001";
+  const CLOUD_PROJECT = "c2000000-0000-4000-8000-000000000001";
+
+  const cloudTake = (stoppedAt: string | null, updatedAt: string): Row => ({
+    id: TAKE_ID,
+    organization_id: CLOUD_ORG_ID,
+    project_id: CLOUD_PROJECT,
+    started_by: CLOUD_USER_ID,
+    started_at: "2026-01-04T09:45:00+00:00",
+    stops_at: "2026-01-04T11:30:00+00:00",
+    stopped_by: null,
+    stopped_at: stoppedAt,
+    cancelled_by: null,
+    cancelled_at: null,
+    is_planned: false,
+    created_at: "2026-01-04T09:45:00+00:00",
+    updated_at: updatedAt,
+  });
+
+  let projectId: string;
+  beforeEach(async () => {
+    [{ id: projectId }] = await query(
+      `insert into app_public.projects
+         (organization_id, slug, name, cloud_project_id, cloud_connection_id)
+       values ($1, 'sunday', 'Sunday', $2, $3) returning id`,
+      [orgId, CLOUD_PROJECT, connection.id],
+    );
+  });
+
+  const localTakes = () =>
+    query(
+      `select id, project_id, started_by, stopped_at from ${TAKES}
+        where organization_id = $1`,
+      [orgId],
+    );
+
+  it("syncs, letting the cloud win a conflict", async () => {
+    const { tables } = await introspectCloudSyncTables(pool);
+    expect(
+      tables.find((t) => `${t.schema}.${t.table}` === TAKES),
+    ).toMatchObject({ conflict: "cloudWins", projectColumns: ["project_id"] });
+  });
+
+  it("pulls a recording into the project it maps to", async () => {
+    fake.tables.set(TAKES, [cloudTake(null, "2026-01-04T09:45:00+00:00")]);
+
+    expect(await sync()).toMatchObject({ pulled: 1, failedTables: 0 });
+    expect(await localTakes()).toEqual([
+      {
+        id: TAKE_ID,
+        project_id: projectId,
+        started_by: null,
+        stopped_at: null,
+      },
+    ]);
+  });
+
+  it("pushes a Stop pressed here", async () => {
+    fake.tables.set(TAKES, [cloudTake(null, "2026-01-04T09:45:00+00:00")]);
+    await sync();
+    await query(`update ${TAKES} set stopped_at = now() where id = $1`, [
+      TAKE_ID,
+    ]);
+
+    expect(await sync()).toMatchObject({ pushed: 1, pushRejected: 0 });
+    expect(fake.tables.get(TAKES)![0]!.stopped_at).not.toBeNull();
+  });
+
+  it("keeps one row when both sides started the same automatic recording", async () => {
+    await query(
+      `insert into ${TAKES} (id, organization_id, project_id, started_at, stops_at)
+       values ($1, $2, $3, '2026-01-04T09:45:00+00:00', '2026-01-04T11:30:00+00:00')`,
+      [TAKE_ID, orgId, projectId],
+    );
+    fake.tables.set(TAKES, [
+      { ...cloudTake(null, "2026-01-04T09:45:00+00:00"), started_by: null },
+    ]);
+
+    expect(await sync()).toMatchObject({ conflicts: 0, failedTables: 0 });
+    expect(await localTakes()).toHaveLength(1);
+    expect(fake.tables.get(TAKES)).toHaveLength(1);
+  });
+});
+
+describe("cameras", () => {
+  const SOURCES = "app_public.capture_sources";
+  const TRACKS = "app_public.capture_tracks";
+  const VERSIONS = "app_public.capture_track_versions";
+  const TAKES = "app_public.capture_takes";
+  const CLOUD_PROJECT = "c2000000-0000-4000-8000-000000000002";
+  const TAKE_ID = "7a4e0000-0000-4000-8000-000000000002";
+  const SOURCE_ID = "50c00000-0000-4000-8000-000000000001";
+  const TRACK_ID = "7ac00000-0000-4000-8000-000000000001";
+  const VERSION_ID = "0e500000-0000-4000-8000-000000000001";
+  const MEDIA_ID = "0ed10000-0000-4000-8000-000000000001";
+  const AT = "2026-01-04T10:00:00+00:00";
+
+  let projectId: string;
+  beforeEach(async () => {
+    [{ id: projectId }] = await query(
+      `insert into app_public.projects
+         (organization_id, slug, name, cloud_project_id, cloud_connection_id)
+       values ($1, 'sunday-cameras', 'Sunday', $2, $3) returning id`,
+      [orgId, CLOUD_PROJECT, connection.id],
+    );
+  });
+
+  const cloudRows = () => {
+    fake.tables.set(TAKES, [
+      {
+        id: TAKE_ID,
+        organization_id: CLOUD_ORG_ID,
+        project_id: CLOUD_PROJECT,
+        started_by: null,
+        started_at: AT,
+        stops_at: null,
+        stopped_by: null,
+        stopped_at: "2026-01-04T11:00:00+00:00",
+        cancelled_by: null,
+        cancelled_at: null,
+        is_planned: false,
+        created_at: AT,
+        updated_at: AT,
+      },
+    ]);
+    fake.tables.set(SOURCES, [
+      {
+        id: SOURCE_ID,
+        organization_id: CLOUD_ORG_ID,
+        project_id: CLOUD_PROJECT,
+        device_key: "device-key-1",
+        label: "Balcony",
+        is_enabled: true,
+        created_at: AT,
+        updated_at: AT,
+      },
+    ]);
+    fake.tables.set(TRACKS, [
+      {
+        id: TRACK_ID,
+        organization_id: CLOUD_ORG_ID,
+        project_id: CLOUD_PROJECT,
+        take_id: TAKE_ID,
+        source_id: SOURCE_ID,
+        mime_type: "video/webm",
+        started_at: AT,
+        clock_offset_ms: 0,
+        ended_at: "2026-01-04T11:00:00+00:00",
+        ended_reason: "stopped",
+        piece_count: 1800,
+        duration_ms: "3600000",
+        created_at: AT,
+        updated_at: AT,
+      },
+    ]);
+    fake.tables.set(VERSIONS, [
+      {
+        id: VERSION_ID,
+        organization_id: CLOUD_ORG_ID,
+        project_id: CLOUD_PROJECT,
+        track_id: TRACK_ID,
+        media_id: MEDIA_ID,
+        pieces_included: 1800,
+        is_complete: true,
+        created_at: AT,
+        updated_at: AT,
+      },
+    ]);
+  };
+
+  it("syncs cameras, their tracks and videos, letting the cloud win", async () => {
+    const { tables, rejected } = await introspectCloudSyncTables(pool);
+    expect(rejected.filter((r) => r.table.startsWith("capture_"))).toEqual([]);
+    const find = (name: string) =>
+      tables.find((t) => `${t.schema}.${t.table}` === name);
+    expect(find(SOURCES)).toMatchObject({
+      conflict: "cloudWins",
+      projectColumns: ["project_id"],
+    });
+    expect(find(TRACKS)).toMatchObject({ conflict: "cloudWins" });
+    expect(
+      find(TRACKS)!.pluginReferences.map((r) => `${r.column}>${r.table}`),
+    ).toEqual(
+      expect.arrayContaining([
+        "take_id>capture_takes",
+        "source_id>capture_sources",
+      ]),
+    );
+    expect(find(VERSIONS)).toMatchObject({
+      conflict: "cloudWins",
+      mediaColumns: ["media_id"],
+    });
+    // Takes and cameras before the tracks that point at them
+    const order = tables.map((t) => t.table);
+    expect(order.indexOf("capture_tracks")).toBeGreaterThan(
+      order.indexOf("capture_sources"),
+    );
+    expect(order.indexOf("capture_track_versions")).toBeGreaterThan(
+      order.indexOf("capture_tracks"),
+    );
+  });
+
+  it("pulls a camera's video once its media has arrived", async () => {
+    cloudRows();
+    expect(await sync()).toMatchObject({ failedTables: 0 });
+    const [track] = await query(
+      `select project_id, take_id, source_id from ${TRACKS} where id = $1`,
+      [TRACK_ID],
+    );
+    expect(track).toEqual({
+      project_id: projectId,
+      take_id: TAKE_ID,
+      source_id: SOURCE_ID,
+    });
+    // The video's media comes in its own job, after
+    expect(
+      await query(`select 1 from ${VERSIONS} where id = $1`, [VERSION_ID]),
+    ).toHaveLength(0);
+
+    await query(
+      `insert into app_public.medias (id, media_name, file_offset, organization_id, is_complete)
+       values ($1, 'camera.webm', 0, $2, true)`,
+      [MEDIA_ID, orgId],
+    );
+    expect(await sync()).toMatchObject({ failedTables: 0 });
+    expect(
+      await query(`select track_id from ${VERSIONS} where id = $1`, [
+        VERSION_ID,
+      ]),
+    ).toEqual([{ track_id: TRACK_ID }]);
+  });
+
+  it("pushes a camera recorded here, without its secret or upload progress", async () => {
+    cloudRows();
+    fake.tables.set(SOURCES, []);
+    fake.tables.set(TRACKS, []);
+    fake.tables.set(VERSIONS, []);
+    await sync();
+    const [source] = await query(
+      `insert into ${SOURCES} (organization_id, project_id, device_key, label)
+       values ($1, $2, 'device-key-2', 'Front') returning id`,
+      [orgId, projectId],
+    );
+    await query(
+      `insert into app_private.capture_source_secrets (source_id, secret_hash)
+       values ($1, 'hash')`,
+      [source.id],
+    );
+    const trackId = "7ac00000-0000-4000-8000-000000000002";
+    await query(
+      `insert into ${TRACKS}
+         (id, organization_id, project_id, take_id, source_id, mime_type, started_at)
+       values ($1, $2, $3, $4, $5, 'video/mp4', now())`,
+      [trackId, orgId, projectId, TAKE_ID, source.id],
+    );
+    await query(
+      `insert into app_private.capture_track_uploads (track_id, bytes_recorded)
+       values ($1, 1000)`,
+      [trackId],
+    );
+
+    expect(await sync()).toMatchObject({ pushRejected: 0, failedTables: 0 });
+    const pushedSource = fake.tables
+      .get(SOURCES)!
+      .find((r) => r.id === source.id);
+    expect(pushedSource).toMatchObject({
+      project_id: CLOUD_PROJECT,
+      label: "Front",
+    });
+    expect(Object.keys(pushedSource!)).not.toContain("secret_hash");
+    const pushedTrack = fake.tables.get(TRACKS)!.find((r) => r.id === trackId);
+    expect(pushedTrack).toMatchObject({
+      project_id: CLOUD_PROJECT,
+      take_id: TAKE_ID,
+      source_id: source.id,
+    });
+    expect(Object.keys(pushedTrack!)).not.toContain("bytes_recorded");
   });
 });

@@ -3,3 +3,4 @@ export * from "./useDisclosure";
 export * from "./utils";
 export * from "./useIsMobile";
 export * from "./useKeyboardInset";
+export * from "./useNow";

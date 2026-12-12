@@ -1,0 +1,30 @@
+query RecordingCameras($id: UUID!) {
+  captureTake(id: $id) {
+    id
+    captureTracksByTakeId {
+      nodes {
+        id
+        sourceId
+        startedAt
+        endedAt
+        durationMs
+        pieceCount
+        source {
+          id
+          label
+        }
+        captureTrackVersionsByTrackId {
+          nodes {
+            id
+            isComplete
+            createdAt
+            media {
+              id
+              mediaName
+            }
+          }
+        }
+      }
+    }
+  }
+}

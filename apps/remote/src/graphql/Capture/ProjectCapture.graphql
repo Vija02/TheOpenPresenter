@@ -1,0 +1,60 @@
+query ProjectCapture($projectId: UUID!) {
+  project(id: $projectId) {
+    id
+    category {
+      id
+      name
+      captureAutoRecord
+      captureLeadMinutes
+      captureTrailMinutes
+    }
+    autoCaptureStartsAt
+    autoCaptureStopsAt
+    autoCaptureSkipped
+    plannedCaptureTakes {
+      nodes {
+        ...CaptureTake
+      }
+    }
+    startedCaptureTakes(first: 10) {
+      nodes {
+        ...CaptureTake
+      }
+    }
+    cameras {
+      nodes {
+        ...CaptureCamera
+      }
+    }
+  }
+}
+
+fragment CaptureCamera on CaptureSource {
+  id
+  label
+  isEnabled
+  createdAt
+  lastSeenAt
+  latestTrack {
+    id
+    takeId
+    endedAt
+    uploadStatus
+    bytesToUpload
+  }
+}
+
+fragment CaptureTake on CaptureTake {
+  id
+  startedAt
+  stopsAt
+  stoppedAt
+  cancelledAt
+  isPlanned
+}
+
+subscription ProjectCaptureUpdated($projectId: UUID!) {
+  projectCaptureUpdated(projectId: $projectId) {
+    event
+  }
+}

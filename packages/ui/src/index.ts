@@ -39,6 +39,7 @@ export * from "./Error";
 export * from "./Loading";
 export * from "./LoginRequired";
 export * from "./Cue";
+export * from "./HelpSheet";
 export * from "./Logo";
 export * from "./LogoFavicon";
 export * from "./Mascot";
