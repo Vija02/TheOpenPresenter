@@ -52,7 +52,6 @@ export interface SharedLayoutProps {
     | React.ReactNode
     | ((props: SharedLayoutChildProps) => React.ReactNode);
   noPad?: boolean;
-  noFooter?: boolean;
   noHandleErrors?: boolean;
   forbidWhen?: AuthRestrict;
   navbarLeft?: SharedLayoutSkeletonProps["navbarLeft"];
@@ -63,7 +62,6 @@ export function SharedLayout({
   title,
   overrideTitle,
   noPad = false,
-  noFooter = false,
   noHandleErrors = false,
   navbarLeft,
   navbarRight,
@@ -154,7 +152,6 @@ export function SharedLayout({
       <SharedLayoutSkeleton
         title={title}
         overrideTitle={overrideTitle}
-        noFooter={noFooter}
         navbarLeft={navbarLeft}
         navbarRight={
           navbarRight ?? (

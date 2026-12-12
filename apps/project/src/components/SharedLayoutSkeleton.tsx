@@ -6,7 +6,6 @@ import { useEffect } from "react";
 import { Link as WouterLink } from "wouter";
 
 import { useSignupDisabled } from "../lib/signupDisabled";
-import { Footer } from "./Footer";
 import { StandardWidth } from "./StandardWidth";
 
 const HEADER_HEIGHT = 80;
@@ -18,7 +17,6 @@ export const contentMinHeight = desktop.isDesktop
 export type SharedLayoutSkeletonProps = {
   title?: string;
   overrideTitle?: string;
-  noFooter?: boolean;
   navbarLeft?: React.ReactNode;
   navbarRight?: React.ReactNode;
   children?: React.ReactNode;
@@ -27,7 +25,6 @@ export type SharedLayoutSkeletonProps = {
 export function SharedLayoutSkeleton({
   title,
   overrideTitle,
-  noFooter = false,
   navbarLeft,
   navbarRight,
   children,
@@ -62,7 +59,6 @@ export function SharedLayoutSkeleton({
         </StandardWidth>
       )}
       <div style={{ minHeight: contentMinHeight }}>{children}</div>
-      {!isDesktop && !noFooter && <Footer />}
     </div>
   );
 }
