@@ -113,17 +113,21 @@ export const ReplayPlayer = ({
   projectHref,
   outputId,
   onOutputChange,
+  canSkip = true,
 }: {
   replay: Replay;
   title: string;
   projectHref: string;
   outputId: string;
   onOutputChange: (outputId: string) => void;
+  /** Off with camera video: quiet on screen is when the camera matters */
+  canSkip?: boolean;
 }) => {
   const { frame, loaded, position, playing, error, send } = replay;
   const container = useRef<HTMLDivElement>(null);
   const [speed, setSpeed] = useState(1);
-  const [skipInactivity, setSkipInactivity] = useState(false);
+  const [skipWanted, setSkipWanted] = useState(false);
+  const skipInactivity = canSkip && skipWanted;
   const [fullscreen, setFullscreen] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -164,6 +168,13 @@ export const ReplayPlayer = ({
       send({ type: "replay:play", speed: rate, skipInactivity: skip }),
     [send, speed, skipInactivity],
   );
+  // Camera video arrived mid-play: stop skipping, or the two drift apart
+  useEffect(() => {
+    if (canSkip || !skipWanted) return;
+    setSkipWanted(false);
+    if (playing) play(speed, false);
+  }, [canSkip, skipWanted, playing, play, speed]);
+
   const toggle = useCallback(
     () => (playing ? send({ type: "replay:pause" }) : play()),
     [playing, play, send],
@@ -256,16 +267,18 @@ export const ReplayPlayer = ({
               ))}
             </select>
           )}
-          <label className="flex items-center gap-2 text-xs">
-            <Switch
-              checked={skipInactivity}
-              onCheckedChange={(value) => {
-                setSkipInactivity(value);
-                if (playing) play(speed, value);
-              }}
-            />
-            Skip quiet parts
-          </label>
+          {canSkip && (
+            <label className="flex items-center gap-2 text-xs">
+              <Switch
+                checked={skipInactivity}
+                onCheckedChange={(value) => {
+                  setSkipWanted(value);
+                  if (playing) play(speed, value);
+                }}
+              />
+              Skip quiet parts
+            </label>
+          )}
           <select
             className="h-7 rounded-sm border border-stroke px-1 text-xs"
             value={speed}

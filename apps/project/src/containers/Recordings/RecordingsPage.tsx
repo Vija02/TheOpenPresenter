@@ -2,12 +2,14 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "wouter";
 
 import { ActivityPanel } from "./ActivityPanel";
+import { CameraView } from "./CameraView";
 import { ReplayPlayer } from "./ReplayPlayer";
 import {
   type OrganizationSession,
   SessionList,
   sessionKey,
 } from "./SessionList";
+import { useRecordingCameras } from "./useRecordingCameras";
 import { useReplay } from "./useReplay";
 
 /** The most the server replays in one go */
@@ -63,16 +65,26 @@ const Replay = ({
     outputId,
   );
   const seek = (at: number) => replay.send({ type: "replay:seek", at });
+  const cameras = useRecordingCameras(session.id, session.inProgress);
 
   return (
     <>
       <div className="stack-col min-h-0 items-stretch gap-2">
-        <ReplayPlayer
-          replay={replay}
-          title={session.projectName || "Untitled"}
-          projectHref={`/app/${orgSlug}/${session.projectSlug}`}
-          outputId={outputId}
-          onOutputChange={onOutputChange}
+        <div className="shrink-0">
+          <ReplayPlayer
+            replay={replay}
+            title={session.projectName || "Untitled"}
+            projectHref={`/app/${orgSlug}/${session.projectSlug}`}
+            outputId={outputId}
+            onOutputChange={onOutputChange}
+            canSkip={!cameras.some((c) => c.parts.length > 0)}
+          />
+        </div>
+        <CameraView
+          cameras={cameras}
+          position={replay.position}
+          playing={replay.playing}
+          speed={replay.speed}
         />
         {replayEnd(session) !== session.endedAt && (
           <p className="text-xs text-secondary">
