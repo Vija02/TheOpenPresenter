@@ -348,12 +348,19 @@ class CaptureEngine {
       useCaptureState.setState({ stream, streamError: null });
       return stream;
     } catch (err: any) {
+      logger.warn(
+        { err, name: err?.name },
+        "capture: couldn't open the camera",
+      );
       const message =
         err?.name === "NotAllowedError"
           ? "The camera or microphone was blocked. Allow both in the browser to continue."
           : err?.name === "NotFoundError"
             ? "No camera found."
-            : "Couldn't open the camera.";
+            : // Usually another app or tab has it: most systems let only one use it
+              err?.name === "NotReadableError" || err?.name === "AbortError"
+              ? "The camera or microphone is in use by another app or tab. Close it, then try again."
+              : "Couldn't open the camera.";
       useCaptureState.setState({ streamError: message });
       throw err;
     }
