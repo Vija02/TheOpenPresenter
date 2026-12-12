@@ -37,6 +37,7 @@
     "electron": "^43.7.7",
     "electron-builder": "^26.17.0",
     "electron-vite": "^2.3.0",
+    "posthog-js": "^1.457.11",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwindcss": "^4.3.3",

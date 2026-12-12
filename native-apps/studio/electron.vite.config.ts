@@ -3,9 +3,15 @@ import react from "@vitejs/plugin-react";
 import { defineConfig, externalizeDepsPlugin } from "electron-vite";
 import { resolve } from "path";
 
+const analyticsDefines = {
+  __TOP_ANALYTICS_KEY__: JSON.stringify(process.env.TOP_ANALYTICS_KEY ?? ""),
+  __TOP_ANALYTICS_HOST__: JSON.stringify(process.env.TOP_ANALYTICS_HOST ?? ""),
+};
+
 export default defineConfig({
   main: {
     plugins: [externalizeDepsPlugin()],
+    define: analyticsDefines,
   },
   preload: {
     plugins: [externalizeDepsPlugin()],
