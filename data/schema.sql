@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict DyyO80TYLuSQVSTRsjXiqF5WKiqD8uIg3jzWFRvzF9QcEvCLZsZyqHRc4syPIZO
+\restrict MSRjpJyPwGlM1o6InrecQnq0TZexOB60R2WwMfgtL23D6kStrTFPtvNm3vRg3ah
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -530,6 +530,45 @@ begin
   ) then
     raise exception 'That overlaps another recording' using errcode = 'CHECK';
   end if;
+end;
+$$;
+
+
+--
+-- Name: claim_capture_source(uuid, uuid, text, text); Type: FUNCTION; Schema: app_hidden; Owner: -
+--
+
+CREATE FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text) RETURNS text
+    LANGUAGE plpgsql
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  claimed_id uuid;
+  secret text := encode(gen_random_bytes(32), 'hex');
+begin
+  if length(device_key) not between 8 and 64 then
+    raise exception 'Invalid device' using errcode = 'CHECK';
+  end if;
+  if length(trim(label)) not between 1 and 100 then
+    raise exception 'Give the camera a name of up to 100 characters' using errcode = 'CHECK';
+  end if;
+  -- A removed camera starts afresh; otherwise it keeps its name and on/off
+  insert into app_public.capture_sources as s
+    (organization_id, project_id, device_key, label)
+  values (
+    claim_capture_source.organization_id, claim_capture_source.project_id,
+    claim_capture_source.device_key, trim(claim_capture_source.label)
+  )
+  on conflict on constraint capture_sources_project_id_device_key_key do update set
+    label = case when s.removed_at is null then s.label else excluded.label end,
+    is_enabled = s.is_enabled or s.removed_at is not null,
+    removed_at = null
+  returning s.id into claimed_id;
+  insert into app_private.capture_source_secrets (source_id, secret_hash)
+  values (claimed_id, encode(digest(secret, 'sha256'), 'hex'))
+  on conflict on constraint capture_source_secrets_pkey do update set
+    secret_hash = excluded.secret_hash, last_seen_at = now();
+  return claimed_id || ':' || secret;
 end;
 $$;
 
@@ -2068,6 +2107,38 @@ COMMENT ON FUNCTION app_private.tg__timestamps() IS 'This trigger should be call
 
 
 --
+-- Name: tg_capture_sources__sign_out_removed(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_capture_sources__sign_out_removed() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  delete from app_private.capture_source_secrets x where x.source_id = NEW.id;
+  return NEW;
+end;
+$$;
+
+
+--
+-- Name: tg_capture_tracks__delete_pieces(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_capture_tracks__delete_pieces() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  perform graphile_worker.add_job(
+    'capture_tracks__delete_pieces', json_build_object('trackId', OLD.id)
+  );
+  return OLD;
+end;
+$$;
+
+
+--
 -- Name: tg_categories__default_sort_order(); Type: FUNCTION; Schema: app_private; Owner: -
 --
 
@@ -2684,6 +2755,192 @@ COMMENT ON FUNCTION app_public.apply_for_sponsorship(organization_id uuid, weekl
 
 
 --
+-- Name: capture_sources; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.capture_sources (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    organization_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    device_key text NOT NULL,
+    label text NOT NULL,
+    is_enabled boolean DEFAULT true NOT NULL,
+    removed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT capture_sources_device_key_check CHECK (((length(device_key) >= 8) AND (length(device_key) <= 64))),
+    CONSTRAINT capture_sources_label_check CHECK (((length(label) >= 1) AND (length(label) <= 100)))
+);
+
+
+--
+-- Name: TABLE capture_sources; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON TABLE app_public.capture_sources IS '@cloudSync
+@cloudSyncConflict cloudWins
+@omit create,update,delete
+A device turned on as a camera for a project.';
+
+
+--
+-- Name: COLUMN capture_sources.device_key; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_sources.device_key IS '@omit
+Which browser and webcam it is.';
+
+
+--
+-- Name: COLUMN capture_sources.is_enabled; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_sources.is_enabled IS 'Whether it records when the project does. Turned on and off from the device or the project.';
+
+
+--
+-- Name: COLUMN capture_sources.removed_at; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_sources.removed_at IS 'Removed from the project''s cameras; its device is signed out. Its videos are kept.';
+
+
+--
+-- Name: capture_sources_last_seen_at(app_public.capture_sources); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.capture_sources_last_seen_at(source app_public.capture_sources) RETURNS timestamp with time zone
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select s.last_seen_at from app_private.capture_source_secrets s
+   where s.source_id = source.id;
+$$;
+
+
+--
+-- Name: FUNCTION capture_sources_last_seen_at(source app_public.capture_sources); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.capture_sources_last_seen_at(source app_public.capture_sources) IS 'When the camera last checked in with this server. Null if it never has.';
+
+
+--
+-- Name: capture_tracks; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.capture_tracks (
+    id uuid NOT NULL,
+    organization_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    take_id uuid NOT NULL,
+    source_id uuid NOT NULL,
+    mime_type text NOT NULL,
+    started_at timestamp with time zone NOT NULL,
+    clock_offset_ms integer DEFAULT 0 NOT NULL,
+    ended_at timestamp with time zone,
+    ended_reason text,
+    piece_count integer,
+    duration_ms bigint,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT capture_tracks_duration_ms_check CHECK ((duration_ms >= 0)),
+    CONSTRAINT capture_tracks_ended_reason_check CHECK ((ended_reason = ANY (ARRAY['stopped'::text, 'interrupted'::text, 'track_ended'::text, 'max_duration'::text, 'storage_full'::text]))),
+    CONSTRAINT capture_tracks_mime_type_check CHECK ((length(mime_type) <= 200)),
+    CONSTRAINT capture_tracks_piece_count_check CHECK ((piece_count >= 0))
+);
+
+
+--
+-- Name: TABLE capture_tracks; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON TABLE app_public.capture_tracks IS '@cloudSync
+@cloudSyncConflict cloudWins
+@omit create,update,delete
+One camera''s video in a recording, or one part of it after the camera restarted.';
+
+
+--
+-- Name: capture_sources_latest_track(app_public.capture_sources); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.capture_sources_latest_track(source app_public.capture_sources) RETURNS app_public.capture_tracks
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select * from app_public.capture_tracks t
+   where t.source_id = source.id
+   order by t.started_at desc, t.id desc
+   limit 1;
+$$;
+
+
+--
+-- Name: FUNCTION capture_sources_latest_track(source app_public.capture_sources); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.capture_sources_latest_track(source app_public.capture_sources) IS 'What the camera recorded last, to show how its upload is going.';
+
+
+--
+-- Name: capture_tracks_bytes_to_upload(app_public.capture_tracks); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public.capture_tracks) RETURNS bigint
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select greatest(u.bytes_recorded - u.bytes_received, 0)
+    from app_private.capture_track_uploads u
+   where u.track_id = track.id;
+$$;
+
+
+--
+-- Name: FUNCTION capture_tracks_bytes_to_upload(track app_public.capture_tracks); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public.capture_tracks) IS 'How much the camera has recorded that hasn''t reached this server yet.';
+
+
+--
+-- Name: capture_tracks_upload_status(app_public.capture_tracks); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.capture_tracks_upload_status(track app_public.capture_tracks) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select case
+    when u.track_id is null then null
+    -- Closed after going quiet: what's saved is final
+    when u.pieces_deleted_at is not null then 'done'
+    when track.piece_count is null then 'recording'
+    when track.piece_count = 0 then 'done'
+    when u.contiguous_pieces < track.piece_count then 'uploading'
+    when u.join_status = 'failed' then 'failed'
+    -- Still done if someone deleted the video afterwards
+    when u.join_status = 'done' then 'done'
+    when exists (
+      select 1 from app_public.capture_track_versions v
+       where v.track_id = track.id and v.is_complete
+    ) then 'done'
+    else 'processing'
+  end
+  from (select track.id) t
+  left join app_private.capture_track_uploads u on u.track_id = track.id;
+$$;
+
+
+--
+-- Name: FUNCTION capture_tracks_upload_status(track app_public.capture_tracks); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.capture_tracks_upload_status(track app_public.capture_tracks) IS '`recording`, `uploading`, `processing`, `done` or `failed`. Null on a server the camera doesn''t upload to.';
+
+
+--
 -- Name: change_password(text, text); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -2793,6 +3050,38 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.confirm_account_deletion(token text) IS 'If you''re certain you want to delete your account, use `requestAccountDeletion` to request an account deletion token, and then supply the token through this mutation to complete account deletion.';
+
+
+--
+-- Name: create_capture_invite(uuid); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.create_capture_invite(project_id uuid) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  project app_public.projects;
+  token text := encode(gen_random_bytes(24), 'hex');
+begin
+  project := app_hidden.lock_project_for_capture(project_id);
+  delete from app_private.capture_invites i where i.expires_at < now();
+  insert into app_private.capture_invites
+    (token_hash, organization_id, project_id, created_by, expires_at)
+  values (
+    encode(digest(token, 'sha256'), 'hex'), project.organization_id, project.id,
+    app_public.current_user_id(), now() + interval '1 day'
+  );
+  return token;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION create_capture_invite(project_id uuid); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.create_capture_invite(project_id uuid) IS 'A code that turns devices into cameras for the project. It works for a day.';
 
 
 --
@@ -4028,6 +4317,27 @@ COMMENT ON FUNCTION app_public.projects_auto_capture_stops_at(project app_public
 
 
 --
+-- Name: projects_cameras(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.projects_cameras(project app_public.projects) RETURNS SETOF app_public.capture_sources
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select * from app_public.capture_sources s
+   where s.project_id = project.id and s.removed_at is null
+   order by s.created_at, s.id;
+$$;
+
+
+--
+-- Name: FUNCTION projects_cameras(project app_public.projects); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.projects_cameras(project app_public.projects) IS 'The devices used as cameras for this project, on or off, oldest first.';
+
+
+--
 -- Name: projects_current_capture_take(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4095,6 +4405,30 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) IS 'Recordings that have started, the latest first: the one going on now, then past ones.';
+
+
+--
+-- Name: register_capture_camera(uuid, text, text); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  project app_public.projects;
+begin
+  project := app_hidden.lock_project_for_capture(project_id);
+  return app_hidden.claim_capture_source(project.organization_id, project.id, device_key, label);
+end;
+$$;
+
+
+--
+-- Name: FUNCTION register_capture_camera(project_id uuid, device_key text, label text); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) IS 'Makes this device a camera for the project. Returns the credential it records with.';
 
 
 --
@@ -4282,6 +4616,38 @@ $$;
 
 
 --
+-- Name: remove_capture_source(uuid); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.remove_capture_source(source_id uuid) RETURNS app_public.capture_sources
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  source app_public.capture_sources;
+begin
+  select * into source from app_public.capture_sources s where s.id = source_id;
+  if source.id is null then
+    raise exception 'Camera not found' using errcode = 'NTFND';
+  end if;
+  perform app_hidden.lock_project_for_capture(source.project_id);
+  update app_public.capture_sources s set is_enabled = false, removed_at = now()
+   where s.id = source.id
+  returning * into source;
+  -- The sign-out trigger deletes its secret
+  return source;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION remove_capture_source(source_id uuid); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.remove_capture_source(source_id uuid) IS 'Removes a camera from the project and signs its device out. Its videos are kept.';
+
+
+--
 -- Name: remove_from_organization(uuid, uuid); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4331,6 +4697,40 @@ begin
 
 end;
 $$;
+
+
+--
+-- Name: rename_capture_source(uuid, text); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.rename_capture_source(source_id uuid, label text) RETURNS app_public.capture_sources
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  source app_public.capture_sources;
+begin
+  select * into source from app_public.capture_sources s where s.id = source_id;
+  if source.id is null then
+    raise exception 'Camera not found' using errcode = 'NTFND';
+  end if;
+  perform app_hidden.lock_project_for_capture(source.project_id);
+  if length(trim(label)) not between 1 and 100 then
+    raise exception 'Give the camera a name of up to 100 characters' using errcode = 'CHECK';
+  end if;
+  update app_public.capture_sources s set label = trim(rename_capture_source.label)
+   where s.id = source.id
+  returning * into source;
+  return source;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION rename_capture_source(source_id uuid, label text); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) IS 'Renames a camera.';
 
 
 --
@@ -4832,6 +5232,38 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) IS 'Get the data required to login as guest.';
+
+
+--
+-- Name: set_capture_source_enabled(uuid, boolean); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) RETURNS app_public.capture_sources
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  source app_public.capture_sources;
+begin
+  select * into source from app_public.capture_sources s
+   where s.id = source_id and s.removed_at is null;
+  if source.id is null then
+    raise exception 'Camera not found' using errcode = 'NTFND';
+  end if;
+  perform app_hidden.lock_project_for_capture(source.project_id);
+  update app_public.capture_sources s set is_enabled = set_capture_source_enabled.is_enabled
+   where s.id = source.id and s.is_enabled <> set_capture_source_enabled.is_enabled;
+  select * into source from app_public.capture_sources s where s.id = source_id;
+  return source;
+end;
+$$;
+
+
+--
+-- Name: FUNCTION set_capture_source_enabled(source_id uuid, is_enabled boolean); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) IS 'Turns a camera on or off. Off, it doesn''t record with the project.';
 
 
 --
@@ -5558,6 +5990,65 @@ COMMENT ON FUNCTION app_public.verify_email(user_email_id uuid, token text) IS '
 
 
 --
+-- Name: capture_invites; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.capture_invites (
+    token_hash text NOT NULL,
+    organization_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    created_by uuid,
+    expires_at timestamp with time zone NOT NULL
+);
+
+
+--
+-- Name: capture_source_secrets; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.capture_source_secrets (
+    source_id uuid NOT NULL,
+    secret_hash text NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: capture_track_pieces; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.capture_track_pieces (
+    track_id uuid NOT NULL,
+    seq integer NOT NULL,
+    size integer NOT NULL,
+    sha256 text NOT NULL,
+    received_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT capture_track_pieces_seq_check CHECK ((seq >= 0))
+);
+
+
+--
+-- Name: capture_track_uploads; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.capture_track_uploads (
+    track_id uuid NOT NULL,
+    pieces_recorded integer DEFAULT 0 NOT NULL,
+    bytes_recorded bigint DEFAULT 0 NOT NULL,
+    pieces_received integer DEFAULT 0 NOT NULL,
+    bytes_received bigint DEFAULT 0 NOT NULL,
+    contiguous_pieces integer DEFAULT 0 NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    closing_at timestamp with time zone,
+    join_status text DEFAULT 'none'::text NOT NULL,
+    join_failed_at timestamp with time zone,
+    join_retries integer DEFAULT 0 NOT NULL,
+    pieces_deleted_at timestamp with time zone,
+    CONSTRAINT capture_track_uploads_join_status_check CHECK ((join_status = ANY (ARRAY['none'::text, 'queued'::text, 'running'::text, 'done'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: cloud_sync_presence; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -5966,6 +6457,34 @@ CREATE TABLE app_private.user_secrets (
 --
 
 COMMENT ON TABLE app_private.user_secrets IS 'The contents of this table should never be visible to the user. Contains data mostly related to authentication.';
+
+
+--
+-- Name: capture_track_versions; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.capture_track_versions (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    organization_id uuid NOT NULL,
+    project_id uuid NOT NULL,
+    track_id uuid NOT NULL,
+    media_id uuid NOT NULL,
+    pieces_included integer NOT NULL,
+    is_complete boolean NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT capture_track_versions_pieces_included_check CHECK ((pieces_included >= 0))
+);
+
+
+--
+-- Name: TABLE capture_track_versions; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON TABLE app_public.capture_track_versions IS '@cloudSync
+@cloudSyncConflict cloudWins
+@omit create,update,delete
+A video joined from a track''s pieces.';
 
 
 --
@@ -6420,6 +6939,38 @@ COMMENT ON COLUMN app_public.user_authentications.details IS 'Additional profile
 
 
 --
+-- Name: capture_invites capture_invites_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_invites
+    ADD CONSTRAINT capture_invites_pkey PRIMARY KEY (token_hash);
+
+
+--
+-- Name: capture_source_secrets capture_source_secrets_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_source_secrets
+    ADD CONSTRAINT capture_source_secrets_pkey PRIMARY KEY (source_id);
+
+
+--
+-- Name: capture_track_pieces capture_track_pieces_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_track_pieces
+    ADD CONSTRAINT capture_track_pieces_pkey PRIMARY KEY (track_id, seq);
+
+
+--
+-- Name: capture_track_uploads capture_track_uploads_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_track_uploads
+    ADD CONSTRAINT capture_track_uploads_pkey PRIMARY KEY (track_id);
+
+
+--
 -- Name: cloud_sync_presence cloud_sync_presence_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -6580,11 +7131,50 @@ ALTER TABLE ONLY app_private.user_secrets
 
 
 --
+-- Name: capture_sources capture_sources_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_sources
+    ADD CONSTRAINT capture_sources_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: capture_sources capture_sources_project_id_device_key_key; Type: CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_sources
+    ADD CONSTRAINT capture_sources_project_id_device_key_key UNIQUE (project_id, device_key);
+
+
+--
+-- Name: CONSTRAINT capture_sources_project_id_device_key_key ON capture_sources; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON CONSTRAINT capture_sources_project_id_device_key_key ON app_public.capture_sources IS '@omit';
+
+
+--
 -- Name: capture_takes capture_takes_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
 --
 
 ALTER TABLE ONLY app_public.capture_takes
     ADD CONSTRAINT capture_takes_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: capture_track_versions capture_track_versions_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_track_versions
+    ADD CONSTRAINT capture_track_versions_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: capture_tracks capture_tracks_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_tracks
+    ADD CONSTRAINT capture_tracks_pkey PRIMARY KEY (id);
 
 
 --
@@ -6916,6 +7506,34 @@ ALTER TABLE ONLY app_public.users
 
 
 --
+-- Name: capture_invites_created_by_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX capture_invites_created_by_idx ON app_private.capture_invites USING btree (created_by);
+
+
+--
+-- Name: capture_invites_expires_at_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX capture_invites_expires_at_idx ON app_private.capture_invites USING btree (expires_at);
+
+
+--
+-- Name: capture_invites_organization_id_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX capture_invites_organization_id_idx ON app_private.capture_invites USING btree (organization_id);
+
+
+--
+-- Name: capture_invites_project_id_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX capture_invites_project_id_idx ON app_private.capture_invites USING btree (project_id);
+
+
+--
 -- Name: cloud_sync_presence_organization_id_idx; Type: INDEX; Schema: app_private; Owner: -
 --
 
@@ -7098,6 +7716,13 @@ CREATE UNIQUE INDEX user_secrets_email_unsubscribe_token_idx ON app_private.user
 
 
 --
+-- Name: capture_sources_organization_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_sources_organization_id_idx ON app_public.capture_sources USING btree (organization_id);
+
+
+--
 -- Name: capture_takes_cancelled_by_idx; Type: INDEX; Schema: app_public; Owner: -
 --
 
@@ -7144,6 +7769,62 @@ CREATE INDEX capture_takes_started_by_idx ON app_public.capture_takes USING btre
 --
 
 CREATE INDEX capture_takes_stopped_by_idx ON app_public.capture_takes USING btree (stopped_by);
+
+
+--
+-- Name: capture_track_versions_media_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_track_versions_media_id_idx ON app_public.capture_track_versions USING btree (media_id);
+
+
+--
+-- Name: capture_track_versions_organization_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_track_versions_organization_id_idx ON app_public.capture_track_versions USING btree (organization_id);
+
+
+--
+-- Name: capture_track_versions_project_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_track_versions_project_id_idx ON app_public.capture_track_versions USING btree (project_id);
+
+
+--
+-- Name: capture_track_versions_track_id_created_at_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_track_versions_track_id_created_at_idx ON app_public.capture_track_versions USING btree (track_id, created_at DESC);
+
+
+--
+-- Name: capture_tracks_organization_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_tracks_organization_id_idx ON app_public.capture_tracks USING btree (organization_id);
+
+
+--
+-- Name: capture_tracks_project_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_tracks_project_id_idx ON app_public.capture_tracks USING btree (project_id);
+
+
+--
+-- Name: capture_tracks_source_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_tracks_source_id_idx ON app_public.capture_tracks USING btree (source_id);
+
+
+--
+-- Name: capture_tracks_take_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_tracks_take_id_idx ON app_public.capture_tracks USING btree (take_id);
 
 
 --
@@ -7812,10 +8493,31 @@ CREATE TRIGGER _500_send_approved AFTER UPDATE OF status ON app_private.sponsors
 
 
 --
+-- Name: capture_sources _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.capture_sources FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
+
+
+--
 -- Name: capture_takes _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
 CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.capture_takes FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
+
+
+--
+-- Name: capture_track_versions _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.capture_track_versions FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
+
+
+--
+-- Name: capture_tracks _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.capture_tracks FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
 
 
 --
@@ -8071,10 +8773,31 @@ CREATE TRIGGER _500_deletion_organization_checks_and_actions BEFORE DELETE ON ap
 
 
 --
+-- Name: capture_sources _500_gql_notify; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _500_gql_notify AFTER INSERT OR DELETE OR UPDATE ON app_public.capture_sources FOR EACH ROW EXECUTE FUNCTION app_public.tg__graphql_subscription('captureUpdate', 'graphql:capture:$1', 'project_id');
+
+
+--
 -- Name: capture_takes _500_gql_notify; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
 CREATE TRIGGER _500_gql_notify AFTER INSERT OR DELETE OR UPDATE ON app_public.capture_takes FOR EACH ROW EXECUTE FUNCTION app_public.tg__graphql_subscription('captureUpdate', 'graphql:capture:$1', 'project_id');
+
+
+--
+-- Name: capture_track_versions _500_gql_notify; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _500_gql_notify AFTER INSERT OR DELETE OR UPDATE ON app_public.capture_track_versions FOR EACH ROW EXECUTE FUNCTION app_public.tg__graphql_subscription('captureUpdate', 'graphql:capture:$1', 'project_id');
+
+
+--
+-- Name: capture_tracks _500_gql_notify; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _500_gql_notify AFTER INSERT OR DELETE OR UPDATE ON app_public.capture_tracks FOR EACH ROW EXECUTE FUNCTION app_public.tg__graphql_subscription('captureUpdate', 'graphql:capture:$1', 'project_id');
 
 
 --
@@ -8295,6 +9018,13 @@ CREATE TRIGGER _900_cloud_sync_hint_update AFTER UPDATE ON app_public.projects F
 
 
 --
+-- Name: capture_tracks _900_delete_pieces; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _900_delete_pieces AFTER DELETE ON app_public.capture_tracks FOR EACH ROW EXECUTE FUNCTION app_private.tg_capture_tracks__delete_pieces();
+
+
+--
 -- Name: organization_looks _900_notify; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -8320,6 +9050,61 @@ CREATE TRIGGER _900_queue_welcome_email AFTER UPDATE OF is_verified ON app_publi
 --
 
 CREATE TRIGGER _900_send_verification_email AFTER INSERT ON app_public.user_emails FOR EACH ROW WHEN ((new.is_verified IS FALSE)) EXECUTE FUNCTION app_private.tg__add_job('user_emails__send_verification');
+
+
+--
+-- Name: capture_sources _900_sign_out_removed; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _900_sign_out_removed AFTER INSERT OR UPDATE OF removed_at ON app_public.capture_sources FOR EACH ROW WHEN ((new.removed_at IS NOT NULL)) EXECUTE FUNCTION app_private.tg_capture_sources__sign_out_removed();
+
+
+--
+-- Name: capture_invites capture_invites_created_by_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_invites
+    ADD CONSTRAINT capture_invites_created_by_fkey FOREIGN KEY (created_by) REFERENCES app_public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: capture_invites capture_invites_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_invites
+    ADD CONSTRAINT capture_invites_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_invites capture_invites_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_invites
+    ADD CONSTRAINT capture_invites_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_source_secrets capture_source_secrets_source_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_source_secrets
+    ADD CONSTRAINT capture_source_secrets_source_id_fkey FOREIGN KEY (source_id) REFERENCES app_public.capture_sources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_track_pieces capture_track_pieces_track_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_track_pieces
+    ADD CONSTRAINT capture_track_pieces_track_id_fkey FOREIGN KEY (track_id) REFERENCES app_public.capture_tracks(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_track_uploads capture_track_uploads_track_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.capture_track_uploads
+    ADD CONSTRAINT capture_track_uploads_track_id_fkey FOREIGN KEY (track_id) REFERENCES app_public.capture_tracks(id) ON DELETE CASCADE;
 
 
 --
@@ -8507,6 +9292,22 @@ ALTER TABLE ONLY app_private.user_secrets
 
 
 --
+-- Name: capture_sources capture_sources_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_sources
+    ADD CONSTRAINT capture_sources_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_sources capture_sources_project_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_sources
+    ADD CONSTRAINT capture_sources_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
 -- Name: capture_takes capture_takes_cancelled_by_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
 --
 
@@ -8544,6 +9345,70 @@ ALTER TABLE ONLY app_public.capture_takes
 
 ALTER TABLE ONLY app_public.capture_takes
     ADD CONSTRAINT capture_takes_stopped_by_fkey FOREIGN KEY (stopped_by) REFERENCES app_public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: capture_track_versions capture_track_versions_media_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_track_versions
+    ADD CONSTRAINT capture_track_versions_media_id_fkey FOREIGN KEY (media_id) REFERENCES app_public.medias(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_track_versions capture_track_versions_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_track_versions
+    ADD CONSTRAINT capture_track_versions_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_track_versions capture_track_versions_project_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_track_versions
+    ADD CONSTRAINT capture_track_versions_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_track_versions capture_track_versions_track_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_track_versions
+    ADD CONSTRAINT capture_track_versions_track_id_fkey FOREIGN KEY (track_id) REFERENCES app_public.capture_tracks(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_tracks capture_tracks_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_tracks
+    ADD CONSTRAINT capture_tracks_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_tracks capture_tracks_project_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_tracks
+    ADD CONSTRAINT capture_tracks_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_tracks capture_tracks_source_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_tracks
+    ADD CONSTRAINT capture_tracks_source_id_fkey FOREIGN KEY (source_id) REFERENCES app_public.capture_sources(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_tracks capture_tracks_take_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_tracks
+    ADD CONSTRAINT capture_tracks_take_id_fkey FOREIGN KEY (take_id) REFERENCES app_public.capture_takes(id) ON DELETE CASCADE;
 
 
 --
@@ -9035,6 +9900,30 @@ ALTER TABLE ONLY app_public.user_emails
 
 
 --
+-- Name: capture_invites; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.capture_invites ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: capture_source_secrets; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.capture_source_secrets ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: capture_track_pieces; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.capture_track_pieces ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: capture_track_uploads; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.capture_track_uploads ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: cloud_sync_rows; Type: ROW SECURITY; Schema: app_private; Owner: -
 --
 
@@ -9107,10 +9996,28 @@ ALTER TABLE app_private.user_email_secrets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_private.user_secrets ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: capture_sources; Type: ROW SECURITY; Schema: app_public; Owner: -
+--
+
+ALTER TABLE app_public.capture_sources ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: capture_takes; Type: ROW SECURITY; Schema: app_public; Owner: -
 --
 
 ALTER TABLE app_public.capture_takes ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: capture_track_versions; Type: ROW SECURITY; Schema: app_public; Owner: -
+--
+
+ALTER TABLE app_public.capture_track_versions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: capture_tracks; Type: ROW SECURITY; Schema: app_public; Owner: -
+--
+
+ALTER TABLE app_public.capture_tracks ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: categories; Type: ROW SECURITY; Schema: app_public; Owner: -
@@ -9149,10 +10056,31 @@ ALTER TABLE app_public.cloud_connections ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_public.cloud_sync_runs ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: capture_sources delete_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY delete_for_org_member ON app_public.capture_sources FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
 -- Name: capture_takes delete_for_org_member; Type: POLICY; Schema: app_public; Owner: -
 --
 
 CREATE POLICY delete_for_org_member ON app_public.capture_takes FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: capture_track_versions delete_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY delete_for_org_member ON app_public.capture_track_versions FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: capture_tracks delete_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY delete_for_org_member ON app_public.capture_tracks FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
 
 
 --
@@ -9240,12 +10168,45 @@ CREATE POLICY delete_own_org ON app_public.tags FOR DELETE USING ((organization_
 
 
 --
+-- Name: capture_sources insert_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY insert_for_org_member ON app_public.capture_sources FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
+   FROM app_public.projects p
+  WHERE (p.organization_id = capture_sources.organization_id)))));
+
+
+--
 -- Name: capture_takes insert_for_org_member; Type: POLICY; Schema: app_public; Owner: -
 --
 
 CREATE POLICY insert_for_org_member ON app_public.capture_takes FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
    FROM app_public.projects p
   WHERE (p.organization_id = capture_takes.organization_id)))));
+
+
+--
+-- Name: capture_track_versions insert_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY insert_for_org_member ON app_public.capture_track_versions FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (track_id IN ( SELECT t.id
+   FROM app_public.capture_tracks t
+  WHERE ((t.organization_id = capture_track_versions.organization_id) AND (t.project_id = capture_track_versions.project_id)))) AND (media_id IN ( SELECT m.id
+   FROM app_public.medias m
+  WHERE (m.organization_id = capture_track_versions.organization_id)))));
+
+
+--
+-- Name: capture_tracks insert_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY insert_for_org_member ON app_public.capture_tracks FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
+   FROM app_public.projects p
+  WHERE (p.organization_id = capture_tracks.organization_id))) AND (take_id IN ( SELECT t.id
+   FROM app_public.capture_takes t
+  WHERE (t.project_id = capture_tracks.project_id))) AND (source_id IN ( SELECT s.id
+   FROM app_public.capture_sources s
+  WHERE (s.project_id = capture_tracks.project_id)))));
 
 
 --
@@ -9555,10 +10516,31 @@ CREATE POLICY select_for_guest_session ON app_public.screens FOR SELECT USING ((
 
 
 --
+-- Name: capture_sources select_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY select_for_org_member ON app_public.capture_sources FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
 -- Name: capture_takes select_for_org_member; Type: POLICY; Schema: app_public; Owner: -
 --
 
 CREATE POLICY select_for_org_member ON app_public.capture_takes FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: capture_track_versions select_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY select_for_org_member ON app_public.capture_track_versions FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: capture_tracks select_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY select_for_org_member ON app_public.capture_tracks FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
 
 
 --
@@ -9877,12 +10859,45 @@ CREATE POLICY select_self ON app_public.screen_guest_sessions FOR SELECT USING (
 ALTER TABLE app_public.tags ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: capture_sources update_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY update_for_org_member ON app_public.capture_sources FOR UPDATE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids))) WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
+   FROM app_public.projects p
+  WHERE (p.organization_id = capture_sources.organization_id)))));
+
+
+--
 -- Name: capture_takes update_for_org_member; Type: POLICY; Schema: app_public; Owner: -
 --
 
 CREATE POLICY update_for_org_member ON app_public.capture_takes FOR UPDATE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids))) WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
    FROM app_public.projects p
   WHERE (p.organization_id = capture_takes.organization_id)))));
+
+
+--
+-- Name: capture_track_versions update_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY update_for_org_member ON app_public.capture_track_versions FOR UPDATE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids))) WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (track_id IN ( SELECT t.id
+   FROM app_public.capture_tracks t
+  WHERE ((t.organization_id = capture_track_versions.organization_id) AND (t.project_id = capture_track_versions.project_id)))) AND (media_id IN ( SELECT m.id
+   FROM app_public.medias m
+  WHERE (m.organization_id = capture_track_versions.organization_id)))));
+
+
+--
+-- Name: capture_tracks update_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY update_for_org_member ON app_public.capture_tracks FOR UPDATE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids))) WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (project_id IN ( SELECT p.id
+   FROM app_public.projects p
+  WHERE (p.organization_id = capture_tracks.organization_id))) AND (take_id IN ( SELECT t.id
+   FROM app_public.capture_takes t
+  WHERE (t.project_id = capture_tracks.project_id))) AND (source_id IN ( SELECT s.id
+   FROM app_public.capture_sources s
+  WHERE (s.project_id = capture_tracks.project_id)))));
 
 
 --
@@ -10103,6 +11118,14 @@ GRANT ALL ON FUNCTION app_hidden.capture_window(project app_public.projects) TO 
 
 REVOKE ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text); Type: ACL; Schema: app_hidden; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -10441,6 +11464,20 @@ REVOKE ALL ON FUNCTION app_private.tg__timestamps() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION tg_capture_sources__sign_out_removed(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_capture_sources__sign_out_removed() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION tg_capture_tracks__delete_pieces(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_capture_tracks__delete_pieces() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION tg_categories__default_sort_order(); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -10605,6 +11642,52 @@ GRANT ALL ON FUNCTION app_public.apply_for_sponsorship(organization_id uuid, wee
 
 
 --
+-- Name: TABLE capture_sources; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_sources TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION capture_sources_last_seen_at(source app_public.capture_sources); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.capture_sources_last_seen_at(source app_public.capture_sources) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.capture_sources_last_seen_at(source app_public.capture_sources) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: TABLE capture_tracks; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_tracks TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION capture_sources_latest_track(source app_public.capture_sources); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.capture_sources_latest_track(source app_public.capture_sources) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.capture_sources_latest_track(source app_public.capture_sources) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION capture_tracks_bytes_to_upload(track app_public.capture_tracks); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public.capture_tracks) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public.capture_tracks) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION capture_tracks_upload_status(track app_public.capture_tracks); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.capture_tracks_upload_status(track app_public.capture_tracks) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.capture_tracks_upload_status(track app_public.capture_tracks) TO theopenpresenter_alt4_visitor;
+
+
+--
 -- Name: FUNCTION change_password(old_password text, new_password text); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -10618,6 +11701,14 @@ GRANT ALL ON FUNCTION app_public.change_password(old_password text, new_password
 
 REVOKE ALL ON FUNCTION app_public.confirm_account_deletion(token text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.confirm_account_deletion(token text) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION create_capture_invite(project_id uuid); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.create_capture_invite(project_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.create_capture_invite(project_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11000,6 +12091,14 @@ GRANT ALL ON FUNCTION app_public.projects_auto_capture_stops_at(project app_publ
 
 
 --
+-- Name: FUNCTION projects_cameras(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.projects_cameras(project app_public.projects) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.projects_cameras(project app_public.projects) TO theopenpresenter_alt4_visitor;
+
+
+--
 -- Name: FUNCTION projects_current_capture_take(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -11021,6 +12120,14 @@ GRANT ALL ON FUNCTION app_public.projects_planned_capture_takes(project app_publ
 
 REVOKE ALL ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION register_capture_camera(project_id uuid, device_key text, label text); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11165,11 +12272,27 @@ GRANT ALL ON FUNCTION app_public.release_screen_control(screen_id uuid) TO theop
 
 
 --
+-- Name: FUNCTION remove_capture_source(source_id uuid); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.remove_capture_source(source_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.remove_capture_source(source_id uuid) TO theopenpresenter_alt4_visitor;
+
+
+--
 -- Name: FUNCTION remove_from_organization(organization_id uuid, user_id uuid); Type: ACL; Schema: app_public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION app_public.remove_from_organization(organization_id uuid, user_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.remove_from_organization(organization_id uuid, user_id uuid) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION rename_capture_source(source_id uuid, label text); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11376,6 +12499,14 @@ GRANT ALL ON FUNCTION app_public.screen_by_code(p_code text) TO theopenpresenter
 
 REVOKE ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: FUNCTION set_capture_source_enabled(source_id uuid, is_enabled boolean); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11610,6 +12741,13 @@ GRANT ALL ON FUNCTION public.uuid_v7_to_timestamptz(uuid) TO theopenpresenter_al
 --
 
 GRANT SELECT ON TABLE app_public.organization_memberships TO theopenpresenter_alt4_visitor;
+
+
+--
+-- Name: TABLE capture_track_versions; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_track_versions TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12043,5 +13181,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict DyyO80TYLuSQVSTRsjXiqF5WKiqD8uIg3jzWFRvzF9QcEvCLZsZyqHRc4syPIZO
+\unrestrict MSRjpJyPwGlM1o6InrecQnq0TZexOB60R2WwMfgtL23D6kStrTFPtvNm3vRg3ah
 

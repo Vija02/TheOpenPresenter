@@ -21,3 +21,4 @@
 0 * * * * categories__auto_create_projects
 * * * * * categories__auto_present
 * * * * * capture_takes__schedule
+* * * * * capture_tracks__sweep

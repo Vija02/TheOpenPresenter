@@ -18,6 +18,7 @@
     "dev": "tsup src/index.ts --format esm,cjs --experimental-dts --watch"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.717.0",
     "@hocuspocus/provider": "4.4.0",
     "@repo/graphql": "*",
     "@repo/lib": "*",
