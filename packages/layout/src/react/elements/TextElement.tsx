@@ -6,7 +6,13 @@ import {
   useSyncExternalStore,
 } from "react";
 
-import { StageMetrics, rectToPx, toPx } from "../../geometry/scale";
+import {
+  StageMetrics,
+  rectToPx,
+  scaleStageMetrics,
+  textRenderScale,
+  toPx,
+} from "../../geometry/scale";
 import {
   SpanRoleStyle,
   TextHighlight,
@@ -166,9 +172,15 @@ export type TextElementViewProps = {
 
 export const TextElementView = ({
   element,
-  metrics,
+  metrics: stageMetrics,
   placement = "rect",
 }: TextElementViewProps) => {
+  // Everything below works at the scaled size; the frame shrinks it back.
+  const scale = textRenderScale(stageMetrics);
+  const metrics = useMemo(
+    () => scaleStageMetrics(stageMetrics, scale),
+    [stageMetrics, scale],
+  );
   // Pixels are needed for the fit measurement only, never for placement.
   const box = rectToPx(element.rect, metrics);
   const { style, spans, spanRoles } = element;
@@ -323,10 +335,20 @@ export const TextElementView = ({
       </div>
     );
 
-  return (
+  const frame = (
     <div
       style={{
-        ...placementToCss(placement, element.rect, element.rotation),
+        ...(scale === 1
+          ? placementToCss(placement, element.rect, element.rotation)
+          : {
+              position: "absolute",
+              left: 0,
+              top: 0,
+              width: `${scale * 100}%`,
+              height: `${scale * 100}%`,
+              transform: `scale(${1 / scale})`,
+              transformOrigin: "0 0",
+            }),
         display: "flex",
         flexDirection: "column",
         isolation: "isolate",
@@ -336,7 +358,12 @@ export const TextElementView = ({
         fontSize,
       }}
     >
-      <FillLayer fill={element.fill} width={box.width} elementId={element.id} />
+      <FillLayer
+        fill={element.fill}
+        // On-screen width, so previews don't fetch large images
+        width={rectToPx(element.rect, stageMetrics).width}
+        elementId={element.id}
+      />
 
       {highlight ? (
         // Bars in their own layer, so they never cover the line above
@@ -349,6 +376,13 @@ export const TextElementView = ({
       ) : (
         renderBody(false)
       )}
+    </div>
+  );
+
+  if (scale === 1) return frame;
+  return (
+    <div style={placementToCss(placement, element.rect, element.rotation)}>
+      {frame}
     </div>
   );
 };

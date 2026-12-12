@@ -3,6 +3,9 @@
 
 .lay--stage {
   position: relative;
+  /* Stops mobile Safari enlarging text in landscape */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   overflow: hidden;
   user-select: none;
 }

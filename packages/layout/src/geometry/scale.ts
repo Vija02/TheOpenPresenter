@@ -92,3 +92,30 @@ export const pxToRect = (box: PixelBox, metrics: StageMetrics): Rect => ({
   w: metrics.boxWidth === 0 ? 0 : (box.width / metrics.boxWidth) * 100,
   h: metrics.boxHeight === 0 ? 0 : (box.height / metrics.boxHeight) * 100,
 });
+
+/**
+ * Small stages lay text out at this width and scale it down, since browsers
+ * clamp tiny font sizes (Android WebView floors at 8px) and the text overflows.
+ */
+const TEXT_REFERENCE_WIDTH = 1920;
+
+export const textRenderScale = (metrics: StageMetrics): number =>
+  metrics.boxWidth > 0 && metrics.boxWidth < TEXT_REFERENCE_WIDTH
+    ? TEXT_REFERENCE_WIDTH / metrics.boxWidth
+    : 1;
+
+export const scaleStageMetrics = (
+  metrics: StageMetrics,
+  k: number,
+): StageMetrics =>
+  k === 1
+    ? metrics
+    : {
+        containerWidth: metrics.containerWidth * k,
+        containerHeight: metrics.containerHeight * k,
+        boxWidth: metrics.boxWidth * k,
+        boxHeight: metrics.boxHeight * k,
+        offsetX: metrics.offsetX * k,
+        offsetY: metrics.offsetY * k,
+        unit: metrics.unit * k,
+      };
