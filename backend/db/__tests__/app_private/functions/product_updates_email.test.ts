@@ -22,7 +22,9 @@ const broadcast = async (client: PoolClient) => {
     JSON.stringify({
       campaign: "app_launch",
       subject: "Our app is here",
-      template: "app_launch.mjml",
+      // A committed template, so the test doesn't depend on unreleased campaign content
+      template: "welcome.mjml",
+      variables: { lowPressureText: "", openLink: "https://example.com" },
       perSecond: 1,
     }),
   ]);
@@ -49,7 +51,8 @@ describe("product update emails", () => {
         JSON.stringify({
           campaign: "app_launch",
           subject: "Our app is here",
-          template: "app_launch.mjml",
+          template: "welcome.mjml",
+          variables: { lowPressureText: "", openLink: "https://example.com" },
           perSecond: 1,
         }),
       ]);
@@ -90,7 +93,7 @@ describe("product update emails", () => {
       expect(message.headers["List-Unsubscribe"]).toContain(
         "category=product_updates",
       );
-      expect(message.html).toContain("apps.apple.com");
+      expect(message.html).toContain("https://example.com");
 
       // Running the same campaign again sends nothing new
       clearEmails();
