@@ -105,3 +105,31 @@
 .rt--capture-stop-form {
   @apply flex flex-col gap-3;
 }
+
+.rt--capture-camera {
+  @apply flex min-w-0 items-center gap-2.5;
+}
+
+.rt--capture-camera-icon {
+  @apply size-5 shrink-0 text-secondary;
+}
+
+.rt--capture-add {
+  @apply flex flex-col gap-3;
+}
+
+.rt--capture-qr {
+  @apply mx-auto w-full max-w-[220px] rounded-sm bg-white p-2;
+}
+
+.rt--capture-connect-option {
+  @apply flex w-full cursor-pointer items-center gap-2 rounded-sm border border-stroke p-3 text-left hover:bg-surface-primary-hover;
+}
+
+.rt--capture-connect-phone {
+  @apply flex flex-col gap-3 rounded-sm border border-stroke p-3;
+}
+
+.rt--capture-connect-icon {
+  @apply size-5 shrink-0 text-secondary;
+}

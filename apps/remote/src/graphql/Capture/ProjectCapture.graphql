@@ -21,6 +21,26 @@ query ProjectCapture($projectId: UUID!) {
         ...CaptureTake
       }
     }
+    cameras {
+      nodes {
+        ...CaptureCamera
+      }
+    }
+  }
+}
+
+fragment CaptureCamera on CaptureSource {
+  id
+  label
+  isEnabled
+  createdAt
+  lastSeenAt
+  latestTrack {
+    id
+    takeId
+    endedAt
+    uploadStatus
+    bytesToUpload
   }
 }
 

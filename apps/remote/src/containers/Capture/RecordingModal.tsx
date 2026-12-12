@@ -7,7 +7,6 @@ import {
   useStopCaptureMutation,
   useUnscheduleCaptureMutation,
 } from "@repo/graphql";
-import { extractError } from "@repo/lib";
 import { usePluginMetaData } from "@repo/shared";
 import {
   Alert,
@@ -27,35 +26,25 @@ import {
   PopoverMenuItem,
   PopoverTrigger,
   TimeInput,
+  useNow,
   useOverlayToggle,
 } from "@repo/ui";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useState } from "react";
 import { MdAdd, MdClose } from "react-icons/md";
-import { toast } from "react-toastify";
 import { useSearch } from "wouter";
 
 import { useCapture } from "../../contexts/capture";
+import { Cameras } from "./Cameras";
+import { useAction } from "./actions";
 import "./index.css";
 import { type CaptureTakeRow, takeEnd } from "./useProjectCapture";
-
-const useNow = (intervalMs = 1000) => {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-};
-
-const errorMessage = (err: unknown) =>
-  extractError(err as Error)?.message ?? "Something went wrong";
 
 const formatDuration = (ms: number, withSeconds = false) => {
   const total = Math.max(0, Math.floor(ms / 1000));
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;
-  if (h > 0) return m ? `${h} h ${m} min` : `${h} h`;
+  if (h > 0) return m > 0 ? `${h} h ${m} min` : `${h} h`;
   if (m > 0) return withSeconds ? `${m} min ${s} s` : `${m} min`;
   return withSeconds ? `${s} s` : "Under a minute";
 };
@@ -130,6 +119,7 @@ const RecordingModal = () => {
             )}
             <RecordCard />
             <Scheduled />
+            <Cameras />
             <PastRecordings takes={takes} />
           </div>
         </DialogBody>
@@ -144,35 +134,6 @@ const RecordingModal = () => {
 };
 
 export default RecordingModal;
-
-const useAction = () => {
-  const refetch = useCapture((s) => s.refetch);
-  const [busy, setBusy] = useState<string | null>(null);
-  const run = async (kind: string, fn: () => Promise<unknown>) => {
-    setBusy(kind);
-    try {
-      await fn();
-      refetch();
-    } catch (err) {
-      // Show why, in place of the client's general "unable to complete"
-      toast.dismiss("graphQLError");
-      toast.error(errorMessage(err));
-    } finally {
-      setBusy(null);
-    }
-  };
-  const link = (label: string, onClick: () => void) => (
-    <button
-      type="button"
-      className="rt--capture-link"
-      disabled={!!busy}
-      onClick={onClick}
-    >
-      {label}
-    </button>
-  );
-  return { busy, run, link };
-};
 
 /** Hidden while recording: Stop is on its row */
 const RecordCard = () => {
@@ -282,7 +243,7 @@ const RunningRow = ({ take }: { take: CaptureTakeRow }) => {
                     description="Pick when it stops"
                     onClick={() => setCustom(true)}
                   />
-                  {stopsAt && !scheduled.length && (
+                  {stopsAt && scheduled.length === 0 && (
                     <PopoverMenuItem
                       label="Keep going"
                       description="Until someone presses Stop"
@@ -645,7 +606,7 @@ const RecordingHelp = () => {
   return (
     <HelpSheet
       title="Recording"
-      description="A recording saves what this project shows as it happens: each slide, song and output, in order. You can play it back later to see exactly what was on screen and when. There's no sound or video."
+      description="A recording saves what this project shows as it happens: each slide, song and output, in order. You can play it back later to see exactly what was on screen and when. Add cameras to record video and sound along with it."
       iconOnly
       data-testid="capture-help"
     >
@@ -675,11 +636,11 @@ const RecordingHelp = () => {
         Each project in it then records on its own.
       </HelpTopic>
       <HelpTopic title="When does it start and stop?">
-        It starts {lead ? `${formatMinutes(lead)} before` : "at"} the project's
-        time, and stops {trail ? `${formatMinutes(trail)} after` : "when"} it
-        ends. The category sets these, and how long a service usually lasts (an
-        hour if it isn't set). Projects without a time aren't recorded on their
-        own.
+        It starts {lead > 0 ? `${formatMinutes(lead)} before` : "at"} the
+        project's time, and stops{" "}
+        {trail > 0 ? `${formatMinutes(trail)} after` : "when"} it ends. The
+        category sets these, and how long a service usually lasts (an hour if it
+        isn't set). Projects without a time aren't recorded on their own.
       </HelpTopic>
       <HelpTopic title="The service is running over">
         While it's recording, press Change to stop it later, at a time you
@@ -701,6 +662,26 @@ const RecordingHelp = () => {
       </HelpTopic>
       <HelpTopic title="What if this device goes offline?">
         Recording carries on. The server keeps it, not this device.
+      </HelpTopic>
+      <HelpTopic title="How do I record video?">
+        Press Connect next to Cameras. Use this computer, or scan the code with
+        a phone. It records whenever this project does, and its video plays next
+        to the screen when you watch.
+      </HelpTopic>
+      <HelpTopic title="What should the phone do while recording?">
+        Stay on the camera page with the screen on. A stand and a charger help:
+        an hour of video takes about 2 GB. Recordings are saved on the phone
+        first, so a weak connection only delays the upload.
+      </HelpTopic>
+      <HelpTopic title="The camera page won't use the camera">
+        Browsers only allow the camera on a secure (https) address. If this
+        project runs on a computer here, open it from the cloud and connect the
+        phone there instead.
+      </HelpTopic>
+      <HelpTopic title="How do I stop a camera recording?">
+        Turn it off, here or on the camera page. Turn it on again whenever you
+        like. To stop using it altogether, choose Disconnect from its ⋮ menu;
+        what it uploaded is kept. To use it again, press Connect.
       </HelpTopic>
     </HelpSheet>
   );

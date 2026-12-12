@@ -1,4 +1,5 @@
 import {
+  CaptureCameraFragment,
   CaptureTakeFragment,
   ProjectCaptureQuery,
   useProjectCaptureQuery,
@@ -8,6 +9,7 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 
 type Project = NonNullable<ProjectCaptureQuery["project"]>;
 export type CaptureTakeRow = CaptureTakeFragment;
+export type CaptureCameraRow = CaptureCameraFragment;
 
 export const takeEnd = (take: CaptureTakeRow) =>
   take.stoppedAt ?? take.stopsAt ?? null;
@@ -22,6 +24,7 @@ export const isRecording = (take: CaptureTakeRow, now: number) => {
 
 export type ProjectCapture = {
   takes: CaptureTakeRow[];
+  cameras: CaptureCameraRow[];
   scheduled: CaptureTakeRow[];
   autoSkipped: boolean;
   auto: { startsAt: string; stopsAt: string } | null;
@@ -57,7 +60,7 @@ export const useProjectCapture = (
 
   // Changes can come in bursts; one fetch per burst is enough
   useEffect(() => {
-    if (!updates) return;
+    if (updates == null || updates === 0) return;
     const timer = setTimeout(refetch, 400);
     return () => clearTimeout(timer);
   }, [updates, refetch]);
@@ -89,6 +92,7 @@ export const useProjectCapture = (
 
   return {
     takes,
+    cameras: project?.cameras.nodes ?? [],
     scheduled: project?.plannedCaptureTakes.nodes ?? [],
     autoSkipped: !!project?.autoCaptureSkipped,
     auto:

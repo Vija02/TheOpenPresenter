@@ -62,3 +62,37 @@ mutation SkipAutoCapture($projectId: UUID!, $skip: Boolean!) {
     clientMutationId
   }
 }
+
+mutation CreateCaptureInvite($projectId: UUID!) {
+  createCaptureInvite(input: { projectId: $projectId }) {
+    string
+  }
+}
+
+mutation RenameCaptureSource($sourceId: UUID!, $label: String!) {
+  renameCaptureSource(input: { sourceId: $sourceId, label: $label }) {
+    captureSource {
+      id
+      label
+    }
+  }
+}
+
+mutation RemoveCaptureSource($sourceId: UUID!) {
+  removeCaptureSource(input: { sourceId: $sourceId }) {
+    captureSource {
+      id
+    }
+  }
+}
+
+mutation SetCaptureSourceEnabled($sourceId: UUID!, $isEnabled: Boolean!) {
+  setCaptureSourceEnabled(
+    input: { sourceId: $sourceId, isEnabled: $isEnabled }
+  ) {
+    captureSource {
+      id
+      isEnabled
+    }
+  }
+}
