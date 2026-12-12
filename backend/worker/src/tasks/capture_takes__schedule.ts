@@ -1,6 +1,25 @@
 import { Task } from "graphile-worker";
 
+/** Someone may press Record and forget it: it stops by itself after this */
+const MAX_OPEN_HOURS = 12;
+
 const task: Task = async (_payload, { withPgClient, logger }) => {
+  const { rowCount: capped } = await withPgClient((client) =>
+    client.query(
+      `update app_public.capture_takes t
+          set stopped_at = t.started_at + make_interval(hours => $1)
+        where t.stops_at is null and t.stopped_at is null
+          and t.cancelled_at is null
+          and t.started_at < now() - make_interval(hours => $1)`,
+      [MAX_OPEN_HOURS],
+    ),
+  );
+  if (capped) {
+    logger.info(
+      `capture_takes__schedule: stopped ${capped} recordings after ${MAX_OPEN_HOURS} hours`,
+    );
+  }
+
   const started = await withPgClient(async (client) => {
     const { rows } = await client.query<{ id: string }>(
       `select p.id

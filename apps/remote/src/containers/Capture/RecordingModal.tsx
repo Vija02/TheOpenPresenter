@@ -200,7 +200,7 @@ const RunningRow = ({ take }: { take: CaptureTakeRow }) => {
             <span>
               {stopsAt
                 ? `Stops at ${formatWhen(stopsAt, now)}`
-                : "Until someone presses Stop"}
+                : "Until someone presses Stop, up to 12 hours"}
             </span>
             {
               <Popover>
@@ -246,7 +246,7 @@ const RunningRow = ({ take }: { take: CaptureTakeRow }) => {
                   {stopsAt && scheduled.length === 0 && (
                     <PopoverMenuItem
                       label="Keep going"
-                      description="Until someone presses Stop"
+                      description="Until someone presses Stop, up to 12 hours"
                       onClick={() => setStop(null)}
                     />
                   )}
@@ -659,6 +659,9 @@ const RecordingHelp = () => {
         That's fine. It keeps going until someone presses Stop, or until the
         next one you scheduled starts. The automatic one won't start a second
         recording.
+      </HelpTopic>
+      <HelpTopic title="What if nobody presses Stop?">
+        It stops by itself 12 hours after it started.
       </HelpTopic>
       <HelpTopic title="What if this device goes offline?">
         Recording carries on. The server keeps it, not this device.

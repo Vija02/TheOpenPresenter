@@ -307,3 +307,42 @@ describe("recording from the category", () => {
     expect(await takes(id)).toHaveLength(2);
   });
 });
+
+describe("a recording left running", () => {
+  /** Pressed Record this many hours ago, optionally with a stop time */
+  const pressedRecord = async (hoursAgo: number, stopsInHours?: number) => {
+    // Days away, so the category doesn't record it too
+    const { id } = await makeProject(5 * 24 * 60);
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, started_at, stops_at)
+       values ($1, $2, now() - make_interval(hours => $3),
+               now() + make_interval(hours => $4))`,
+      [orgId, id, hoursAgo, stopsInHours ?? null],
+    );
+    const [take] = await takes(id);
+    return take;
+  };
+
+  it("stops 12 hours after it started", async () => {
+    const take = await pressedRecord(13);
+    await run();
+    const [after] = await takes(take.project_id);
+    expect(after.stopped_at).toEqual(
+      new Date(take.started_at.getTime() + 12 * 60 * MINUTE),
+    );
+    expect(after.stopped_by).toBeNull();
+  });
+
+  it("carries on before then", async () => {
+    const take = await pressedRecord(11);
+    await run();
+    expect((await takes(take.project_id))[0].stopped_at).toBeNull();
+  });
+
+  it("leaves one with a stop time someone chose", async () => {
+    const take = await pressedRecord(13, 1);
+    await run();
+    expect((await takes(take.project_id))[0].stopped_at).toBeNull();
+  });
+});

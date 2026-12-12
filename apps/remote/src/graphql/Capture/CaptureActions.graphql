@@ -14,7 +14,7 @@ mutation StopCapture($takeId: UUID!) {
   }
 }
 
-# Without stopsAt, it records until someone presses Stop
+# Without stopsAt, it records until someone presses Stop, up to 12 hours
 mutation SetCaptureStop($takeId: UUID!, $stopsAt: Datetime) {
   setCaptureStop(input: { takeId: $takeId, stopsAt: $stopsAt }) {
     captureTake {
