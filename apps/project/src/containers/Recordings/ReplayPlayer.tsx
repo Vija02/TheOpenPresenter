@@ -14,8 +14,10 @@ import {
 } from "react-icons/md";
 import { PiPauseFill, PiPlayFill } from "react-icons/pi";
 
+import { VolumeControl } from "./VolumeControl";
 import { KINDS, formatDateTime, formatDuration } from "./format";
 import type { useReplay } from "./useReplay";
+import { useVolume } from "./useVolume";
 
 const SPEEDS = [1, 2, 4, 8, 16];
 
@@ -124,6 +126,19 @@ export const ReplayPlayer = ({
   canSkip?: boolean;
 }) => {
   const { frame, loaded, position, playing, error, send } = replay;
+  const sound = useVolume("replay");
+
+  useEffect(() => {
+    if (!loaded) return;
+    frame.current?.contentWindow?.postMessage(
+      {
+        type: "preview:setMuted",
+        muted: sound.level === 0,
+        volume: sound.level,
+      },
+      window.location.origin,
+    );
+  }, [frame, loaded, sound.level]);
   const container = useRef<HTMLDivElement>(null);
   const [speed, setSpeed] = useState(1);
   const [skipWanted, setSkipWanted] = useState(false);
@@ -376,41 +391,44 @@ export const ReplayPlayer = ({
         <span className="ml-3 hidden text-xs text-secondary tabular-nums sm:inline">
           {position !== null && formatDateTime(position)}
         </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          className="ml-auto"
-          title={copied ? "Link copied" : "Copy link to this moment"}
-          onClick={copyLink}
-        >
-          {copied ? (
-            <MdCheck className="size-5 text-green-600" />
-          ) : (
-            <MdLink className="size-5" />
-          )}
-        </Button>
-        <span ref={shortcutsButton} className="hidden md:inline-flex">
+        {/* Together, so they wrap as one */}
+        <div className="ml-auto flex items-center">
+          <VolumeControl name="Replay" volume={sound} />
           <Button
             size="icon"
             variant="ghost"
-            title="Keyboard shortcuts"
-            onClick={() => setShowShortcuts((shown) => !shown)}
+            title={copied ? "Link copied" : "Copy link to this moment"}
+            onClick={copyLink}
           >
-            <MdKeyboard className="size-5" />
+            {copied ? (
+              <MdCheck className="size-5 text-green-600" />
+            ) : (
+              <MdLink className="size-5" />
+            )}
           </Button>
-        </span>
-        <Button
-          size="icon"
-          variant="ghost"
-          title="Full screen (F)"
-          onClick={toggleFullscreen}
-        >
-          {fullscreen ? (
-            <MdFullscreenExit className="size-5" />
-          ) : (
-            <MdFullscreen className="size-5" />
-          )}
-        </Button>
+          <span ref={shortcutsButton} className="hidden md:inline-flex">
+            <Button
+              size="icon"
+              variant="ghost"
+              title="Keyboard shortcuts"
+              onClick={() => setShowShortcuts((shown) => !shown)}
+            >
+              <MdKeyboard className="size-5" />
+            </Button>
+          </span>
+          <Button
+            size="icon"
+            variant="ghost"
+            title="Full screen (F)"
+            onClick={toggleFullscreen}
+          >
+            {fullscreen ? (
+              <MdFullscreenExit className="size-5" />
+            ) : (
+              <MdFullscreen className="size-5" />
+            )}
+          </Button>
+        </div>
       </div>
       {showShortcuts && (
         <div

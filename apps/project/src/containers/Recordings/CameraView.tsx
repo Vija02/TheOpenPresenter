@@ -1,17 +1,13 @@
 import { useEffect, useRef, useState } from "react";
-import { MdVideocam, MdVolumeOff, MdVolumeUp } from "react-icons/md";
+import { MdVideocam } from "react-icons/md";
 
+import { VolumeControl } from "./VolumeControl";
 import type { Camera } from "./useRecordingCameras";
+import { useVolume } from "./useVolume";
 
 /** Further apart than this while playing, the video jumps to catch up */
 const DRIFT_S = 0.75;
 const LEAD_MS = 10_000;
-
-const VOLUME_KEY = "top-camera-volume";
-const savedVolume = () => {
-  const value = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
-  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
-};
 
 /** The camera, kept in step with the replay */
 export const CameraView = ({
@@ -26,8 +22,8 @@ export const CameraView = ({
   speed: number;
 }) => {
   const [cameraId, setCameraId] = useState<string | null>(null);
-  const [muted, setMuted] = useState(false);
-  const [volume, setVolume] = useState(savedVolume);
+  const sound = useVolume("camera");
+  const { setMuted } = sound;
   const video = useRef<HTMLVideoElement>(null);
 
   const camera = cameras.find((c) => c.id === cameraId) ?? cameras[0];
@@ -44,9 +40,8 @@ export const CameraView = ({
   const part = current ?? upcoming;
 
   useEffect(() => {
-    if (video.current) video.current.volume = volume;
-    localStorage.setItem(VOLUME_KEY, String(volume));
-  }, [volume, part]);
+    if (video.current) video.current.volume = sound.volume;
+  }, [sound.volume, part]);
 
   useEffect(() => {
     const el = video.current;
@@ -77,7 +72,7 @@ export const CameraView = ({
       if (!el.paused) el.pause();
       if (Math.abs(el.currentTime - expected) > 0.05) el.currentTime = expected;
     }
-  }, [part, current, position, playing, speed]);
+  }, [part, current, position, playing, speed, setMuted]);
 
   if (!camera) return null;
 
@@ -101,35 +96,12 @@ export const CameraView = ({
         ) : (
           <span className="truncate font-medium">{camera.label}</span>
         )}
-        <div className="group ml-auto flex items-center">
-          <input
-            type="range"
-            aria-label="Camera volume"
-            className="w-0 cursor-pointer opacity-0 accent-blue-500 transition-all duration-200 group-focus-within:mr-1 group-focus-within:w-24 group-focus-within:opacity-100 group-hover:mr-1 group-hover:w-24 group-hover:opacity-100"
-            min={0}
-            max={1}
-            step={0.05}
-            value={muted ? 0 : volume}
-            onChange={(e) => {
-              setVolume(Number(e.target.value));
-              setMuted(false);
-            }}
-          />
-          <button
-            type="button"
-            className="cursor-pointer p-1 text-secondary hover:text-primary"
-            title={muted ? "Turn sound on" : "Turn sound off"}
-            aria-label="Camera sound"
-            aria-pressed={!muted}
-            onClick={() => setMuted((m) => !m)}
-          >
-            {muted || volume === 0 ? (
-              <MdVolumeOff className="size-5" />
-            ) : (
-              <MdVolumeUp className="size-5" />
-            )}
-          </button>
-        </div>
+        <VolumeControl
+          name="Camera"
+          volume={sound}
+          opens="down"
+          className="ml-auto"
+        />
       </div>
       <div className="relative aspect-video w-full bg-black">
         {part ? (
@@ -137,7 +109,7 @@ export const CameraView = ({
             ref={video}
             key={part.url}
             src={part.url}
-            muted={muted}
+            muted={sound.muted}
             playsInline
             preload="auto"
             className="absolute inset-0 h-full w-full object-contain"
