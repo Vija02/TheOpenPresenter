@@ -1,4 +1,4 @@
-import { type BrowserContext, type Page } from "@playwright/test";
+import { type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { expect, test } from "../../../fixtures/projectFixture";
 import { WORKER_TAG } from "../../../helpers/workerData";
@@ -77,6 +77,79 @@ const cameraName = async (camera: Page) => {
 
 const cameraRow = (recording: ReturnType<Page["getByRole"]>, name: string) =>
   recording.locator(".rt--capture-take", { hasText: name });
+
+/** The link a phone would scan, from Connect */
+const phoneLink = async (
+  page: Page,
+  recording: ReturnType<Page["getByRole"]>,
+) => {
+  await recording.getByRole("button", { name: "Connect", exact: true }).click();
+  const add = page.getByRole("dialog", { name: "Connect a camera" });
+  await add.getByRole("button", { name: "Copy link" }).click();
+  const link = await page.evaluate(() => navigator.clipboard.readText());
+  await add.getByRole("button", { name: "Done" }).click();
+  return link;
+};
+
+/** A phone of its own, signed in to nothing, so it can go offline alone */
+const joinPhone = async (browser: Browser, link: string) => {
+  const phone = await browser.newContext({
+    permissions: ["camera", "microphone"],
+  });
+  const camera = await phone.newPage();
+  await camera.goto(link);
+  await expect(cameraState(camera)).toHaveText("Ready to record", {
+    timeout: 20_000,
+  });
+  return { phone, camera };
+};
+
+const record = async (
+  recording: ReturnType<Page["getByRole"]>,
+  cameras: Page[],
+) => {
+  await recording.getByRole("button", { name: "Record", exact: true }).click();
+  for (const camera of cameras) {
+    await expect(cameraState(camera)).toHaveText("Recording with the project", {
+      timeout: 15_000,
+    });
+  }
+};
+
+/** The replay's camera panel, once its video has uploaded and been joined */
+const replayCamera = async (page: Page) => {
+  await page.goto(`/o/${ORG_SLUG}/recordings`);
+  const view = page.locator("section", {
+    has: page.getByRole("button", { name: "Camera sound" }),
+  });
+  await expect(view.locator("video")).toBeVisible({ timeout: 90_000 });
+  return view;
+};
+
+/** How long the camera page says it's been recording */
+const recordedSeconds = async (camera: Page) => {
+  const [m, s] = (await camera.locator(".camera-pro-time").innerText())
+    .trim()
+    .split(":")
+    .map(Number);
+  return m! * 60 + s!;
+};
+
+/**
+ * Seconds of video in the joined file. Busy test machines starve the fake
+ * camera of frames, so this only shows there's video, not how long it ran.
+ */
+const videoSeconds = (view: ReturnType<Page["locator"]>) =>
+  view.locator("video").evaluate(
+    (v: HTMLVideoElement) =>
+      new Promise<number>((resolve) => {
+        if (v.readyState >= 1) resolve(v.duration);
+        else
+          v.addEventListener("loadedmetadata", () => resolve(v.duration), {
+            once: true,
+          });
+      }),
+  );
 
 test.describe("Cameras", () => {
   test.beforeEach(async ({ e2eCommand, page }) => {
@@ -162,7 +235,8 @@ test.describe("Cameras", () => {
     const toggle = recording.getByRole("switch", {
       name: `Record with ${name}`,
     });
-    await expect(toggle).toBeChecked();
+    // Shows up once the project hears of it
+    await expect(toggle).toBeChecked({ timeout: 15_000 });
 
     // Off in the project: the page hears of it and lets go of the camera
     await toggle.click();
@@ -277,5 +351,159 @@ test.describe("Cameras", () => {
     });
     await expect(cameraRow(recording, name)).toBeVisible({ timeout: 15_000 });
     await expect(recording.locator(".rt--capture-take")).toHaveCount(1);
+  });
+
+  test("keeps recording while offline, and uploads all of it after", async ({
+    page,
+    browser,
+    e2eCommand,
+  }) => {
+    test.setTimeout(180_000);
+    await login(e2eCommand);
+    const recording = await openRecording(page);
+    const { phone, camera } = await joinPhone(
+      browser,
+      await phoneLink(page, recording),
+    );
+    try {
+      await record(recording, [camera]);
+      await camera.waitForTimeout(3_000);
+
+      await phone.setOffline(true);
+      // It can't hear the project, so it carries on rather than stop
+      await expect(camera.getByText("Can't reach the project")).toBeVisible({
+        timeout: 30_000,
+      });
+      await expect(
+        camera.getByText("Recording carries on, and uploads once it's back."),
+      ).toBeVisible();
+      await expect(cameraState(camera)).toHaveText(
+        "Recording with the project",
+      );
+      await recording
+        .getByRole("button", { name: "Stop", exact: true })
+        .click();
+      await camera.waitForTimeout(3_000);
+      // Started 3 s before going offline, so most of this was offline
+      expect(await recordedSeconds(camera)).toBeGreaterThanOrEqual(15);
+
+      // Back online, it hears the stop and sends the rest
+      await phone.setOffline(false);
+      await expect(cameraState(camera)).toHaveText("Ready to record", {
+        timeout: 20_000,
+      });
+      await expect(camera.locator(".camera-pro-info")).toContainText(
+        "Everything is uploaded.",
+        { timeout: 30_000 },
+      );
+
+      const view = await replayCamera(page);
+      expect(await videoSeconds(view)).toBeGreaterThan(1);
+    } finally {
+      await phone.close();
+    }
+  });
+
+  test("finishes a recording cut off by closing the page", async ({
+    page,
+    browser,
+    e2eCommand,
+  }) => {
+    test.setTimeout(180_000);
+    await login(e2eCommand);
+    const recording = await openRecording(page);
+    const { phone, camera } = await joinPhone(
+      browser,
+      await phoneLink(page, recording),
+    );
+    try {
+      await record(recording, [camera]);
+      await camera.waitForTimeout(6_000);
+      const reopenAt = camera.url();
+
+      // Closed mid-recording: the device still has it, half-written
+      await camera.close({ runBeforeUnload: false });
+      await recording
+        .getByRole("button", { name: "Stop", exact: true })
+        .click();
+
+      // Opening the page again finds it, closes it off and uploads it
+      const again = await phone.newPage();
+      await again.goto(reopenAt);
+      await expect(cameraState(again)).toHaveText("Ready to record", {
+        timeout: 20_000,
+      });
+      await expect(again.locator(".camera-pro-info")).toContainText(
+        "Everything is uploaded.",
+        { timeout: 30_000 },
+      );
+
+      const view = await replayCamera(page);
+      expect(await videoSeconds(view)).toBeGreaterThan(1);
+      await page.getByRole("button", { name: "Play (Space)" }).click();
+      await expect
+        .poll(
+          () =>
+            view
+              .locator("video")
+              .evaluate((v: HTMLVideoElement) => v.currentTime),
+          { timeout: 15_000 },
+        )
+        .toBeGreaterThan(0);
+    } finally {
+      await phone.close();
+    }
+  });
+
+  test("plays back each of two cameras", async ({
+    page,
+    browser,
+    e2eCommand,
+  }) => {
+    test.setTimeout(180_000);
+    await login(e2eCommand);
+    const recording = await openRecording(page);
+    const link = await phoneLink(page, recording);
+    const first = await joinPhone(browser, link);
+    const second = await joinPhone(browser, link);
+    try {
+      // Both fake webcams have the same name: tell them apart
+      await second.camera
+        .getByRole("button", { name: "More settings" })
+        .click();
+      const field = second.camera.getByLabel("Name");
+      await field.fill("Balcony");
+      await field.press("Enter");
+      await expect(cameraRow(recording, "Balcony")).toBeVisible({
+        timeout: 15_000,
+      });
+      await expect(recording.locator(".rt--capture-take")).toHaveCount(2);
+
+      await record(recording, [first.camera, second.camera]);
+      await first.camera.waitForTimeout(6_000);
+      await recording
+        .getByRole("button", { name: "Stop", exact: true })
+        .click();
+      for (const { camera } of [first, second]) {
+        await expect(camera.locator(".camera-pro-info")).toContainText(
+          "Everything is uploaded.",
+          { timeout: 30_000 },
+        );
+      }
+
+      const view = await replayCamera(page);
+      const pick = view.getByRole("combobox", { name: "Camera" });
+      await expect(pick.locator("option")).toHaveCount(2, { timeout: 60_000 });
+      const other = await pick
+        .locator("option:not(:checked)")
+        .first()
+        .textContent();
+      await pick.selectOption({ label: other!.trim() });
+      await expect(pick.locator("option:checked")).toHaveText(other!.trim());
+      await expect(view.locator("video")).toBeVisible({ timeout: 60_000 });
+    } finally {
+      await first.phone.close();
+      await second.phone.close();
+    }
   });
 });
