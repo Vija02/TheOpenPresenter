@@ -1,10 +1,12 @@
 import { displayName } from "../displayName";
+import type { Monitor } from "../types";
 import {
   FULLSCREEN_MESSAGE,
+  FULLSCREEN_RESULT_MESSAGE,
+  type FullscreenResult,
   PRESENT_WINDOW_PREFIX,
   newWindowId,
 } from "./presentChannel";
-import type { Monitor } from "../types";
 
 /** Capability delegation: Chromium only, and not feature-detectable */
 export const supportsFullscreenHandoff = (): boolean => {
@@ -41,6 +43,8 @@ type WindowWithScreenDetails = Window & {
 };
 
 const CLOSED_POLL_MS = 1000;
+// Going fullscreen on another display can take a few seconds
+const FULLSCREEN_RESULT_TIMEOUT_MS = 8000;
 const PLAIN_WINDOW = { width: 1280, height: 720 };
 
 export const supportsWindowManagement = (): boolean =>
@@ -307,29 +311,58 @@ export function openWebWindow(url: string, rendererId: string): void {
   openPopup(url, rendererId, [`width=${width}`, `height=${height}`]);
 }
 
-/** Must run from a click, which is handed to the window */
+export type FullscreenOutcome = FullscreenResult & { delegated: boolean };
+
+/** Must run from a click, which is handed to the window. Null when there's no window to ask */
 export function requestWebFullscreen(
   rendererId: string,
   windowId?: string,
-): boolean {
+): Promise<FullscreenOutcome> | null {
   const popup = windowId
     ? popups.get(windowId)?.window
     : latestPopup(rendererId)?.[1];
-  if (!popup || popup.closed || !supportsFullscreenHandoff()) return false;
+  if (!popup || popup.closed || !supportsFullscreenHandoff()) return null;
+
+  const requestId = newWindowId();
+  let delegated = true;
+  const outcome = new Promise<FullscreenOutcome>((resolve) => {
+    const finish = (result: FullscreenResult) => {
+      clearTimeout(timer);
+      window.removeEventListener("message", onMessage);
+      resolve({ ...result, delegated });
+    };
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== popup) return;
+      if (event.data?.type !== FULLSCREEN_RESULT_MESSAGE) return;
+      if (event.data.requestId !== requestId) return;
+      finish(
+        event.data.ok
+          ? { ok: true }
+          : { ok: false, reason: String(event.data.reason) },
+      );
+    };
+    window.addEventListener("message", onMessage);
+    const timer = setTimeout(
+      () => finish({ ok: false, reason: "no_response" }),
+      FULLSCREEN_RESULT_TIMEOUT_MS,
+    );
+  });
+
+  const message = { type: FULLSCREEN_MESSAGE, requestId };
   try {
     popup.postMessage(
-      { type: FULLSCREEN_MESSAGE },
+      message,
       // `delegate` isn't in the DOM typings yet
       {
         targetOrigin: window.location.origin,
         delegate: "fullscreen",
       } as WindowPostMessageOptions,
     );
-    return true;
   } catch {
-    popup.postMessage({ type: FULLSCREEN_MESSAGE }, window.location.origin);
-    return true;
+    delegated = false;
+    popup.postMessage(message, window.location.origin);
   }
+  return outcome;
 }
 
 export const hasWebWindow = (
