@@ -2,6 +2,7 @@ import installAi from "./installAi";
 import installAnalyticsProxy from "./installAnalyticsProxy";
 import installAutoLogin from "./installAutoLogin";
 import installCSRFProtection from "./installCSRFProtection";
+import installCapture from "./installCapture";
 import installCastReceiver from "./installCastReceiver";
 import installClientPluginStatic from "./installClientPluginStatic";
 import installCloudConnection from "./installCloudConnection";
@@ -49,6 +50,7 @@ export {
   installAnalyticsProxy,
   installAutoLogin,
   installCSRFProtection,
+  installCapture,
   installClientPluginStatic,
   installCloudConnection,
   installCloudSyncLive,

@@ -1,5 +1,6 @@
 export * from "./appData";
 export * from "./browserSupport";
+export * from "./captureProtocol";
 export * from "./categorySchedule";
 export * from "./clientPluginNaming";
 export * from "./constants";
