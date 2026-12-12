@@ -125,7 +125,7 @@ export const RecordingsPage = ({ orgSlug }: { orgSlug: string }) => {
   }, [recordingId, oldLink, sessions, setParams]);
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:h-[calc(100dvh-8rem)] lg:min-h-[560px] lg:grid-cols-[300px_minmax(0,1fr)_320px]">
+    <div className="grid grid-cols-[minmax(0,1fr)] gap-3 lg:min-h-0 lg:flex-1 lg:grid-cols-[300px_minmax(0,1fr)_320px]">
       <SessionList
         sessions={sessions}
         error={error}
