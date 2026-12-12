@@ -12,6 +12,7 @@ import {
   PopoverMenuItem,
   PopoverTrigger,
   cn,
+  useNow,
 } from "@repo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -61,15 +62,6 @@ const createWorker = () => new CaptureWorker();
 
 const errorMessage = (err: unknown) =>
   (err as Error)?.message ?? "Something went wrong";
-
-const useNow = (intervalMs = 1000) => {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), intervalMs);
-    return () => clearInterval(timer);
-  }, [intervalMs]);
-  return now;
-};
 
 const formatWhen = (iso: string) => {
   const at = new Date(iso);
