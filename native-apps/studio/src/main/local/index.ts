@@ -13,6 +13,7 @@ import {
   getSettings,
   updateSettings,
 } from "../settings/store";
+import { captureEvent } from "../shell/analytics";
 import { logShell } from "../shell/log";
 import { refreshSetupBar, setSetupBarRule } from "../shell/setupBar";
 import { switchServer } from "../shell/switch";
@@ -86,6 +87,7 @@ function updateBar(): void {
 }
 
 let wasReady = false;
+let lastPhase: string | null = null;
 localSetup.on("state", (state) => {
   broadcast("local-setup:state", state);
   // Worth seeing again once it is ready, or if it went wrong.
@@ -96,9 +98,22 @@ localSetup.on("state", (state) => {
   if (state.phase === "failed") {
     logShell("error", "[local-setup] failed:", state.message);
   }
+  if (state.phase !== lastPhase) {
+    lastPhase = state.phase;
+    captureEvent("studio_local_setup_phase", {
+      phase: state.phase,
+      ...(state.phase === "failed" && { message: state.message }),
+    });
+  }
 });
 
 firstSync.on("state", (state: FirstSyncState) => {
+  if (state.phase === "done") {
+    captureEvent("studio_first_sync_done", {
+      failed: state.failed,
+      organizations: state.names.length,
+    });
+  }
   if (state.phase === "done") dismissed = false;
   updateBar();
 });

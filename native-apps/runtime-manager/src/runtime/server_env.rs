@@ -123,6 +123,7 @@ impl ServerEnv<'_> {
         // the manager never reports. Opt out with `ANALYTICS_KEY=` in .env.
         if let Some(key) = option_env!("TOP_ANALYTICS_KEY").filter(|k| !k.is_empty()) {
             set("ANALYTICS_KEY", key.into());
+            set("ANALYTICS_REPLAY", "1".into());
             set("DEPLOYMENT_ENV", "studio-local".into());
         }
 

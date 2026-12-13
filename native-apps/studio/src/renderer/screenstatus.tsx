@@ -2,6 +2,9 @@ import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
 import "./App.css";
+import { initAnalytics } from "./shared/analytics";
+
+void initAnalytics({ record: false });
 
 /** Shown on a virtual screen while it waits for its server. */
 const read = () => decodeURIComponent(window.location.hash.slice(1));

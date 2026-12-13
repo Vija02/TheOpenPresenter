@@ -14,6 +14,12 @@ import {
   resolveRootUrl,
   resolveRuntimeSource,
 } from "./settings/store";
+import {
+  captureEvent,
+  captureRuntimeLog,
+  refreshAnalyticsIdentity,
+  setupAnalytics,
+} from "./shell/analytics";
 import { setupCrashReporting } from "./shell/crashes";
 import { reportDiagnosis } from "./shell/diagnostics";
 import { logShell } from "./shell/log";
@@ -110,6 +116,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     app.setAppUserModelId(APP_ID);
+    setupAnalytics(isInstallingUpdate);
 
     // No main window yet: it is created when there is a server to show it.
     // Creating it here left a hidden window alive for the whole session, so
@@ -131,8 +138,16 @@ if (!gotLock) {
     screen.on("display-removed", onDisplaysChanged);
     screen.on("display-metrics-changed", onDisplaysChanged);
 
+    const firstLaunch = !getSettings().mode;
     try {
       const destination = await startupRoute();
+      captureEvent("studio_launched", {
+        destination,
+        first_launch: firstLaunch,
+        auto_start_runtime: getSettings().autoStartRuntime ?? null,
+        remote_access: getSettings().remoteAccess ?? null,
+      });
+      void refreshAnalyticsIdentity();
       logShell(
         "info",
         `[startup] app ${app.getVersion()}, electron ${process.versions.electron}, ${process.platform}-${process.arch}, root ${runtimeRoot()}`,
@@ -397,13 +412,17 @@ function forwardRuntimeEvents(): void {
   runtime.on("warning", (payload) => send("runtime:warning", payload));
   runtime.on("ready", (payload) => {
     send("runtime:ready", payload);
+    captureEvent("studio_runtime_ready", { version: payload?.version ?? null });
     logShell(
       "info",
       `[runtime] ready: ${payload?.version ?? "unknown version"}`,
     );
   });
   // Nothing in the UI shows these. Kept on the channel for debugging.
-  runtime.on("log", (payload) => send("runtime:log", payload));
+  runtime.on("log", (payload) => {
+    send("runtime:log", payload);
+    captureRuntimeLog(String(payload));
+  });
 
   // Where the local server was last seen
   let serverUrl: string | null = null;
@@ -422,6 +441,7 @@ function forwardRuntimeEvents(): void {
     // "Switch to Local" depends on there being a local server.
     refreshMenu();
     logShell("info", `[runtime] listening at ${payload.url}`);
+    captureEvent("studio_local_server_started");
     // Deliberately no navigation: `runtime:start` hands the window over once
     // it has the final URL, and doing it here too raced that onto a stale URL.
   });
@@ -439,6 +459,12 @@ function forwardRuntimeEvents(): void {
       "error",
       `[runtime] exited (code ${payload?.code ?? "?"}, signal ${payload?.signal ?? "?"}${reverted})`,
     );
+    captureEvent("studio_runtime_exited", {
+      code: payload?.code ?? null,
+      signal: payload?.signal ?? null,
+      restarting: !!payload?.restarting,
+      reverted_to: payload?.reverted_to ?? null,
+    });
     void reportDiagnosis(
       `runtime_exit: code=${payload?.code ?? "?"} signal=${payload?.signal ?? "?"}`,
       String(payload?.detail ?? ""),
@@ -448,6 +474,7 @@ function forwardRuntimeEvents(): void {
     "runtime-restarted",
     (payload: { url: string; port: number; version: string }) => {
       logShell("info", `[runtime] restarted at ${payload.url}`);
+      captureEvent("studio_runtime_restarted", { version: payload.version });
       const previous = crashedUrl ?? payload.url;
       crashedUrl = null;
       serverUrl = payload.url;
@@ -493,6 +520,7 @@ function forwardRuntimeEvents(): void {
 
   runtime.on("runtime-restart-failed", ({ message }: { message: string }) => {
     logShell("error", `[runtime] restart failed: ${message}`);
+    captureEvent("studio_runtime_restart_failed", { message });
     giveUp();
   });
 
@@ -503,6 +531,7 @@ function forwardRuntimeEvents(): void {
       `[runtime-manager] exited (code ${code}${respawning ? ", respawning" : ""})`,
       detail ?? "",
     );
+    captureEvent("studio_runtime_manager_exited", { code, respawning });
     void reportDiagnosis(`manager_exit: code=${code}`, detail ?? "");
     if (respawning && url) managerLostUrl = url;
   });

@@ -7,6 +7,7 @@ import {
   normalizeHost,
   resolveRootUrl,
 } from "../settings/store";
+import { captureEvent, refreshAnalyticsIdentity } from "../shell/analytics";
 import { openExternalSafely } from "../shell/external";
 import { backToShellUI, refetchServerWindows } from "../shell/windows";
 import { registerAccountsIPC, rememberAccount } from "./accounts";
@@ -66,6 +67,7 @@ export function registerCloudIPC(): void {
 
   ipcMain.handle("host:logout", async () => {
     await logout(resolveRootUrl(runtime.url));
+    void refreshAnalyticsIdentity();
     backToShellUI();
   });
 
@@ -102,16 +104,23 @@ export function registerCloudIPC(): void {
           .then(() => {
             activeLogin = null;
             rememberAccount(url);
+            captureEvent("studio_signed_in", {
+              cloud: url === DEFAULT_CLOUD_URL,
+              register: !!args.register,
+            });
+            void refreshAnalyticsIdentity(url);
             event.sender.send("auth:completed", { rootUrl: url });
           })
           .catch((err: Error) => {
             activeLogin = null;
+            captureEvent("studio_sign_in_failed", { message: err.message });
             event.sender.send("auth:failed", { message: err.message });
           });
 
         return { authUrl: handle.authUrl, supported: true as const };
       } catch (err) {
         if (err instanceof BrowserLoginUnavailable) {
+          captureEvent("studio_browser_sign_in_unavailable");
           // Older or Redis-less servers cannot do the handoff.
           return { supported: false as const, reason: err.message };
         }

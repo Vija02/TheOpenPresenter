@@ -9,7 +9,16 @@ import { runtimeRoot } from "../settings/paths";
 
 const MAX_BYTES = 256 * 1024;
 
-type Level = "debug" | "info" | "warn" | "error";
+export type LogLevel = "debug" | "info" | "warn" | "error";
+type Level = LogLevel;
+
+type LogSink = (level: LogLevel, message: string) => void;
+let sink: LogSink | null = null;
+
+/** Also send each line elsewhere (analytics). Set once, by main. */
+export function setLogSink(next: LogSink | null): void {
+  sink = next;
+}
 
 export function shellLogPath(): string {
   return join(runtimeRoot(), "logs", "electron.log");
@@ -26,6 +35,12 @@ export function logShell(level: Level, ...parts: unknown[]): void {
       part instanceof Error ? (part.stack ?? part.message) : String(part),
     )
     .join(" ");
+
+  try {
+    sink?.(level, message);
+  } catch {
+    // Same as the file: logging must never throw.
+  }
 
   try {
     const dir = join(runtimeRoot(), "logs");
