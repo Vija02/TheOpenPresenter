@@ -4,6 +4,7 @@ import { cpus } from "os";
 import { join } from "path";
 
 import { runtimeRoot } from "../settings/paths";
+import { captureEvent } from "./analytics";
 import { logShell } from "./log";
 
 /** Reporting a crash to the cloud. */
@@ -82,6 +83,7 @@ export async function reportDiagnosis(
     return false;
   }
   lastReported.set(reason, now);
+  captureEvent("studio_problem_reported", { reason });
 
   try {
     const logs = collectLogs();

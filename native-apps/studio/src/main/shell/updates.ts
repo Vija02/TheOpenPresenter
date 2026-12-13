@@ -5,6 +5,7 @@ import pkg from "electron-updater";
 import { type ProgressEvent, runtime } from "../runtime/client";
 import { helper } from "../runtime/helper";
 import { DEFAULT_CHANNEL, getSettings } from "../settings/store";
+import { captureEvent, flushAnalyticsWithin } from "./analytics";
 import { logShell, shellLogger } from "./log";
 import { closeUpdateWindow, openUpdateWindow } from "./windows";
 
@@ -79,6 +80,7 @@ export function setupUpdates(): void {
   autoUpdater.on("update-not-available", () => setState({ status: "idle" }));
   autoUpdater.on("update-available", (info: UpdateInfo) => {
     offered = info.version;
+    captureEvent("studio_update_available", { to_version: info.version });
     setState({ status: "available", version: info.version });
   });
   autoUpdater.on("download-progress", (progress) =>
@@ -88,11 +90,16 @@ export function setupUpdates(): void {
       percent: Math.round(progress.percent),
     }),
   );
-  autoUpdater.on("update-downloaded", (info: UpdateInfo) =>
-    setState({ status: "ready", version: info.version }),
-  );
+  autoUpdater.on("update-downloaded", (info: UpdateInfo) => {
+    captureEvent("studio_update_downloaded", { to_version: info.version });
+    setState({ status: "ready", version: info.version });
+  });
   autoUpdater.on("error", (err) => {
     logShell("error", "[updates]", err);
+    captureEvent("studio_update_error", {
+      message: err?.message ?? String(err),
+      status: state.status,
+    });
     // Being offline is the common case here, not a fault worth shouting about.
     setState({
       status: "error",
@@ -164,6 +171,8 @@ export async function installUpdate(): Promise<void> {
   if (!appReady && !runtimeReady) return;
 
   if (appReady) {
+    captureEvent("studio_update_installing", { to_version: offered });
+    await flushAnalyticsWithin(2000);
     await shutdownForInstall();
     autoUpdater.quitAndInstall();
     return;

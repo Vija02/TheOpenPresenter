@@ -13,6 +13,7 @@ import {
   resolveRootUrl,
   updateSettings,
 } from "../settings/store";
+import { captureEvent } from "./analytics";
 import { refreshMenu } from "./menu";
 import { localPageFor } from "./samePage";
 import { refreshSetupBar } from "./setupBar";
@@ -64,6 +65,10 @@ export async function switchServer(
   }
 
   updateSettings(patch);
+  captureEvent("studio_mode_switched", {
+    from: before.mode ?? "unset",
+    to: mode,
+  });
   void import("../join").then(({ stopWaiting, syncTunnel }) => {
     stopWaiting();
     return syncTunnel();

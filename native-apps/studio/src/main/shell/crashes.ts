@@ -1,5 +1,6 @@
 import { app } from "electron";
 
+import { captureEvent, captureException } from "./analytics";
 import { reportDiagnosis } from "./diagnostics";
 import { logShell } from "./log";
 
@@ -23,14 +24,22 @@ export function setupCrashReporting(): void {
 
   process.on("uncaughtException", (err) => {
     report("uncaught_exception", describe(err));
+    captureException(err, { kind: "uncaught_exception" });
   });
 
   process.on("unhandledRejection", (reason) => {
     report("unhandled_rejection", describe(reason));
+    captureException(reason, { kind: "unhandled_rejection" });
   });
 
   app.on("render-process-gone", (_event, contents, details) => {
     if (details.reason === "clean-exit") return;
+    captureEvent("studio_render_process_gone", {
+      reason: details.reason,
+      exit_code: details.exitCode,
+      // Origin and path only: query strings can carry tokens.
+      url: safeUrl(contents.getURL()),
+    });
     report(
       `render_process_gone: ${details.reason}`,
       `exitCode=${details.exitCode} url=${contents.getURL()}`,
@@ -39,9 +48,26 @@ export function setupCrashReporting(): void {
 
   app.on("child-process-gone", (_event, details) => {
     if (details.reason === "clean-exit") return;
+    captureEvent("studio_child_process_gone", {
+      type: details.type,
+      reason: details.reason,
+      exit_code: details.exitCode,
+      name: details.name ?? null,
+    });
     report(
       `child_process_gone: ${details.type} ${details.reason}`,
       `exitCode=${details.exitCode} name=${details.name ?? ""} service=${details.serviceName ?? ""}`,
     );
   });
+}
+
+function safeUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === "file:")
+      return "file://" + parsed.pathname.split("/").pop();
+    return parsed.origin + parsed.pathname;
+  } catch {
+    return "";
+  }
 }
