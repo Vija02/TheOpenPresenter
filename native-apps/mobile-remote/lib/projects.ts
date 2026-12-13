@@ -19,6 +19,7 @@ export type Category = CategorySchedule & {
   id: string;
   name: string;
   isDefault: boolean;
+  showInFilter: boolean;
   templateProjectId: string | null;
 };
 
@@ -51,6 +52,7 @@ const PROJECTS_QUERY = /* GraphQL */ `
           id
           name
           isDefault
+          showInFilter
           recurrence
           recurrenceAnchor
           startTime

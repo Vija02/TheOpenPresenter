@@ -129,12 +129,19 @@ export default function Projects() {
       : "Other";
     return [
       { id: ALL_CATEGORIES, name: "All" },
-      ...categories.map((c) => ({ id: c.id, name: c.name })),
+      ...categories
+        // Hidden ones still show while selected
+        .filter(
+          (c) =>
+            c.showInFilter ||
+            (storedFilter?.orgSlug === orgSlug && c.id === storedFilter.value),
+        )
+        .map((c) => ({ id: c.id, name: c.name })),
       ...(hasUncategorized
         ? [{ id: UNCATEGORIZED, name: uncategorizedLabel }]
         : []),
     ];
-  }, [categories, hasUncategorized]);
+  }, [categories, hasUncategorized, storedFilter, orgSlug]);
 
   // A remembered category that's since been deleted falls back to All
   const filter =
@@ -260,7 +267,7 @@ export default function Projects() {
           }
           ListHeaderComponent={
             <View style={styles.listHeader}>
-              {filterOptions.length ? (
+              {filterOptions.length > 1 ? (
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
