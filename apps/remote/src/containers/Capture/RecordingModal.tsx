@@ -21,6 +21,7 @@ import {
   DialogTitle,
   HelpSheet,
   HelpTopic,
+  Link,
   Popover,
   PopoverContent,
   PopoverMenuItem,
@@ -253,14 +254,14 @@ const RunningRow = ({ take }: { take: CaptureTakeRow }) => {
                 </PopoverContent>
               </Popover>
             }
-            <a
+            <Link
+              variant="unstyled"
               className="rt--capture-link"
               href={appLink("/recordings", { recording: take.id })}
-              target="_blank"
-              rel="noreferrer"
+              isExternal
             >
               Watch
-            </a>
+            </Link>
           </p>
         </div>
       </div>
@@ -612,26 +613,26 @@ const RecordingHelp = () => {
     >
       <HelpTopic title="Where do I watch it?">
         Press Watch here, or open{" "}
-        <a
+        <Link
+          variant="unstyled"
           className="rt--capture-link"
           href={appLink("/recordings")}
-          target="_blank"
-          rel="noreferrer"
+          isExternal
         >
           Recordings
-        </a>
+        </Link>
         . You can watch one while it's still recording.
       </HelpTopic>
       <HelpTopic title="How do I record every service?">
         In{" "}
-        <a
+        <Link
+          variant="unstyled"
           className="rt--capture-link"
           href={appLink("/settings/categories")}
-          target="_blank"
-          rel="noreferrer"
+          isExternal
         >
           category settings
-        </a>
+        </Link>
         , open a category's Automation tab and turn on Record automatically.
         Each project in it then records on its own.
       </HelpTopic>
@@ -707,16 +708,15 @@ const PastRecordings = ({ takes }: { takes: CaptureTakeRow[] }) => {
     <section className="rt--capture-section">
       <div className="rt--capture-section-header">
         <h3>Past recordings</h3>
-        <Button
-          asChild
-          variant="ghost"
-          size="xs"
-          className="rt--capture-header-button"
-        >
-          <a href={appLink("/recordings")} target="_blank" rel="noreferrer">
+        <Link variant="unstyled" href={appLink("/recordings")} isExternal>
+          <Button
+            variant="ghost"
+            size="xs"
+            className="rt--capture-header-button"
+          >
             See all
-          </a>
-        </Button>
+          </Button>
+        </Link>
       </div>
       {past.length === 0 ? (
         <p className="text-sm text-secondary">
@@ -739,14 +739,14 @@ const PastRecordings = ({ takes }: { takes: CaptureTakeRow[] }) => {
                     )}
                   </p>
                 </div>
-                <a
+                <Link
+                  variant="unstyled"
                   className="rt--capture-link text-sm"
                   href={appLink("/recordings", { recording: take.id })}
-                  target="_blank"
-                  rel="noreferrer"
+                  isExternal
                 >
                   Watch
-                </a>
+                </Link>
               </li>
             );
           })}
