@@ -6,10 +6,22 @@ import { contextBridge, ipcRenderer, webUtils } from "electron";
  * shell-agnostic: the web code branches on capability, not on which shell it
  * is running inside.
  */
+type AppInfo = { version: string; deviceId: string; mode: string };
+
+/** For the web app's analytics. Null if main is not answering. */
+function appInfo(): AppInfo | null {
+  try {
+    return (ipcRenderer.sendSync("analytics:app-info") as AppInfo) ?? null;
+  } catch {
+    return null;
+  }
+}
+
 const api = {
   isDesktop: true,
   shell: "electron" as const,
   platform: process.platform,
+  appInfo: appInfo(),
 
   invoke: (channel: string, args?: unknown): Promise<unknown> =>
     ipcRenderer.invoke(channel, args),

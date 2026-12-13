@@ -34,6 +34,28 @@ const nativeAppProperties = () => {
   };
 };
 
+// Exposed by the Studio desktop app's preload
+const desktopAppProperties = () => {
+  const desktop = (
+    window as {
+      theOpenPresenterDesktop?: {
+        shell?: string;
+        platform?: string;
+        appInfo?: { version?: string; deviceId?: string; mode?: string } | null;
+      };
+    }
+  ).theOpenPresenterDesktop;
+  if (!desktop) return {};
+  return {
+    desktop_app: true,
+    desktop_shell: desktop.shell,
+    desktop_platform: desktop.platform,
+    studio_version: desktop.appInfo?.version,
+    studio_device_id: desktop.appInfo?.deviceId,
+    studio_mode: desktop.appInfo?.mode,
+  };
+};
+
 // Only true once PostHog has actually been initialised
 let isAnalyticsEnabled = false;
 
@@ -74,6 +96,7 @@ export const initAnalytics = ({ surface, env }: InitAnalyticsOptions) => {
           surface,
           deployment_env: env,
           ...nativeAppProperties(),
+          ...desktopAppProperties(),
         },
       };
     },
