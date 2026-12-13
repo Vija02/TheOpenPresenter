@@ -69,10 +69,15 @@ export const ActivityPanel = ({
   }, [rows, position]);
 
   useEffect(() => {
-    if (!follow || current < 0) return;
-    list.current
-      ?.querySelector(`[data-index="${current}"]`)
-      ?.scrollIntoView({ block: "nearest" });
+    if (!follow || current < 0 || !list.current) return;
+    const box = list.current;
+    const row = box.querySelector<HTMLElement>(`[data-index="${current}"]`);
+    if (!row) return;
+    const top =
+      row.getBoundingClientRect().top - box.getBoundingClientRect().top;
+    if (top < 0) box.scrollTop += top;
+    else if (top + row.offsetHeight > box.clientHeight)
+      box.scrollTop += top + row.offsetHeight - box.clientHeight;
   }, [current, follow]);
 
   return (
