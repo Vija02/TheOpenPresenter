@@ -520,7 +520,9 @@ test.describe("Layout editor", () => {
         return {
           boxWidth: +box.width.toFixed(1),
           boxHeight: +box.height.toFixed(1),
-          contentWidth: +el.getBoundingClientRect().width.toFixed(1),
+          // Layout px like the computed padding; small stages are drawn scaled
+          // down, so on-screen widths would shrink the inset by that scale.
+          contentWidth: +parseFloat(getComputedStyle(el).width).toFixed(1),
         };
       });
 
