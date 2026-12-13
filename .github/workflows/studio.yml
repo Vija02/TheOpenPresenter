@@ -120,7 +120,7 @@ jobs:
         shell: bash
         run: |
           yarn install --immutable
-          npx turbo build --filter=@repo/ui
+          yarn turbo build --filter=@repo/ui
 
       - name: Install shell dependencies
         working-directory: native-apps/studio
@@ -323,7 +323,7 @@ jobs:
         run: |
           corepack enable
           yarn install --immutable
-          npx turbo build --filter=@repo/ui
+          yarn turbo build --filter=@repo/ui
 
       - name: Install and build the shell
         working-directory: native-apps/studio
