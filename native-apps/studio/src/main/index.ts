@@ -14,6 +14,11 @@ import {
   resolveRootUrl,
   resolveRuntimeSource,
 } from "./settings/store";
+import {
+  captureEvent,
+  refreshAnalyticsIdentity,
+  setupAnalytics,
+} from "./shell/analytics";
 import { setupCrashReporting } from "./shell/crashes";
 import { reportDiagnosis } from "./shell/diagnostics";
 import { logShell } from "./shell/log";
@@ -110,6 +115,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     app.setAppUserModelId(APP_ID);
+    setupAnalytics(isInstallingUpdate);
 
     // No main window yet: it is created when there is a server to show it.
     // Creating it here left a hidden window alive for the whole session, so
@@ -131,8 +137,16 @@ if (!gotLock) {
     screen.on("display-removed", onDisplaysChanged);
     screen.on("display-metrics-changed", onDisplaysChanged);
 
+    const firstLaunch = !getSettings().mode;
     try {
       const destination = await startupRoute();
+      captureEvent("studio_launched", {
+        destination,
+        first_launch: firstLaunch,
+        auto_start_runtime: getSettings().autoStartRuntime ?? null,
+        remote_access: getSettings().remoteAccess ?? null,
+      });
+      void refreshAnalyticsIdentity();
       logShell(
         "info",
         `[startup] app ${app.getVersion()}, electron ${process.versions.electron}, ${process.platform}-${process.arch}, root ${runtimeRoot()}`,
