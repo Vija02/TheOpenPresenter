@@ -25,6 +25,7 @@ Android and iOS app for controlling presentations from a phone. It's a native sh
    - Links back to the dashboard (`/o/...`) return to the native list.
    - `/login` means the session ended, so the app goes to sign-in.
    - Links to other sites open in the system browser.
+   - New-tab links to our own server (eg. Watch a recording) open over the remote in `app/page.tsx`, which shares its sign-in. Links there to other sites go to the browser.
    - Android back closes things in the remote first, then leaves.
    - Keeps the screen on while open (toggle in Settings).
    - Sets `window.__TOP_NATIVE_APP__ = { platform, version }` so the web can adapt later.

@@ -73,6 +73,7 @@ export default function RootLayout() {
             <Stack.Screen name="projects" options={{ animation: "fade" }} />
             <Stack.Screen name="server" options={{ presentation: "modal" }} />
             <Stack.Screen name="settings" options={{ presentation: "modal" }} />
+            <Stack.Screen name="page" options={{ presentation: "modal" }} />
             <Stack.Screen name="auth" options={{ animation: "none" }} />
           </Stack>
         </SafeAreaProvider>

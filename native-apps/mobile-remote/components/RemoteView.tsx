@@ -58,6 +58,7 @@ import {
 import { getServerUrl, isDefaultServer } from "../lib/server";
 import { clearSession, restoreSession } from "../lib/session";
 import { colors } from "../lib/theme";
+import { USER_AGENT_SUFFIX, openPage } from "../lib/webPage";
 import {
   hideExternalDisplay,
   showOnExternalDisplay,
@@ -68,8 +69,6 @@ import { Button } from "./ui";
 
 const KEEP_AWAKE_TAG = "remote";
 const TV_KEEP_AWAKE_TAG = "tv";
-
-const USER_AGENT_SUFFIX = `TheOpenPresenterMobile/${Constants.expoConfig?.version ?? "1"}`;
 
 const DIRECT_HEAD_START_MS = 1500;
 const HEALTH_EVERY_MS = 4000;
@@ -740,11 +739,10 @@ function RemoteFrame({
         onShouldStartLoadWithRequest={onShouldStartLoadWithRequest}
         onNavigationStateChange={onNavigationStateChange}
         onOpenWindow={(e) => {
-          if (visibleRef.current && !interceptUrl(e.nativeEvent.targetUrl)) {
-            WebBrowser.openBrowserAsync(e.nativeEvent.targetUrl).catch(
-              () => {},
-            );
-          }
+          const url = e.nativeEvent.targetUrl;
+          if (!visibleRef.current) return;
+          if (/^https?:/i.test(url)) openPage(url, slot.origin);
+          else interceptUrl(url);
         }}
         onMessage={(e) => {
           try {
