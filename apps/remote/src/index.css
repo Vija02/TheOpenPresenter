@@ -39,6 +39,20 @@ html {
   cursor: ew-resize;
 }
 
+/* A 6px strip is too thin to grab with a finger */
+@media (pointer: coarse) {
+  .react-resizable-handle {
+    width: 16px;
+    touch-action: none;
+  }
+  .react-resizable-handle-e {
+    right: -8px;
+  }
+  .react-resizable-handle-w {
+    left: -8px;
+  }
+}
+
 .content-hidden {
   display: none;
 }
