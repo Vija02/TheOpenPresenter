@@ -30,7 +30,11 @@ const QUEUE_SQL = (schema: string) => `
   where run_at <= now() and attempts < max_attempts
   group by task_identifier`;
 
-const setupMeter = (connectionString: string | undefined, schema: string) => {
+const setupMeter = (
+  connectionString: string | undefined,
+  schema: string,
+  concurrency: number,
+) => {
   const provider = new MeterProvider({
     resource: new Resource({
       [ATTR_SERVICE_NAME]:
@@ -63,6 +67,13 @@ const setupMeter = (connectionString: string | undefined, schema: string) => {
     description: "How long the oldest waiting job has been waiting",
     unit: "s",
   });
+  meter
+    .createObservableGauge("worker.concurrency", {
+      description: "How many jobs this worker runs at once",
+    })
+    .addCallback((result) => result.observe(concurrency));
+
+  const seenTasks = new Set<string>();
   meter.addBatchObservableCallback(
     async (result) => {
       try {
@@ -72,11 +83,14 @@ const setupMeter = (connectionString: string | undefined, schema: string) => {
           running: number;
           oldest_wait: number;
         }>(QUEUE_SQL(schema));
-        for (const row of rows) {
-          const attrs = { task_identifier: row.task_identifier };
-          result.observe(waiting, row.waiting, attrs);
-          result.observe(running, row.running, attrs);
-          result.observe(oldestWait, row.oldest_wait, attrs);
+        const byTask = new Map(rows.map((row) => [row.task_identifier, row]));
+        for (const task of byTask.keys()) seenTasks.add(task);
+        for (const task of seenTasks) {
+          const row = byTask.get(task);
+          const attrs = { task_identifier: task };
+          result.observe(waiting, row?.waiting ?? 0, attrs);
+          result.observe(running, row?.running ?? 0, attrs);
+          result.observe(oldestWait, row?.oldest_wait ?? 0, attrs);
         }
       } catch {
         // Skip this sample
@@ -109,6 +123,7 @@ export const MetricsPlugin: GraphileConfig.Plugin = {
         const { wait, duration } = setupMeter(
           ctx.resolvedPreset.worker.connectionString,
           ctx.escapedWorkerSchema,
+          ctx.resolvedPreset.worker.concurrentJobs ?? 1,
         );
         const startedAt = new Map<string, number>();
 
