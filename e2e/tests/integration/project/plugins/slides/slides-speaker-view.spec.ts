@@ -143,7 +143,7 @@ test.describe("Slides speaker view", () => {
     await expect(page.getByText("Start of slides")).toBeHidden();
 
     // Navigate with the Next preview thumbnail.
-    await page.getByText("Next").click();
+    await page.getByTestId("speaker-next-box").click();
     await expect(page.getByText("3 / 3")).toBeVisible();
     await expect(page.getByText("Custom notes three")).toBeVisible();
 
