@@ -8,8 +8,9 @@ import {
   Slide,
   SlideGrid,
 } from "@repo/ui";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FaArrowLeft, FaArrowRight, FaPlus } from "react-icons/fa";
+import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
 import { MdCoPresent } from "react-icons/md";
 import { VscEdit, VscSettingsGear } from "react-icons/vsc";
 
@@ -67,6 +68,13 @@ const SlidesRemote = () => {
   const [isSpeakerViewOpen, setIsSpeakerViewOpen] = useState(false);
 
   const showLanding = !hasSlides && !isAnyImportFetching;
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  const scrollUntilRef = useRef(0);
+  const navigate = (keyType: "PREV" | "NEXT") => {
+    scrollUntilRef.current = Date.now() + 2000;
+    pluginApi.renderer.triggerKeyPress(keyType, sceneId);
+  };
 
   return (
     <>
@@ -112,9 +120,7 @@ const SlidesRemote = () => {
                 <Button
                   size="xs"
                   variant="pill"
-                  onClick={() => {
-                    pluginApi.renderer.triggerKeyPress("PREV", sceneId);
-                  }}
+                  onClick={() => navigate("PREV")}
                 >
                   <FaArrowLeft />
                   Left
@@ -122,9 +128,7 @@ const SlidesRemote = () => {
                 <Button
                   size="xs"
                   variant="pill"
-                  onClick={() => {
-                    pluginApi.renderer.triggerKeyPress("NEXT", sceneId);
-                  }}
+                  onClick={() => navigate("NEXT")}
                 >
                   <FaArrowRight /> Right
                 </Button>
@@ -132,14 +136,25 @@ const SlidesRemote = () => {
             </div>
           }
           body={
-            <div className="p-3 flex-1 min-w-0">
+            <div className="p-3 flex-1 min-w-0 self-start min-h-full flex flex-col">
               <DriveVideoAccess />
-              <SlideGrid pluginAPI={pluginApi}>
-                <RemoteHandler
-                  onCustomSlideEdit={setEditorTarget}
-                  onCollectFromOthers={() => setIsUploadLinksOpen(true)}
-                />
-              </SlideGrid>
+              <div
+                ref={gridRef}
+                className="[&_[aria-current=true]]:scroll-my-3 pointer-coarse:[&_[aria-current=true]]:scroll-mb-24"
+              >
+                <SlideGrid pluginAPI={pluginApi}>
+                  <RemoteHandler
+                    gridRef={gridRef}
+                    scrollUntilRef={scrollUntilRef}
+                    onCustomSlideEdit={setEditorTarget}
+                    onCollectFromOthers={() => setIsUploadLinksOpen(true)}
+                  />
+                </SlideGrid>
+              </div>
+              <TouchNav
+                onPrev={() => navigate("PREV")}
+                onNext={() => navigate("NEXT")}
+              />
             </div>
           }
         />
@@ -167,14 +182,49 @@ const SlidesRemote = () => {
   );
 };
 
+// Floating prev/next for touch devices
+const TouchNav = ({
+  onPrev,
+  onNext,
+}: {
+  onPrev: () => void;
+  onNext: () => void;
+}) => (
+  <div className="pointer-events-none sticky bottom-[max(1rem,env(safe-area-inset-bottom))] z-10 mt-auto hidden justify-end pt-4 pointer-coarse:flex">
+    <div className="pointer-events-auto flex items-center gap-2 rounded-full bg-surface-primary/85 p-1 shadow-[0_8px_30px_rgb(0_0_0/0.18)] ring-1 ring-black/5 backdrop-blur-md select-none">
+      <button
+        type="button"
+        aria-label="Previous slide"
+        onClick={onPrev}
+        className="flex size-14 items-center justify-center rounded-full text-secondary transition active:scale-90 active:bg-surface-tertiary"
+      >
+        <LuChevronLeft className="size-7" />
+      </button>
+      <button
+        type="button"
+        aria-label="Next slide"
+        onClick={onNext}
+        className="flex h-14 min-w-[110px] items-center justify-center gap-1 rounded-full bg-fill-default pl-6 pr-4 text-base font-semibold text-fill-default-fg shadow-sm transition active:scale-95 active:bg-fill-default-hover"
+      >
+        Next
+        <LuChevronRight className="size-6" />
+      </button>
+    </div>
+  </div>
+);
+
 type RemoteHandlerProps = {
   onCustomSlideEdit: (target: EditorTarget) => void;
   onCollectFromOthers: () => void;
+  gridRef: React.RefObject<HTMLDivElement | null>;
+  scrollUntilRef: React.RefObject<number>;
 };
 
 const RemoteHandler = ({
   onCustomSlideEdit,
   onCollectFromOthers,
+  gridRef,
+  scrollUntilRef,
 }: RemoteHandlerProps) => {
   const pluginApi = usePluginAPI();
 
@@ -236,6 +286,32 @@ const RemoteHandler = ({
 
     return baseIndex;
   }, [shouldAutoPlay, calculatedAutoplaySlideIndex, baseIndex]);
+
+  // On open, centre the active slide.
+  // The grid resizes after measuring, so follow it briefly
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return;
+    const scroll = () =>
+      grid
+        .querySelector('[aria-current="true"]')
+        ?.scrollIntoView({ block: "center", behavior: "instant" });
+    const observer = new ResizeObserver(scroll);
+    observer.observe(grid);
+    const timeout = setTimeout(() => observer.disconnect(), 500);
+    return () => {
+      clearTimeout(timeout);
+      observer.disconnect();
+    };
+  }, [gridRef]);
+
+  // After a nav button press, bring the new slide into view if needed
+  useEffect(() => {
+    if (Date.now() > scrollUntilRef.current) return;
+    gridRef.current
+      ?.querySelector('[aria-current="true"]')
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [activeIndex, gridRef, scrollUntilRef]);
 
   const activeClickCount =
     shouldAutoPlay && calculatedAutoplayClickCount !== null
