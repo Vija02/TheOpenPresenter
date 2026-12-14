@@ -2,9 +2,14 @@
 module.exports = {
   // Generated during builds (prebuild, and the Rust library for iOS). Without
   // git, as on EAS, these would otherwise change the fingerprint there only.
+  // The folders too: EAS has them when it fingerprints, CI doesn't.
+  // eas.json holds no native config (the only env is for development).
   ignorePaths: [
+    "ios",
     "ios/**/*",
+    "android",
     "android/**/*",
+    "eas.json",
     "modules/top-iroh/ios/TopIrohFFI.xcframework/**/*",
   ],
   // Rust changes need a new build, so must change the OTA runtime version
