@@ -52,9 +52,18 @@ test.describe("Create screen via UI", () => {
 
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
 
-    await expect(dialog).toBeHidden();
+    // Lands on the new screen with setup open, and the setup flag is cleared
+    await expect(page).toHaveURL(
+      new RegExp(`/o/${ORG_SLUG}/screens/${SCREEN_SLUG}/admin$`),
+    );
+    const setupDialog = page.getByRole("dialog");
+    await expect(
+      setupDialog.getByRole("heading", { name: `Set up ${SCREEN_NAME}` }),
+    ).toBeVisible();
 
-    // New screen shows up in the list and links to its admin page.
+    // The screen also shows up in the list, linking to its admin page
+    await setupDialog.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("link", { name: "Back to virtual screens" }).click();
     const screenLink = page.getByRole("link", {
       name: new RegExp(SCREEN_NAME),
     });
@@ -62,12 +71,6 @@ test.describe("Create screen via UI", () => {
     await expect(screenLink).toHaveAttribute(
       "href",
       `/o/${ORG_SLUG}/screens/${SCREEN_SLUG}/admin`,
-    );
-
-    // Follow through to the admin page so we also confirm the row is readable
-    await screenLink.click();
-    await expect(page).toHaveURL(
-      new RegExp(`/o/${ORG_SLUG}/screens/${SCREEN_SLUG}/admin`),
     );
   });
 
@@ -95,15 +98,12 @@ test.describe("Create screen via UI", () => {
       .fill(derivedName);
 
     await dialog.getByRole("button", { name: "Create", exact: true }).click();
-    await expect(dialog).toBeHidden();
 
-    const screenLink = page.getByRole("link", {
-      name: new RegExp(derivedName),
-    });
-    await expect(screenLink).toBeVisible();
-    await expect(screenLink).toHaveAttribute(
-      "href",
-      `/o/${ORG_SLUG}/screens/${expectedSlug}/admin`,
+    await expect(page).toHaveURL(
+      new RegExp(`/o/${ORG_SLUG}/screens/${expectedSlug}/admin$`),
     );
+    await expect(
+      page.getByRole("heading", { name: `Set up ${derivedName}` }),
+    ).toBeVisible();
   });
 });
