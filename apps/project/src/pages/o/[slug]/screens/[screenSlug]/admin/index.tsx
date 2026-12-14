@@ -25,11 +25,17 @@ import {
 } from "@repo/graphql";
 import { globalState } from "@repo/lib";
 import { Button, Link, OverlayToggle, PopConfirm } from "@repo/ui";
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { VscArrowLeft, VscRocket, VscTrash } from "react-icons/vsc";
 import { toast } from "react-toastify";
 import { UseQueryResponse } from "urql";
-import { Redirect, Link as WouterLink, useLocation, useParams } from "wouter";
+import {
+  Redirect,
+  Link as WouterLink,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "wouter";
 
 type ScreenAdminPatch = IdlePatch & GuestAccessPatch;
 
@@ -99,6 +105,17 @@ const ScreenAdminInner = ({
   const [{ data }, refetch] = query;
   const projects = data?.organizationBySlug?.projects.nodes ?? [];
   const [, setLocation] = useLocation();
+
+  // Set right after creating a screen. Drop it so a refresh doesn't reopen.
+  const [searchParams] = useSearchParams();
+  const [openSetupOnLoad] = useState(() => searchParams.get("setup") === "1");
+  useEffect(() => {
+    if (openSetupOnLoad) {
+      setLocation(`/o/${orgSlug}/screens/${screenSlug}/admin`, {
+        replace: true,
+      });
+    }
+  }, [openSetupOnLoad, orgSlug, screenSlug, setLocation]);
 
   const [acSubResult] = useScreenActiveControllerUpdatedSubscription({
     variables: { screenId: screen.id },
@@ -199,6 +216,7 @@ const ScreenAdminInner = ({
         </div>
         <div className="flex items-center gap-2 shrink-0">
           <OverlayToggle
+            defaultOpen={openSetupOnLoad}
             toggler={({ onToggle }) => (
               <Button variant="default" size="sm" onClick={onToggle}>
                 <VscRocket />

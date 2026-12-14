@@ -41,6 +41,8 @@ export type OverlayTogglePropTypes = {
   isLazy?: boolean;
   /** If true, don't automatically reset on close */
   disableResetOnClose?: boolean;
+  /** Start with the overlay open */
+  defaultOpen?: boolean;
 };
 
 /** Pass state through context */
@@ -61,9 +63,10 @@ export const OverlayToggle = ({
   toggler,
   isLazy,
   disableResetOnClose,
+  defaultOpen,
   children,
 }: OverlayTogglePropTypes) => {
-  const { open, onToggle, onOpen, onClose } = useDisclosure();
+  const { open, onToggle, onOpen, onClose } = useDisclosure({ defaultOpen });
   const [key, setKey] = useState(0);
 
   const resetData = useCallback(() => {

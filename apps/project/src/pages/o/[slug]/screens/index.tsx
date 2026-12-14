@@ -22,7 +22,7 @@ import {
   PiUsers,
   PiUsersThree,
 } from "react-icons/pi";
-import { Link as WouterLink } from "wouter";
+import { Link as WouterLink, useLocation } from "wouter";
 
 const OrganizationScreensPage = () => {
   const orgSlug = useOrganizationSlug();
@@ -67,6 +67,8 @@ const NewScreenButton = ({
   label: string;
   size?: "sm" | "default";
 }) => {
+  const orgSlug = useOrganizationSlug();
+  const [, setLocation] = useLocation();
   if (!organizationId) return null;
   return (
     <OverlayToggle
@@ -77,7 +79,12 @@ const NewScreenButton = ({
         </Button>
       )}
     >
-      <CreateScreenModal organizationId={organizationId} />
+      <CreateScreenModal
+        organizationId={organizationId}
+        onCreated={(screen) =>
+          setLocation(`/o/${orgSlug}/screens/${screen.slug}/admin?setup=1`)
+        }
+      />
     </OverlayToggle>
   );
 };

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useCreateScreenMutation } from "@repo/graphql";
+import { ScreenFragment, useCreateScreenMutation } from "@repo/graphql";
 import { extractError, globalState } from "@repo/lib";
 import { captureEvent } from "@repo/observability/initAnalytics";
 import {
@@ -30,9 +30,13 @@ type FormInputs = z.infer<typeof formSchema>;
 
 export type CreateScreenModalPropTypes = {
   organizationId: string;
+  onCreated?: (screen: ScreenFragment) => void;
 };
 
-const CreateScreenModal = ({ organizationId }: CreateScreenModalPropTypes) => {
+const CreateScreenModal = ({
+  organizationId,
+  onCreated,
+}: CreateScreenModalPropTypes) => {
   const { isOpen, onToggle, resetData } = useOverlayToggle();
 
   const [, createScreen] = useCreateScreenMutation();
@@ -58,7 +62,7 @@ const CreateScreenModal = ({ organizationId }: CreateScreenModalPropTypes) => {
       const slug = slugify(rawSlug ? rawSlug : name, { lower: true });
 
       try {
-        await createScreen({
+        const result = await createScreen({
           organizationId,
           name,
           slug,
@@ -70,11 +74,13 @@ const CreateScreenModal = ({ organizationId }: CreateScreenModalPropTypes) => {
         toast.success("Virtual screen created");
         onToggle?.();
         resetData?.();
+        const created = result?.createScreen?.screen;
+        if (created) onCreated?.(created);
       } catch (e: any) {
         setError(e);
       }
     },
-    [createScreen, onToggle, organizationId, publish, resetData],
+    [createScreen, onCreated, onToggle, organizationId, publish, resetData],
   );
 
   return (
