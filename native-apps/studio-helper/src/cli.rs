@@ -14,6 +14,7 @@ pub enum Cli {
     AudioDevices,
     AudioRecord,
     AudioRecover,
+    AudioUpload(PathBuf),
     Help,
     Version,
 }
@@ -26,6 +27,8 @@ pub struct Options {
     pub device: Option<String>,
     pub channels: Option<String>,
     pub out: Option<PathBuf>,
+    pub server: Option<String>,
+    pub code: Option<String>,
     /// Seconds
     pub duration: Option<u64>,
 }
@@ -59,6 +62,8 @@ where
             Some(("--device", value)) => options.device = Some(value.into()),
             Some(("--channels", value)) => options.channels = Some(value.into()),
             Some(("--out", value)) => options.out = Some(PathBuf::from(value)),
+            Some(("--server", value)) => options.server = Some(value.into()),
+            Some(("--code", value)) => options.code = Some(value.into()),
             Some(("--duration", value)) => {
                 duration_given = true;
                 options.duration = value.parse().ok();
@@ -66,6 +71,8 @@ where
             _ if arg == "--device" => options.device = next(),
             _ if arg == "--channels" => options.channels = next(),
             _ if arg == "--out" => options.out = next().map(PathBuf::from),
+            _ if arg == "--server" => options.server = next(),
+            _ if arg == "--code" => options.code = next(),
             _ if arg == "--duration" => {
                 duration_given = true;
                 options.duration = next().and_then(|v| v.parse().ok());
@@ -85,7 +92,17 @@ where
         Some("grab-input") => Cli::GrabInput,
         Some("audio") => match positional.get(1).map(String::as_str) {
             Some("devices") | Some("list") => Cli::AudioDevices,
-            Some("record") if options.device.is_some() && !bad_duration => Cli::AudioRecord,
+            Some("record")
+                if options.device.is_some()
+                    && !bad_duration
+                    && options.server.is_some() == options.code.is_some() =>
+            {
+                Cli::AudioRecord
+            }
+            Some("upload") => match positional.get(2) {
+                Some(folder) => Cli::AudioUpload(folder.into()),
+                None => Cli::Help,
+            },
             Some("recover") => Cli::AudioRecover,
             _ => Cli::Help,
         },
@@ -137,6 +154,8 @@ SUBCOMMANDS:
                        Ctrl-C or Enter. Carries on if the device is
                        unplugged and comes back.
     audio recover      Finish recordings that a crash cut off.
+    audio upload <FOLDER>
+                       Carry on sending a recording that was cut off.
     grab-input         Grab the input device on fd 3 (Linux, used by the app).
 
 OPTIONS:
@@ -150,6 +169,9 @@ OPTIONS:
                        eg. \"1=Vocals,2-8,17+18=Main\". [default: all]
     --out <DIR>        Where recordings go. [default: ./recordings]
     --duration <SECS>  Stop by itself after this long.
+    --server <URL> --code <CODE>
+                       Also send it to a project that is recording. The code
+                       is what follows # in the project's camera link.
     --json             Machine-readable output.
     -h, --help         Print this help.
     -V, --version      Print the version.
@@ -198,8 +220,10 @@ mod tests {
         assert_eq!(parsed.cli, Cli::AudioRecord);
         assert_eq!(parsed.options.device.as_deref(), Some("XR18"));
         assert_eq!(parsed.options.channels.as_deref(), Some("1=Vox,2"));
-        let args = ["audio", "record", "--device", "XR18", "--duration", "1h"];
-        assert_eq!(parse_args(&args, true).cli, Cli::Help);
+        for (flag, value) in [("--duration", "1h"), ("--server", "http://x")] {
+            let args = ["audio", "record", "--device", "XR18", flag, value];
+            assert_eq!(parse_args(&args, true).cli, Cli::Help);
+        }
     }
 
     #[test]

@@ -384,6 +384,98 @@ describe("capture_tracks__join", () => {
     await run(trackId);
     expect(stored.uploads[0]!.name).toMatch(/ - part 2\.webm$/);
   });
+
+  describe("audio", () => {
+    const pcm = (file: string) =>
+      execFileSync(
+        ffmpegPath!,
+        ["-v", "error", "-i", file, "-f", "s24le", "-"],
+        { maxBuffer: 64 * 1024 * 1024 },
+      );
+
+    /** As the recorder sends it: 24-bit, its length never filled in */
+    const recordFlac = () => {
+      const file = path.join(env.uploadsDir, `${randomUUID()}.flac`);
+      const noise = "anoisesrc=r=48000:d=3:a=0.9:seed=1";
+      execFileSync(ffmpegPath!, [
+        ...["-v", "error", "-f", "lavfi", "-i", noise],
+        ...["-c:a", "flac", "-sample_fmt", "s32", file],
+      ]);
+      const data = fs.readFileSync(file);
+      data[21]! &= 0xf0;
+      data.fill(0, 22, 26);
+      fs.writeFileSync(file, data);
+      return { file, data };
+    };
+
+    const createAudioTrack = async (channels: number[], label?: string) => {
+      const trackId = await createTrack();
+      await query(
+        `update app_public.capture_sources set kind = 'audio', label = 'XR18'
+          where id = $1`,
+        [sourceId],
+      );
+      await query(
+        `update app_public.capture_tracks
+            set mime_type = 'audio/flac', channels = $2, label = $3
+          where id = $1`,
+        [trackId, channels, label],
+      );
+      return trackId;
+    };
+
+    const lengthOf = (data: Buffer) =>
+      Number(data.readBigUInt64BE(18) & 0xfffffffffn) / 48000;
+
+    it("is joined without changing a sample, with its length filled in", async () => {
+      const { file, data } = recordFlac();
+      const trackId = await createAudioTrack([1], "Vocals");
+      await addPieces(trackId, split(data, 3));
+      await setProgress(trackId, { contiguous: 3, pieceCount: 3 });
+      await run(trackId);
+
+      const upload = stored.uploads[0]!;
+      expect(upload.extension).toBe("flac");
+      expect(upload.name).toMatch(/^XR18 01 Vocals - .*\d\d:\d\d\.flac$/);
+      const joined = path.join(env.uploadsDir, "joined-check.flac");
+      fs.writeFileSync(joined, upload.data);
+      expect(pcm(joined).equals(pcm(file))).toBe(true);
+      const info = upload.data.readBigUInt64BE(18);
+      expect(Number((info >> 36n) & 31n) + 1).toBe(24);
+      expect(lengthOf(upload.data)).toBe(3);
+      const [media] = await query(
+        `select m.tags from app_public.medias m
+           join app_public.capture_track_versions v on v.media_id = m.id
+          where v.track_id = $1`,
+        [trackId],
+      );
+      expect(media.tags).toEqual(["recording", "audio"]);
+    });
+
+    it("keeps what can be played of one that stopped partway", async () => {
+      const { data } = recordFlac();
+      const trackId = await createAudioTrack([1]);
+      await addPieces(trackId, [split(data, 3)[0]!]);
+      await setProgress(trackId, { contiguous: 1 });
+      await run(trackId);
+      expect(stored.uploads[0]!.name).toContain("(incomplete)");
+      const seconds = lengthOf(stored.uploads[0]!.data);
+      expect(seconds).toBeGreaterThan(0.8);
+      expect(seconds).toBeLessThan(1.1);
+    });
+
+    it("doesn't count other channels as earlier parts", async () => {
+      const { data } = recordFlac();
+      await createAudioTrack([1]);
+      await createAudioTrack([2]);
+      const trackId = await createAudioTrack([17, 18], "Main");
+      await addPieces(trackId, [data]);
+      await setProgress(trackId, { contiguous: 1, pieceCount: 1 });
+      await run(trackId);
+      expect(stored.uploads[0]!.name).toMatch(/^XR18 17\+18 Main - /);
+      expect(stored.uploads[0]!.name).not.toContain("part");
+    });
+  });
 });
 
 describe("capture_tracks__sweep", () => {

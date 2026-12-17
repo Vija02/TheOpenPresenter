@@ -12,6 +12,7 @@ query RecordingCameras($id: UUID!) {
         source {
           id
           label
+          kind
         }
         captureTrackVersionsByTrackId {
           nodes {

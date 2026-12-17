@@ -1,12 +1,15 @@
 import { capture, media } from "@repo/backend-shared";
 import {
   CAPTURE_DEVICE_HEADER,
+  CAPTURE_MAX_DROPOUTS,
   CAPTURE_PATH,
   CAPTURE_PIECE_MAX_BYTES,
   CAPTURE_SHA256_HEADER,
+  CaptureAudioTrack,
   CaptureClaimRequest,
   CaptureDeviceState,
   CaptureDeviceUpdate,
+  CaptureDropout,
   CaptureEndReason,
   CaptureEndRequest,
   CaptureHeartbeatRequest,
@@ -16,6 +19,7 @@ import {
   CapturePieceResponse,
   CapturePiecesResponse,
   CaptureRegisterTrackRequest,
+  CaptureSourceKind,
   CaptureTimeResponse,
   capturePaths,
 } from "@repo/lib";
@@ -63,6 +67,46 @@ const isPlausibleTime = (ms: unknown): ms is number =>
   Number.isFinite(ms) &&
   Math.abs(ms - Date.now()) < 10 * 365 * 24 * 60 * 60 * 1000;
 
+const isPositiveInt = (value: unknown, max: number): value is number =>
+  Number.isInteger(value) && (value as number) > 0 && (value as number) <= max;
+
+const isAudioTrack = (audio: unknown): audio is CaptureAudioTrack => {
+  const a = (audio ?? {}) as Partial<CaptureAudioTrack>;
+  return (
+    typeof a.groupId === "string" &&
+    UUID.test(a.groupId) &&
+    Array.isArray(a.channels) &&
+    (a.channels.length === 1 || a.channels.length === 2) &&
+    a.channels.every((c) => isPositiveInt(c, 1024)) &&
+    (a.label === null ||
+      (typeof a.label === "string" && a.label.length <= 100)) &&
+    isPositiveInt(a.sampleRate, 1_000_000)
+  );
+};
+
+const isDropout = (dropout: unknown): dropout is CaptureDropout => {
+  const d = (dropout ?? {}) as Partial<CaptureDropout>;
+  return (
+    Number.isSafeInteger(d.atFrame) &&
+    d.atFrame! >= 0 &&
+    isPositiveInt(d.frames, Number.MAX_SAFE_INTEGER) &&
+    (d.cause === "bufferFull" || d.cause === "device")
+  );
+};
+
+const isAudioEnd = (
+  audio: unknown,
+): audio is NonNullable<CaptureEndRequest["audio"]> => {
+  const a = (audio ?? {}) as Partial<NonNullable<CaptureEndRequest["audio"]>>;
+  return (
+    Number.isSafeInteger(a.frameCount) &&
+    a.frameCount! >= 0 &&
+    Array.isArray(a.dropouts) &&
+    a.dropouts.length <= CAPTURE_MAX_DROPOUTS &&
+    a.dropouts.every(isDropout)
+  );
+};
+
 /** Device keys are `<browser>:<webcam>` */
 const browserOf = (deviceKey: string) => deviceKey.split(":")[0];
 
@@ -77,6 +121,7 @@ type Source = {
   label: string;
   is_enabled: boolean;
   device_key: string;
+  kind: CaptureSourceKind;
 };
 
 const sourceFromRequest = async (
@@ -94,7 +139,7 @@ const sourceFromRequest = async (
     rows: [row],
   } = await pool.query(
     `select s.id, s.organization_id, s.project_id, s.label, s.is_enabled,
-            s.device_key, x.secret_hash
+            s.device_key, s.kind, x.secret_hash
        from app_public.capture_sources s
        join app_private.capture_source_secrets x on x.source_id = s.id
       -- Removed on the other server, a secret may still be here
@@ -195,7 +240,10 @@ const installDeviceRoutes = (app: Express) => {
         typeof body.deviceKey !== "string" ||
         body.deviceKey.length < 8 ||
         body.deviceKey.length > 64 ||
-        !label
+        !label ||
+        (body.kind !== undefined &&
+          body.kind !== "camera" &&
+          body.kind !== "audio")
       ) {
         sendError(res, 400, "Scan the code again.");
         return;
@@ -217,8 +265,14 @@ const installDeviceRoutes = (app: Express) => {
           const {
             rows: [{ credential }],
           } = await client.query(
-            `select app_hidden.claim_capture_source($1, $2, $3, $4) as credential`,
-            [invite.organization_id, invite.project_id, body.deviceKey, label],
+            `select app_hidden.claim_capture_source($1, $2, $3, $4, $5) as credential`,
+            [
+              invite.organization_id,
+              invite.project_id,
+              body.deviceKey,
+              label,
+              body.kind ?? "camera",
+            ],
           );
           const [id, secret] = (credential as string).split(":");
           return { id: id!, secret: secret!, projectId: invite.project_id };
@@ -282,8 +336,14 @@ const installDeviceRoutes = (app: Express) => {
           const {
             rows: [row],
           } = await client.query(
-            `select app_hidden.claim_capture_source($1, $2, $3, $4) as credential`,
-            [source.organization_id, source.project_id, body.deviceKey, label],
+            `select app_hidden.claim_capture_source($1, $2, $3, $4, $5) as credential`,
+            [
+              source.organization_id,
+              source.project_id,
+              body.deviceKey,
+              label,
+              source.kind,
+            ],
           );
           return row.credential as string;
         },
@@ -408,7 +468,10 @@ const installDeviceRoutes = (app: Express) => {
         typeof body.mimeType !== "string" ||
         !body.mimeType ||
         body.mimeType.length > 200 ||
-        !isPlausibleTime(body.startedAt)
+        !isPlausibleTime(body.startedAt) ||
+        (source.kind === "audio"
+          ? !isAudioTrack(body.audio)
+          : body.audio !== undefined)
       ) {
         sendError(res, 400, "Invalid track");
         return;
@@ -432,8 +495,10 @@ const installDeviceRoutes = (app: Express) => {
           const inserted = await client.query(
             `insert into app_public.capture_tracks
              (id, organization_id, project_id, take_id, source_id,
-              mime_type, started_at, clock_offset_ms)
-           values ($1, $2, $3, $4, $5, $6, to_timestamp($7 / 1000.0), $8)
+              mime_type, started_at, clock_offset_ms,
+              group_id, channels, label, sample_rate)
+           values ($1, $2, $3, $4, $5, $6, to_timestamp($7 / 1000.0), $8,
+                   $9, $10, $11, $12)
            on conflict (id) do nothing
            returning id`,
             [
@@ -445,6 +510,10 @@ const installDeviceRoutes = (app: Express) => {
               body.mimeType,
               body.startedAt,
               clockOffsetMs,
+              body.audio?.groupId,
+              body.audio?.channels,
+              body.audio?.label,
+              body.audio?.sampleRate,
             ],
           );
           if (inserted.rows[0]) {
@@ -672,92 +741,103 @@ const installDeviceRoutes = (app: Express) => {
     }
   });
 
-  app.post(capturePaths.end(":trackId"), json(), async (req, res) => {
-    try {
-      const track = await trackFromRequest(pool, req, res);
-      if (!track) return;
-      const body = (req.body ?? {}) as Partial<CaptureEndRequest>;
-      if (
-        !Number.isInteger(body.pieceCount) ||
-        body.pieceCount! < 0 ||
-        body.pieceCount! > MAX_SEQ ||
-        !END_REASONS.includes(body.reason as CaptureEndReason) ||
-        !isPlausibleTime(body.endedAt)
-      ) {
-        sendError(res, 400, "Invalid end");
-        return;
-      }
+  app.post(
+    capturePaths.end(":trackId"),
+    json({ limit: "1mb" }),
+    async (req, res) => {
+      try {
+        const track = await trackFromRequest(pool, req, res);
+        if (!track) return;
+        const body = (req.body ?? {}) as Partial<CaptureEndRequest>;
+        if (
+          !Number.isInteger(body.pieceCount) ||
+          body.pieceCount! < 0 ||
+          body.pieceCount! > MAX_SEQ ||
+          !END_REASONS.includes(body.reason as CaptureEndReason) ||
+          !isPlausibleTime(body.endedAt) ||
+          (track.source.kind === "audio"
+            ? !isAudioEnd(body.audio)
+            : body.audio !== undefined)
+        ) {
+          sendError(res, 400, "Invalid end");
+          return;
+        }
 
-      const result = await media.withTransaction(
-        withPgClient,
-        async (client) => {
-          const {
-            rows: [locked],
-          } = await client.query(
-            `select t.piece_count, u.contiguous_pieces
+        const result = await media.withTransaction(
+          withPgClient,
+          async (client) => {
+            const {
+              rows: [locked],
+            } = await client.query(
+              `select t.piece_count, u.contiguous_pieces
              from app_public.capture_tracks t
              join app_private.capture_track_uploads u on u.track_id = t.id
             where t.id = $1
               for update of t, u`,
-            [track.id],
-          );
-          if (locked.piece_count !== null) {
-            // Ending twice is a retry; it must agree with the first
-            return locked.piece_count === body.pieceCount
-              ? ("ok" as const)
-              : ("conflict" as const);
-          }
-          const {
-            rows: [max],
-          } = await client.query(
-            `select coalesce(max(seq) + 1, 0) as n
+              [track.id],
+            );
+            if (locked.piece_count !== null) {
+              // Ending twice is a retry; it must agree with the first
+              return locked.piece_count === body.pieceCount
+                ? ("ok" as const)
+                : ("conflict" as const);
+            }
+            const {
+              rows: [max],
+            } = await client.query(
+              `select coalesce(max(seq) + 1, 0) as n
              from app_private.capture_track_pieces where track_id = $1`,
-            [track.id],
-          );
-          if (Number(max.n) > body.pieceCount!) return "conflict" as const;
+              [track.id],
+            );
+            if (Number(max.n) > body.pieceCount!) return "conflict" as const;
 
-          await client.query(
-            `update app_public.capture_tracks set
+            await client.query(
+              `update app_public.capture_tracks set
              piece_count = $2,
              ended_reason = $3,
              ended_at = to_timestamp($4 / 1000.0),
-             duration_ms = $5
+             duration_ms = $5,
+             frame_count = $6,
+             dropouts = $7
            where id = $1`,
-            [
-              track.id,
-              body.pieceCount,
-              body.reason,
-              body.endedAt,
-              // Up to about 30 years: the column holds far more, a bad client may not
-              Number.isFinite(body.durationMs)
-                ? Math.min(Math.max(0, Math.floor(body.durationMs!)), 1e12)
-                : null,
-            ],
-          );
-          await client.query(
-            `update app_private.capture_track_uploads set
+              [
+                track.id,
+                body.pieceCount,
+                body.reason,
+                body.endedAt,
+                // Up to about 30 years: the column holds far more, a bad client may not
+                Number.isFinite(body.durationMs)
+                  ? Math.min(Math.max(0, Math.floor(body.durationMs!)), 1e12)
+                  : null,
+                body.audio?.frameCount,
+                body.audio && JSON.stringify(body.audio.dropouts),
+              ],
+            );
+            await client.query(
+              `update app_private.capture_track_uploads set
              pieces_recorded = greatest(pieces_recorded, $2),
              last_seen_at = now()
            where track_id = $1`,
-            [track.id, body.pieceCount],
-          );
-          if (isComplete(body.pieceCount!, locked.contiguous_pieces)) {
-            await capture.queueCaptureJoin(client, track.id);
-          }
-          return "ok" as const;
-        },
-      );
+              [track.id, body.pieceCount],
+            );
+            if (isComplete(body.pieceCount!, locked.contiguous_pieces)) {
+              await capture.queueCaptureJoin(client, track.id);
+            }
+            return "ok" as const;
+          },
+        );
 
-      if (result === "conflict") {
-        sendError(res, 409, "Piece count doesn't match");
-        return;
+        if (result === "conflict") {
+          sendError(res, 409, "Piece count doesn't match");
+          return;
+        }
+        res.json({ ok: true });
+      } catch (err) {
+        logger.error({ err }, "capture: failed to end track");
+        sendError(res, 500, "Couldn't end the recording");
       }
-      res.json({ ok: true });
-    } catch (err) {
-      logger.error({ err }, "capture: failed to end track");
-      sendError(res, 500, "Couldn't end the recording");
-    }
-  });
+    },
+  );
 
   // Best effort, from the page as it closes
   app.post(capturePaths.closing(":trackId"), async (req, res) => {

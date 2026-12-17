@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use top_runtime_manager::Layout;
 use top_studio_helper::{
-    audio::{device, feed::Cause, session},
+    audio::{device, feed::Cause, session, upload},
     cli,
     protocol::{encode, parse_line, Command, Response},
     remote::Event,
@@ -66,6 +66,7 @@ fn main() -> Result<()> {
         cli::Cli::GrabInput => top_studio_helper::input::grab_input(),
         cli::Cli::AudioDevices => audio_devices(options),
         cli::Cli::AudioRecord => audio_record(options),
+        cli::Cli::AudioUpload(dir) => audio_upload(&dir),
         cli::Cli::AudioRecover => audio_recover(&recordings_dir(&options)),
         cli::Cli::Serve => {
             // One line per event, written under the stdout lock so it can't
@@ -112,6 +113,64 @@ fn audio_recover(out: &Path) -> Result<()> {
     Ok(())
 }
 
+fn device_key(out: &Path, device: &str) -> Result<String> {
+    let path = out.join("computer-id");
+    let computer = match std::fs::read_to_string(&path) {
+        Ok(id) => id,
+        Err(_) => {
+            let id = uuid::Uuid::new_v4().simple().to_string();
+            std::fs::create_dir_all(out)?;
+            std::fs::write(&path, &id)?;
+            id
+        }
+    };
+    let device = uuid::Uuid::new_v5(&uuid::Uuid::NAMESPACE_OID, device.as_bytes());
+    let device = device.simple().to_string();
+    Ok(format!("{}:{}", computer.trim(), &device[..16]))
+}
+
+fn audio_upload(dir: &Path) -> Result<()> {
+    install_interrupt_handler();
+    if let Some(out) = dir.canonicalize()?.parent() {
+        audio_recover(out)?;
+    }
+    send(dir, None)
+}
+
+fn send(dir: &Path, target: Option<upload::Target>) -> Result<()> {
+    let live = std::io::stdout().is_terminal();
+    let mut last = upload::Progress::default();
+    let stop = || INTERRUPTED.load(Ordering::SeqCst);
+    upload::upload(dir, target, stop, |progress| {
+        if live && progress != last {
+            let mb = |bytes: u64| bytes as f64 / 1e6;
+            print!(
+                "\rSent {:.1} of {:.1} MB  ",
+                mb(progress.sent),
+                mb(progress.recorded)
+            );
+            let _ = std::io::stdout().flush();
+            last = progress;
+        }
+    })?;
+    if stop() {
+        println!(
+            "\nNot all sent. Carry on with: audio upload {}",
+            dir.display()
+        );
+    } else {
+        if upload::clean_up(dir)? {
+            println!("\nAll sent, so the copy here was deleted");
+        } else {
+            println!(
+                "\nSome of it couldn't be sent, and is still in {}",
+                dir.display()
+            );
+        }
+    }
+    Ok(())
+}
+
 fn audio_record(options: cli::Options) -> Result<()> {
     let out = recordings_dir(&options);
     if let Err(e) = audio_recover(&out) {
@@ -127,6 +186,18 @@ fn audio_record(options: cli::Options) -> Result<()> {
             }
         });
     }
+    let target = match (&options.server, &options.code) {
+        (Some(server), Some(code)) => {
+            let wanted = options.device.as_deref().unwrap_or_default();
+            let info = device::find(wanted)?.info;
+            let key = device_key(&out, &info.id)?;
+            let target = upload::pair(server, code, &key, &info.name)?;
+            upload::renew_credential(&out, &target)?;
+            Some(target)
+        }
+        _ => None,
+    };
+    let mut sending = None;
     let deadline = options
         .duration
         .and_then(|s| Instant::now().checked_add(Duration::from_secs(s)));
@@ -155,14 +226,23 @@ fn audio_record(options: cli::Options) -> Result<()> {
         },
         stop,
         |event| match event {
-            session::Event::Started(device, dir) => say(format!(
-                "Recording {} ({} channels, {} Hz, {}) to {}\nPress Enter to stop.\n\n",
-                device.name,
-                device.channels,
-                device.sample_rate,
-                device.system,
-                dir.display()
-            )),
+            session::Event::Started(device, dir) => {
+                say(format!(
+                    "Recording {} ({} channels, {} Hz, {}) to {}\nPress Enter to stop.\n\n",
+                    device.name,
+                    device.channels,
+                    device.sample_rate,
+                    device.system,
+                    dir.display()
+                ));
+                if let (None, Some(target)) = (&sending, &target) {
+                    let (dir, target) = (dir.to_path_buf(), target.clone());
+                    let stop = || INTERRUPTED.load(Ordering::SeqCst);
+                    sending = Some(std::thread::spawn(move || {
+                        upload::upload(&dir, Some(target), stop, |_| {})
+                    }));
+                }
+            }
             session::Event::Progress(length, meters) => {
                 if live && shown.elapsed() >= Duration::from_millis(250) {
                     shown = Instant::now();
@@ -196,6 +276,13 @@ fn audio_record(options: cli::Options) -> Result<()> {
         },
     )?;
     println!("\nSaved to {}", dir.display());
+    if let Some(sending) = sending {
+        // The same signal stopped the recording. From here it stops sending
+        let result = sending.join();
+        INTERRUPTED.store(false, Ordering::SeqCst);
+        result.map_err(|_| anyhow::anyhow!("Uploading crashed"))??;
+        send(&dir, None)?;
+    }
     Ok(())
 }
 

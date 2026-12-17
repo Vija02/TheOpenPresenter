@@ -23,8 +23,8 @@ use super::device::{self, Device, DeviceInfo};
 use super::feed::{self, Cause, Dropout, Meters};
 use super::flac;
 
-const MANIFEST: &str = "recording.json";
-const LOCK: &str = "recording.lock";
+pub(super) const MANIFEST: &str = "recording.json";
+pub(super) const LOCK: &str = "recording.lock";
 const POLL: Duration = Duration::from_millis(100);
 /// No audio at all for this long means the device is gone
 const SILENT_DEVICE: Duration = Duration::from_secs(5);
@@ -220,6 +220,9 @@ fn record_part(
             return Err(e);
         }
     };
+    // Close enough if a crash comes before the exact time is known
+    manifest.parts[index].started_at = Some(millis(SystemTime::now()));
+    let started_unsaved = save(dir, manifest).is_err();
     on_event(Event::Started(&device.info, dir));
 
     let seconds = |frames: u64| Duration::from_secs_f64(frames as f64 / format.rate as f64);
@@ -229,7 +232,7 @@ fn record_part(
     let mut start_saved = false;
     // A virus scanner can hold the file for a moment, which mustn't end the
     // recording
-    let mut unsaved_since = None;
+    let mut unsaved_since = started_unsaved.then(Instant::now);
     let outcome = loop {
         std::thread::sleep(POLL);
         match sink.drain() {
@@ -293,7 +296,7 @@ fn record_part(
         return Ok(outcome);
     }
     let part = &mut manifest.parts[index];
-    part.started_at = part.started_at.or(started_at);
+    part.started_at = started_at.or(part.started_at);
     part.ended_at = Some(ended_at);
     part.driver_dropouts = meters.driver_dropouts.load(Ordering::Relaxed);
     part.buffer_peak_percent = meters.buffer_peak();
@@ -305,7 +308,7 @@ fn record_part(
     match finished {
         Ok(finished) => {
             part.frames = finished.frames;
-            part.started_at = finished.started_at.map(millis);
+            part.started_at = finished.started_at.map(millis).or(part.started_at);
             part.ended_at = finished.ended_at.map(millis).or(part.ended_at);
             part.dropouts
                 .extend(finished.dropouts.into_iter().map(Gap::from));
@@ -376,11 +379,13 @@ pub fn recover(out: &Path) -> Result<Vec<PathBuf>> {
     Ok(recovered)
 }
 
-/// Files can end a block apart: the part is as long as the shortest
+/// Files can end a block apart: the part is as long as the shortest, leaving
+/// out any that lost everything
 fn recover_part(dir: &Path, part: &mut Part) {
     let mut shortest = None;
     for file in &part.files {
         match flac::recover(&dir.join(&file.name)) {
+            Ok(0) => tracing::warn!("{} has no audio left", file.name),
             Ok(samples) => shortest = Some(shortest.map_or(samples, |s: u64| s.min(samples))),
             Err(e) => tracing::warn!("Couldn't recover {}: {e:#}", file.name),
         }
@@ -416,17 +421,35 @@ fn save_surely(dir: &Path, manifest: &Manifest) -> Result<()> {
     save(dir, manifest)
 }
 
-/// Replaced in one step, so a crash can't leave half of it
 fn save(dir: &Path, manifest: &Manifest) -> Result<()> {
-    let temp = dir.join(format!("{MANIFEST}.tmp"));
-    let file = File::create(&temp)?;
-    serde_json::to_writer_pretty(&file, manifest)?;
+    write_json(&dir.join(MANIFEST), manifest, false)
+}
+
+/// Replaced in one step, so a crash can't leave half of it
+pub(super) fn write_json(path: &Path, value: &impl Serialize, private: bool) -> Result<()> {
+    let temp = path.with_extension("json.tmp");
+    let mut options = File::options();
+    options.write(true).create(true).truncate(true);
+    #[cfg(unix)]
+    if private {
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    }
+    #[cfg(not(unix))]
+    let _ = private;
+    let file = options.open(&temp)?;
+    serde_json::to_writer_pretty(&file, value)?;
     file.sync_all()?;
-    std::fs::rename(&temp, dir.join(MANIFEST))?;
+    std::fs::rename(&temp, path)?;
     Ok(())
 }
 
-fn millis(at: SystemTime) -> u64 {
+pub fn read(dir: &Path) -> Result<Manifest> {
+    let path = dir.join(MANIFEST);
+    let text = std::fs::read(&path).with_context(|| format!("Can't read {}", path.display()))?;
+    serde_json::from_slice(&text).with_context(|| format!("Can't read {}", path.display()))
+}
+
+pub(super) fn millis(at: SystemTime) -> u64 {
     at.duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as u64
