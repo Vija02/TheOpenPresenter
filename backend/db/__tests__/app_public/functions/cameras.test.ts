@@ -209,6 +209,21 @@ describe("set_capture_source_enabled, rename_capture_source and remove_capture_s
     expect(await set(true)).toEqual([{ is_enabled: true }]);
   });
 
+  it("doesn't list audio interfaces as cameras", async () => {
+    const sourceId = await addCamera();
+    await query(
+      `update app_public.capture_sources set kind = 'audio' where id = $1`,
+      [sourceId],
+    );
+    expect(
+      await member(
+        `select c.id from app_public.projects p,
+                app_public.projects_cameras(p) c where p.id = $1`,
+        [projectId],
+      ),
+    ).toEqual([]);
+  });
+
   it("renames, and removes while keeping its videos", async () => {
     const sourceId = await addCamera();
     await query(

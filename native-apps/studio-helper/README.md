@@ -66,6 +66,15 @@ top-studio-helper audio devices
 top-studio-helper audio record --device XR18 --channels "1=Vocals,2-16,17+18=Main"
 ```
 
+To send it to a project while it records, start the project's recording, then
+add `--server` and `--code`. The code is what follows `#` in the project's
+camera link, and works for a day:
+
+```sh
+top-studio-helper audio record --device XR18 --server https://example.com --code CODE
+top-studio-helper audio upload recordings/2026-12-20T100000Z   # carry on later
+```
+
 Each recording is a folder with `recording.json` and a `part-N` folder of FLAC
 files. All files in a part start at the same sample and are the same length.
 
@@ -79,6 +88,11 @@ files. All files in a part start at the same sample and are the same length.
 - **After a crash**, `audio recover` or the next `audio record` with the same
   `--out` finishes the files. About the last second is lost, or up to 10 after
   a power cut. Files may then differ in length; `frames` is the shortest.
+
+- **Uploading** (`audio/upload.rs`) uses the cameras' endpoints, one track per
+  file, in 2 MB pieces. It never holds up the recording, and keeps trying while
+  the server is away. `upload.json` remembers what each file is on the server,
+  and the device's secret. A file is deleted once the server has all of it.
 
 Windows needs the mixer's ASIO driver and a build with `--features asio`, which
 needs LLVM and downloads Steinberg's SDK. Without it, Windows usually offers

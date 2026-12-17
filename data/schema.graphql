@@ -250,6 +250,9 @@ type CaptureSource {
   Whether it records when the project does. Turned on and off from the device or the project.
   """
   isEnabled: Boolean!
+
+  """`camera`, or `audio` for an audio interface with a track per channel."""
+  kind: String!
   label: String!
 
   """
@@ -576,12 +579,29 @@ type CaptureTrack {
     """The method to use when ordering `CaptureTrackVersion`."""
     orderBy: [CaptureTrackVersionsOrderBy!] = [PRIMARY_KEY_ASC]
   ): CaptureTrackVersionsConnection!
+
+  """The device's channels in this track, from 1. Two are a stereo pair."""
+  channels: [Int]
   clockOffsetMs: Int!
   createdAt: Datetime!
+
+  """
+  Where lost audio was replaced by silence: a list of `atFrame`, `frames` and `cause`.
+  """
+  dropouts: JSON
   durationMs: BigInt
   endedAt: Datetime
   endedReason: String
+
+  """
+  Samples per channel. Against the start and end times, shows how fast the device's clock runs.
+  """
+  frameCount: BigInt
+
+  """Audio tracks with the same one start at the same sample."""
+  groupId: UUID
   id: UUID!
+  label: String
   mimeType: String!
 
   """Reads a single `Organization` that is related to this `CaptureTrack`."""
@@ -592,6 +612,7 @@ type CaptureTrack {
   """Reads a single `Project` that is related to this `CaptureTrack`."""
   project: Project
   projectId: UUID!
+  sampleRate: Int
 
   """Reads a single `CaptureSource` that is related to this `CaptureTrack`."""
   source: CaptureSource

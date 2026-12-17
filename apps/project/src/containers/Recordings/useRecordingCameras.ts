@@ -19,6 +19,7 @@ export type Camera = {
 const toCamera = (tracks: Track[]): Camera[] => {
   const bySource = new Map<string, Camera>();
   for (const track of tracks) {
+    if (track.source?.kind === "audio") continue;
     const versions = track.captureTrackVersionsByTrackId.nodes;
     const version =
       versions.find((v) => v.isComplete) ??

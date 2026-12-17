@@ -698,3 +698,91 @@ describe("heartbeat", () => {
     expect((await track(trackId)).closing_at).toBeNull();
   });
 });
+
+describe("audio", () => {
+  const audio = {
+    groupId: randomUUID(),
+    channels: [17, 18],
+    label: "Main",
+    sampleRate: 48000,
+  };
+
+  const pairAs = async (kind: string) => {
+    const res = await call("POST", "/capture/pair", {
+      json: {
+        code: await makeCode(),
+        deviceKey: `device-${kind}`,
+        label: "XR18",
+        kind,
+      },
+    });
+    if (res.status !== 200) return { status: res.status, credential: "" };
+    const body = await res.json();
+    return { status: 200, credential: `${body.sourceId}:${body.secret}` };
+  };
+
+  const register = async (credential: string, extra: object) => {
+    const id = randomUUID();
+    const res = await call("POST", "/capture/tracks", {
+      credential,
+      json: {
+        id,
+        takeId: await startTake(),
+        mimeType: "audio/flac",
+        startedAt: Date.now(),
+        clockOffsetMs: 0,
+        ...extra,
+      },
+    });
+    return { id, status: res.status };
+  };
+
+  it("keeps which channels a track is, and where audio was lost", async () => {
+    const { credential } = await pairAs("audio");
+    const { id, status } = await register(credential, { audio });
+    expect(status).toBe(200);
+    expect(await track(id)).toMatchObject({
+      group_id: audio.groupId,
+      channels: [17, 18],
+      label: "Main",
+      sample_rate: 48000,
+    });
+
+    await putPiece(id, credential, 0, Buffer.from("flac"));
+    const end = (extra: object) =>
+      call("POST", `/capture/tracks/${id}/end`, {
+        credential,
+        json: {
+          pieceCount: 1,
+          reason: "stopped",
+          durationMs: 1000,
+          endedAt: Date.now(),
+          ...extra,
+        },
+      });
+    expect((await end({})).status).toBe(400);
+    const dropouts = [{ atFrame: 480, frames: 960, cause: "device" }];
+    expect((await end({ audio: { frameCount: 48000, dropouts } })).status).toBe(
+      200,
+    );
+    expect(await track(id)).toMatchObject({ frame_count: "48000", dropouts });
+  });
+
+  it("refuses tracks that don't fit what the device is", async () => {
+    const { credential } = await pairAs("audio");
+    expect((await register(credential, {})).status).toBe(400);
+    for (const wrong of [
+      { channels: [] },
+      { channels: [0] },
+      { channels: [1, 2, 3] },
+      { groupId: "x" },
+      { sampleRate: 0 },
+    ]) {
+      const sent = { audio: { ...audio, ...wrong } };
+      expect((await register(credential, sent)).status).toBe(400);
+    }
+    const camera = await pair();
+    expect((await register(camera.credential, { audio })).status).toBe(400);
+    expect((await pairAs("other")).status).toBe(400);
+  });
+});

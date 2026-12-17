@@ -15,8 +15,19 @@ interface Payload {
 
 const baseDir = path.join(os.tmpdir(), "captureJoin");
 
+const FORMATS = {
+  mp4: ["-c", "copy", "-movflags", "+faststart"],
+  webm: ["-c", "copy"],
+  // Copying leaves the length unknown. Encoding again is still lossless
+  flac: ["-c:a", "flac"],
+};
+type Extension = keyof typeof FORMATS;
+
+const extensionOf = (mimeType: string): Extension =>
+  /flac/i.test(mimeType) ? "flac" : /mp4/i.test(mimeType) ? "mp4" : "webm";
+
 /** Recorder output has no duration or seek index until it's remuxed */
-const remux = (input: string, output: string, isMp4: boolean) =>
+const remux = (input: string, output: string, extension: Extension) =>
   new Promise<void>((resolve, reject) => {
     execFile(
       ffmpegPath!,
@@ -29,9 +40,7 @@ const remux = (input: string, output: string, isMp4: boolean) =>
         "+genpts",
         "-i",
         input,
-        "-c",
-        "copy",
-        ...(isMp4 ? ["-movflags", "+faststart"] : []),
+        ...FORMATS[extension],
         output,
       ],
       // A stream copy takes seconds; this long means it's stuck
@@ -45,6 +54,12 @@ const remux = (input: string, output: string, isMp4: boolean) =>
       },
     );
   });
+
+/** Eg. `01 Vocals` or `17+18` */
+const channelName = (channels: number[], label: string | null) =>
+  [channels.map((c) => String(c).padStart(2, "0")).join("+"), label]
+    .filter(Boolean)
+    .join(" ");
 
 const task: Task = async (inPayload, { withPgClient, job }) => {
   const { trackId } = inPayload as Payload;
@@ -65,9 +80,11 @@ const task: Task = async (inPayload, { withPgClient, job }) => {
       const { rows } = await client.query(
         `select t.id, t.organization_id, t.project_id, t.mime_type,
                 t.piece_count, t.started_at, u.contiguous_pieces, s.label,
-                -- Earlier tracks of this camera in the same recording
+                s.kind, t.channels, t.label as track_label,
+                -- Earlier tracks of this camera or channel in the same recording
                 (select count(*) from app_public.capture_tracks e
                   where e.take_id = t.take_id and e.source_id = t.source_id
+                    and e.channels is not distinct from t.channels
                     and (e.started_at, e.id) < (t.started_at, t.id)
                 )::int + 1 as part_number,
                 (select max(v.pieces_included) from app_public.capture_track_versions v
@@ -117,8 +134,7 @@ const task: Task = async (inPayload, { withPgClient, job }) => {
     }
 
     fs.mkdirSync(workDir, { recursive: true });
-    const isMp4 = /mp4/i.test(track.mime_type);
-    const extension = isMp4 ? "mp4" : "webm";
+    const extension = extensionOf(track.mime_type);
     const joinedPath = path.join(workDir, `joined.${extension}`);
     const out = createWriteStream(joinedPath);
     for (const piece of pieces) {
@@ -132,7 +148,7 @@ const task: Task = async (inPayload, { withPgClient, job }) => {
     const remuxedPath = path.join(workDir, `remuxed.${extension}`);
     let finalPath = remuxedPath;
     try {
-      await remux(joinedPath, remuxedPath, isMp4);
+      await remux(joinedPath, remuxedPath, extension);
     } catch (err) {
       // The raw recording still plays, just without seeking
       logger.warn({ err, trackId }, "capture join: remux failed, keeping raw");
@@ -141,7 +157,9 @@ const task: Task = async (inPayload, { withPgClient, job }) => {
 
     const startedAt = new Date(track.started_at);
     const fileName = [
-      `Camera ${track.label}`,
+      track.kind === "audio"
+        ? `${track.label} ${channelName(track.channels, track.track_label)}`
+        : `Camera ${track.label}`,
       startedAt.toISOString().slice(0, 16).replace("T", " "),
       track.part_number > 1 ? `part ${track.part_number}` : null,
       isComplete ? null : "(incomplete)",

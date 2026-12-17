@@ -12,7 +12,7 @@ use flac_codec::decode::FlacStreamReader;
 use flac_codec::encode::{FlacStreamWriter, Options};
 
 const BLOCK: usize = 4096;
-const HEADER_LEN: usize = 42;
+pub(super) const HEADER_LEN: usize = 42;
 
 pub struct FlacWriter {
     file: File,
@@ -76,6 +76,14 @@ impl Format {
             bail!("Not a recording made by this app");
         }
         Ok(format)
+    }
+}
+
+/// Makes a file's start the same before and after finishing it
+pub fn clear_length(start: &mut [u8]) {
+    if let Some(length) = start.get_mut(21..26) {
+        length[0] &= 0xF0;
+        length[1..].fill(0);
     }
 }
 

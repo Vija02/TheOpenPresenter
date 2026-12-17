@@ -22,6 +22,8 @@ export type CaptureEndReason =
   | "max_duration"
   | "storage_full";
 
+export type CaptureSourceKind = "camera" | "audio";
+
 export type CaptureTimeResponse = { now: number };
 
 export type CaptureErrorResponse = { error: string };
@@ -34,9 +36,10 @@ export type CapturePairRequest = {
    */
   deviceKey: string;
   label: string;
+  kind?: CaptureSourceKind;
 };
 /** Sent with the credential of another camera of the same browser */
-export type CaptureClaimRequest = Omit<CapturePairRequest, "code">;
+export type CaptureClaimRequest = Omit<CapturePairRequest, "code" | "kind">;
 export type CapturePairResponse = {
   sourceId: string;
   secret: string;
@@ -70,7 +73,23 @@ export type CaptureRegisterTrackRequest = {
   /** Server time, in ms */
   startedAt: number;
   clockOffsetMs: number;
+  audio?: CaptureAudioTrack;
 };
+
+export type CaptureAudioTrack = {
+  groupId: string;
+  channels: number[];
+  label: string | null;
+  sampleRate: number;
+};
+
+/** Where lost audio was replaced by silence */
+export type CaptureDropout = {
+  atFrame: number;
+  frames: number;
+  cause: "bufferFull" | "device";
+};
+export const CAPTURE_MAX_DROPOUTS = 10_000;
 
 export type CapturePieceResponse = { contiguousPieces: number };
 
@@ -95,6 +114,7 @@ export type CaptureEndRequest = {
   durationMs: number;
   /** Server time, in ms */
   endedAt: number;
+  audio?: { frameCount: number; dropouts: CaptureDropout[] };
 };
 
 export const capturePaths = {

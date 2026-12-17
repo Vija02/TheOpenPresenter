@@ -9,3 +9,4 @@ pub mod device;
 pub mod feed;
 pub mod flac;
 pub mod session;
+pub mod upload;
