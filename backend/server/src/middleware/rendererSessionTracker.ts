@@ -2,6 +2,7 @@ import { logger } from "@repo/observability";
 import { Express } from "express";
 import { Pool } from "pg";
 
+import { isCloudReachable } from "./cloudReachability";
 import { getRootPgPool } from "./installDatabasePools";
 
 /** How often an open renderer session bumps `last_seen_at` */
@@ -20,6 +21,11 @@ type OpenSession = {
   sessionRowId: string;
   timer: NodeJS.Timeout;
   socketId: string;
+  projectId: string;
+  organizationId: string;
+  /** Null once any of it is unknown */
+  offlineMs: number | null;
+  sampledAt: number;
   pendingClose?: { timer: NodeJS.Timeout; disconnectedAt: Date };
 };
 
@@ -29,6 +35,20 @@ type OpenSession = {
  * rather than by socket alone.
  */
 const openSessions = new Map<string, OpenSession>();
+
+/** Count the time since the last sample as online or offline. */
+const sampleOffline = (open: OpenSession) => {
+  const now = Date.now();
+  const elapsed = now - open.sampledAt;
+  open.sampledAt = now;
+
+  const reachable = isCloudReachable(open.organizationId, open.projectId);
+  if (reachable === null) open.offlineMs = null;
+  else if (!reachable && open.offlineMs !== null) open.offlineMs += elapsed;
+};
+
+const offlineSeconds = (open: OpenSession) =>
+  open.offlineMs === null ? null : Math.round(open.offlineMs / 1000);
 
 const sessionKey = (instanceKey: string, projectId: string) =>
   `${instanceKey}:${projectId}`;
@@ -65,12 +85,13 @@ const INSERT_SESSION_SQL = `
     $5::boolean
   from app_public.projects p
   where p.id = $1::uuid
-  returning id
+  returning id, organization_id
 `;
 
 const HEARTBEAT_SQL = `
   update app_private.renderer_sessions
-  set last_seen_at = now()
+  set last_seen_at = now(),
+      offline_seconds = $2::integer
   where id = $1::uuid
     and ended_at is null
 `;
@@ -79,7 +100,8 @@ const CLOSE_SESSION_SQL = `
   update app_private.renderer_sessions
   set last_seen_at = $2::timestamptz,
       ended_at = $2::timestamptz,
-      end_reason = 'disconnect'
+      end_reason = 'disconnect',
+      offline_seconds = $3::integer
   where id = $1::uuid
     and ended_at is null
   returning
@@ -139,13 +161,26 @@ export const startRendererSession = async ({
     if (!row) return;
 
     const timer = setInterval(() => {
-      rootPgPool.query(HEARTBEAT_SQL, [row.id]).catch((err) => {
-        logger.warn({ err }, "Failed to bump renderer session heartbeat");
-      });
+      // Until it reconnects, the session ended when the socket dropped
+      if (!open.pendingClose) sampleOffline(open);
+      rootPgPool
+        .query(HEARTBEAT_SQL, [row.id, offlineSeconds(open)])
+        .catch((err) => {
+          logger.warn({ err }, "Failed to bump renderer session heartbeat");
+        });
     }, HEARTBEAT_INTERVAL_MS);
     timer.unref?.();
 
-    openSessions.set(key, { sessionRowId: row.id, timer, socketId });
+    const open: OpenSession = {
+      sessionRowId: row.id,
+      timer,
+      socketId,
+      projectId,
+      organizationId: row.organization_id,
+      offlineMs: 0,
+      sampledAt: Date.now(),
+    };
+    openSessions.set(key, open);
   } catch (err) {
     logger.warn({ err, projectId }, "Failed to open renderer session");
   }
@@ -170,7 +205,11 @@ const closeSession = async ({
   try {
     const {
       rows: [row],
-    } = await rootPgPool.query(CLOSE_SESSION_SQL, [open.sessionRowId, endedAt]);
+    } = await rootPgPool.query(CLOSE_SESSION_SQL, [
+      open.sessionRowId,
+      endedAt,
+      offlineSeconds(open),
+    ]);
 
     if (!row) return;
 
@@ -211,6 +250,7 @@ export const endRendererSession = async ({
 
   if (open.pendingClose) return;
 
+  sampleOffline(open);
   const disconnectedAt = new Date();
   const timer = setTimeout(() => {
     const current = openSessions.get(key);

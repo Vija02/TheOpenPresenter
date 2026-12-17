@@ -161,6 +161,16 @@ const task: Task = async (inPayload, helpers) => {
 
     await syncTables(true);
 
+    try {
+      const pushed = await cloud.pushRendererSessions(
+        withPgClient,
+        cloudConnection,
+      );
+      log.info({ pushed }, "Pushed renderer sessions");
+    } catch (sessionsErr) {
+      log.warn({ err: sessionsErr }, "Failed to push renderer sessions");
+    }
+
     // Project phase (tables, projects, documents) is complete
     await cloud.completeSyncRunProjects(withPgClient, syncRunId);
     log.info("Project sync phase complete");

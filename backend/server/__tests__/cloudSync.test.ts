@@ -257,6 +257,70 @@ describe("GraphQL", () => {
     );
   });
 
+  describe("renderer sessions", () => {
+    const PUSH = `mutation ($s: String!, $r: JSON!) { cloudRendererSessionsPush(organizationSlug: $s, sessions: $r) }`;
+    const projectId = "9a000000-0000-4000-8000-0000000000ac";
+    const session = {
+      id: "9b000000-0000-4000-8000-000000000001",
+      projectId,
+      rendererId: "1",
+      isPreview: false,
+      startedAt: "2026-01-04T10:00:00Z",
+      endedAt: "2026-01-04T11:30:00Z",
+      endReason: "disconnect",
+      offlineSeconds: 5400,
+    };
+    const stored = () =>
+      query(
+        `select project_id, source, duration_seconds, offline_seconds,
+           user_id is not null as has_user
+         from app_private.renderer_session_durations
+         where organization_id = $1`,
+        [orgId],
+      );
+
+    it("stores one once, and fills in its project when that arrives", async () => {
+      const push = () =>
+        call("cloudRendererSessionsPush", PUSH, { s: orgSlug, r: [session] });
+      const row = {
+        project_id: null,
+        source: "studio",
+        duration_seconds: 5400,
+        offline_seconds: 5400,
+        has_user: true,
+      };
+
+      await push();
+      expect(await stored()).toEqual([row]);
+
+      await query(
+        `insert into app_public.projects (id, organization_id, name, slug)
+         values ($1, $2, 'Sunday', 'sunday')`,
+        [projectId, orgId],
+      );
+      await push();
+      await push();
+      expect(await stored()).toEqual([{ ...row, project_id: projectId }]);
+    });
+
+    it("refuses a public organization the user is not a member of", async () => {
+      await query(
+        `insert into app_public.organizations (slug, name, is_public)
+         values ($1, 'Public', true)`,
+        [`${orgSlug}-public`],
+      );
+
+      const result = await asUser(PUSH, {
+        s: `${orgSlug}-public`,
+        r: [session],
+      });
+
+      expect(result.errors?.[0]?.message).toBe(
+        "You do not have access to this organization",
+      );
+    });
+  });
+
   describe("live sync hints", () => {
     const value = { name: "Easter", targetDate: null, category: null, tags: [] };
     const push = (id: string, headers?: Record<string, string>) =>

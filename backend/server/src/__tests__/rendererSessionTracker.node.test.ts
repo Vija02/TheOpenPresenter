@@ -13,6 +13,11 @@ vi.mock("@repo/observability", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
+const bridge = vi.hoisted(() => ({ status: null as string | null }));
+vi.mock("../middleware/cloudDocumentBridge/registry", () => ({
+  getSyncState: () => (bridge.status ? { status: bridge.status } : null),
+}));
+
 type Tracker = typeof import("../middleware/rendererSessionTracker");
 
 const app = {} as Express;
@@ -63,12 +68,13 @@ describe("rendererSessionTracker", () => {
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    bridge.status = null;
     queryMock.mockReset();
     let id = 0;
     queryMock.mockImplementation(async (sql: string) => {
       if (sql.includes("insert into")) {
         id += 1;
-        return { rows: [{ id: `row-${id}` }] };
+        return { rows: [{ id: `row-${id}`, organization_id: "org-1" }] };
       }
       return { rows: [{ duration_seconds: 1 }] };
     });
@@ -119,7 +125,7 @@ describe("rendererSessionTracker", () => {
     expect(closeCalls()).toHaveLength(1);
     // Duration is truncated to when the socket actually dropped, not to when
     // the grace period expired.
-    expect(closeCalls()[0]![1]).toEqual(["row-1", expect.any(Date)]);
+    expect(closeCalls()[0]![1]).toEqual(["row-1", expect.any(Date), null]);
   });
 
   it("ignores a late close from a socket that was already replaced", async () => {
@@ -139,6 +145,55 @@ describe("rendererSessionTracker", () => {
     await start("socket-2", "project-1", params);
 
     expect(insertCalls()).toHaveLength(2);
+  });
+
+  describe("offline time", () => {
+    const closedWith = async () => {
+      await end("socket-1", "project-1");
+      await vi.advanceTimersByTimeAsync(60_000);
+      return closeCalls()[0]![1][2];
+    };
+
+    it("adds up the time away from the cloud", async () => {
+      bridge.status = "connected";
+      await start("socket-1", "project-1");
+      await vi.advanceTimersByTimeAsync(60_000);
+      bridge.status = "disconnected";
+      await vi.advanceTimersByTimeAsync(90_000);
+
+      expect(await closedWith()).toBe(90);
+    });
+
+    it("is zero when the cloud was there throughout", async () => {
+      bridge.status = "connected";
+      await start("socket-1", "project-1");
+      await vi.advanceTimersByTimeAsync(90_000);
+
+      expect(await closedWith()).toBe(0);
+    });
+
+    it("goes by the organization for a project not on the cloud yet", async () => {
+      const { setCloudReachable } = await import(
+        "../middleware/cloudReachability"
+      );
+      setCloudReachable("org-1", false);
+      await start("socket-1", "project-1");
+      await vi.advanceTimersByTimeAsync(60_000);
+      bridge.status = "connected";
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(await closedWith()).toBe(60);
+    });
+
+    it("is unknown if any of it is", async () => {
+      bridge.status = "unauthorized";
+      await start("socket-1", "project-1");
+      await vi.advanceTimersByTimeAsync(60_000);
+      bridge.status = "connected";
+      await vi.advanceTimersByTimeAsync(60_000);
+
+      expect(await closedWith()).toBeNull();
+    });
   });
 
   describe("parseRendererSessionParams", () => {

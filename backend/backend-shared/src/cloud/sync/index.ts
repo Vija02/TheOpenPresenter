@@ -8,3 +8,4 @@ export * from "./organization";
 export * from "./queue";
 export * from "./cloudHints";
 export * from "./recordings";
+export * from "./rendererSessions";

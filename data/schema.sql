@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 0mk3fQILOmGgGFsLzhOSi2RPt8w2Sa9vZlZuJ60CUytweKiQ6HJXnA2QleohTTi
+\restrict 9jneXPpXMiTKnaaxWbwMNoWLJZk27vjljeSaycNj3o21NAk7F3fgNyEHm8L2Ffy
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6264,7 +6264,12 @@ CREATE TABLE app_private.renderer_sessions (
     started_at timestamp with time zone DEFAULT now() NOT NULL,
     last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
     ended_at timestamp with time zone,
-    end_reason text
+    end_reason text,
+    source text DEFAULT 'cloud'::text NOT NULL,
+    offline_seconds integer,
+    synced_at timestamp with time zone,
+    synced_with_project boolean DEFAULT false NOT NULL,
+    CONSTRAINT renderer_sessions_source_check CHECK ((source = ANY (ARRAY['cloud'::text, 'studio'::text])))
 );
 
 
@@ -6285,7 +6290,9 @@ CREATE VIEW app_private.renderer_session_durations AS
     rs.ended_at,
     rs.end_reason,
     (o.slug OPERATOR(public.=) 'demo'::public.citext) AS is_demo,
-    (EXTRACT(epoch FROM (COALESCE(rs.ended_at, rs.last_seen_at) - rs.started_at)))::integer AS duration_seconds
+    (EXTRACT(epoch FROM (COALESCE(rs.ended_at, rs.last_seen_at) - rs.started_at)))::integer AS duration_seconds,
+    rs.source,
+    rs.offline_seconds
    FROM (app_private.renderer_sessions rs
      JOIN app_public.organizations o ON ((o.id = rs.organization_id)));
 
@@ -13222,5 +13229,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 0mk3fQILOmGgGFsLzhOSi2RPt8w2Sa9vZlZuJ60CUytweKiQ6HJXnA2QleohTTi
+\unrestrict 9jneXPpXMiTKnaaxWbwMNoWLJZk27vjljeSaycNj3o21NAk7F3fgNyEHm8L2Ffy
 

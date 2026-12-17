@@ -14,7 +14,7 @@ const PRESENCE_REFRESH_MS = 30_000;
 
 type PubSub = { asyncIterator<T>(topic: string): AsyncIterator<T> };
 
-const memberOrganizationId = async (
+export const memberOrganizationId = async (
   context: OurGraphQLContext,
   organizationSlug: string,
 ) => {

@@ -5,6 +5,7 @@ import { cloudOrganizationList } from "./cloudOrganizationList";
 import { cloudOrganizationSync } from "./cloudOrganizationSync";
 import { cloudPluginTableRows } from "./cloudPluginTableRows";
 import { cloudProjectSync } from "./cloudProjectSync";
+import { cloudRendererSessions } from "./cloudRendererSessions";
 import { syncCloudConnection } from "./syncCloudConnection";
 
 export default [
@@ -15,5 +16,6 @@ export default [
   cloudOrganizationSync,
   cloudPluginTableRows,
   cloudProjectSync,
+  cloudRendererSessions,
   syncCloudConnection,
 ];
