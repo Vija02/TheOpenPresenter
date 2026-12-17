@@ -1,3 +1,4 @@
+import { getLoginUrl } from "@repo/lib";
 import {
   Button,
   Dialog,
@@ -18,8 +19,8 @@ type Props = {
 export const PublicAccessNoticeDialog = ({
   isOpen,
   onClose,
-  title = "Action disabled",
-  message = "You're viewing this project via its public link. This action is disabled for public viewers.",
+  title = "Log in to use this",
+  message = "You opened this project from its public link. Log in as a member of its organization to use this.",
 }: Props) => {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -29,7 +30,12 @@ export const PublicAccessNoticeDialog = ({
         </DialogHeader>
         <DialogBody>{message}</DialogBody>
         <DialogFooter>
-          <Button onClick={onClose}>Close</Button>
+          <Button variant="outline" onClick={onClose}>
+            Not now
+          </Button>
+          <Button asChild>
+            <a href={getLoginUrl()}>Log in</a>
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

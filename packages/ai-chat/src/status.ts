@@ -1,12 +1,14 @@
-import { appData } from "@repo/lib";
+import { appData, getLoginUrl } from "@repo/lib";
 import { useEffect, useState } from "react";
 
 /**
  * Whether AI works for an organization, and what the user can do when it does
- * not. Mirrors `AiStatus` in @repo/base-plugin/server.
+ * not. Mirrors `AiStatus` in @repo/base-plugin/server, plus "login" for when
+ * the server answers that nobody is signed in.
  */
 export type AiStatus =
   | { state: "available" }
+  | { state: "login"; actionUrl: string }
   | { state: "connect"; actionUrl: string | null }
   | { state: "reconnect"; actionUrl: string | null }
   | { state: "offline" }
@@ -22,6 +24,11 @@ export const describeAiStatus = (status: AiStatus): AiStatusView | null => {
   switch (status.state) {
     case "available":
       return null;
+    case "login":
+      return {
+        message: "AI is only available when you're logged in.",
+        action: { label: "Log in", url: status.actionUrl },
+      };
     case "connect":
       return {
         message: "AI works through TheOpenPresenter Cloud.",
@@ -64,11 +71,18 @@ const fetchAiStatus = (organizationId: string): Promise<AiStatus | null> => {
     `${window.location.origin}/ai/status?organizationId=${encodeURIComponent(organizationId)}`,
     { headers: { ...appData.getProxyConfig().headers } },
   )
-    .then((res) => (res.ok ? (res.json() as Promise<AiStatus>) : null))
+    .then((res): Promise<AiStatus> | AiStatus | null => {
+      if (res.status === 401) {
+        return { state: "login", actionUrl: getLoginUrl() };
+      }
+      return res.ok ? res.json() : null;
+    })
     // An older server without the route: assume it works, as before.
     .catch(() => null)
     .then((answer) => {
       lastKnown.set(organizationId, answer);
+      // Not kept, so coming back from logging in is noticed right away
+      if (answer?.state === "login") cache.delete(organizationId);
       return answer;
     });
   cache.set(organizationId, { at: Date.now(), status });

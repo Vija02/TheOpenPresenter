@@ -20,8 +20,13 @@ export interface PopConfirmProps {
   cancelText?: React.ReactNode;
   okButtonProps?: React.ComponentProps<typeof Button>;
   cancelButtonProps?: React.ComponentProps<typeof Button>;
+  /** Disables the trigger. With `style`, lets `LoginRequired` wrap this. */
+  disabled?: boolean;
+  style?: React.CSSProperties;
   children?: React.ReactNode;
 }
+
+type TriggerProps = { disabled?: boolean; style?: React.CSSProperties };
 
 export function PopConfirm({
   title = "This is a destructive action",
@@ -32,6 +37,8 @@ export function PopConfirm({
   cancelText = "Cancel",
   okButtonProps,
   cancelButtonProps,
+  disabled,
+  style,
   children,
 }: PopConfirmProps) {
   const { open, onClose, setOpen } = useDisclosure();
@@ -67,6 +74,13 @@ export function PopConfirm({
     },
     [handleConfirm],
   );
+
+  if (disabled && React.isValidElement<TriggerProps>(children)) {
+    return React.cloneElement(children, {
+      disabled: true,
+      style: { ...children.props.style, ...style },
+    });
+  }
 
   return (
     <Popover open={open} onOpenChange={setOpen}>

@@ -9,10 +9,11 @@ export type AiCapabilityRequestOptions = {
   getExtraBody?: () => Record<string, unknown>;
 };
 
-const messageForStatus = (status: number): string => {
+/** What to tell the user when an AI request is refused. */
+export const messageForStatus = (status: number): string => {
   switch (status) {
     case 401:
-      return "Your session expired. Reload and sign in again.";
+      return "Log in to use AI.";
     case 404:
       return "That AI feature is not available on this server.";
     case 413:

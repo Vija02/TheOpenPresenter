@@ -12,6 +12,7 @@ import { type AiStatus, describeAiStatus, openAiStatusAction } from "../status";
 import { AiUpgradeIcon } from "./AiUpgradeIcon";
 
 const TITLES: Record<Exclude<AiStatus["state"], "available">, string> = {
+  login: "Log in to use AI",
   connect: "Connect to use AI",
   reconnect: "Reconnect to use AI",
   offline: "You're offline",
