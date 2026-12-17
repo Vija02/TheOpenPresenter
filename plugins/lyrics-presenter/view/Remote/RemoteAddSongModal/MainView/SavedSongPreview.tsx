@@ -43,7 +43,7 @@ export const SavedSongPreview = ({
         open ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
       )}
     >
-      <div className="overflow-hidden">
+      <div className="min-h-0 overflow-clip">
         <div
           data-testid="ly-song-preview"
           className={cn(
