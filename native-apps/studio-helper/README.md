@@ -16,6 +16,8 @@ to do with installing or running the server runtime.
   advertised only while hosting. Each peer found is asked for its name and
   server port over a small info protocol (ALPN `top/info/0`) and listed only
   if it answers. Joining without a port uses the host's port.
+- **Multitrack recording.** Every channel of an audio interface to its own
+  FLAC file, which browsers can't do: they stop at stereo.
 - **`grab-input`.** `EVIOCGRAB` on an evdev device passed as fd 3 (Linux), so
   clicker presses go only to the app.
 
@@ -56,6 +58,31 @@ With `start`, `--port` forwards to a fixed port instead of the runtime's. With
 
 Both roles share one iroh endpoint and identity. Incoming connections are
 refused unless hosting is on.
+
+## Recording audio
+
+```sh
+top-studio-helper audio devices
+top-studio-helper audio record --device XR18 --channels "1=Vocals,2-16,17+18=Main"
+```
+
+Each recording is a folder with `recording.json` and a `part-N` folder of FLAC
+files. All files in a part start at the same sample and are the same length.
+
+- **Lost audio becomes silence** of the same length, in the same place
+  (`audio/clock.rs`). Losses under 10 ms can't be told from timing jitter.
+- **`recording.json` says why**: `bufferFull` is this computer or its disk,
+  `device` is the device, cable or driver. `bufferPeakPercent` shows how close
+  it came to losing audio: about 10 is normal, 100 loses some.
+- **`startedAt` allows for the driver's delay**, to line up with video.
+- **An unplugged device** ends the part. When it's back, the next one starts.
+- **After a crash**, `audio recover` or the next `audio record` with the same
+  `--out` finishes the files. About the last second is lost, or up to 10 after
+  a power cut. Files may then differ in length; `frames` is the shortest.
+
+Windows needs the mixer's ASIO driver and a build with `--features asio`, which
+needs LLVM and downloads Steinberg's SDK. Without it, Windows usually offers
+only some of the channels.
 
 ## How it finds the server
 
