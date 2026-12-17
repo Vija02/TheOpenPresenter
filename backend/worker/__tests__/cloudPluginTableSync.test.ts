@@ -1311,6 +1311,11 @@ describe("cameras", () => {
         VERSION_ID,
       ]),
     ).toEqual([{ track_id: TRACK_ID }]);
+    expect(
+      await query(`select tags from app_public.medias where id = $1`, [
+        MEDIA_ID,
+      ]),
+    ).toEqual([{ tags: ["recording", "camera"] }]);
   });
 
   it("pushes a camera recorded here, without its secret or upload progress", async () => {

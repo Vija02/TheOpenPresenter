@@ -271,6 +271,11 @@ describe("capture_tracks__join", () => {
     );
     // Remuxed, so the duration is known
     expect(await durationOf(upload.data, "webm")).toBeCloseTo(3, 0);
+    const [media] = await query(
+      `select tags from app_public.medias where id = $1`,
+      [version.media_id],
+    );
+    expect(media.tags).toEqual(["recording", "camera"]);
 
     const [row] = await query(
       `select join_status from app_private.capture_track_uploads where track_id = $1`,
