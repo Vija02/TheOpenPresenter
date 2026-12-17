@@ -95,8 +95,9 @@ files. All files in a part start at the same sample and are the same length.
   and the device's secret. A file is deleted once the server has all of it.
 
 Windows needs the mixer's ASIO driver and a build with `--features asio`, which
-needs LLVM and downloads Steinberg's SDK. Without it, Windows usually offers
-only some of the channels.
+needs LLVM and Steinberg's SDK 2.3.4 unzipped, with `CPAL_ASIO_DIR` set to its
+folder (2.3.5 doesn't build; see `.github/workflows/studio.yml`). Without it,
+Windows usually offers only some of the channels.
 
 ## How it finds the server
 

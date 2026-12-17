@@ -57,7 +57,7 @@ libc = "0.2"
 tempfile = "3"
 
 [features]
-# Windows only. The build needs LLVM, and downloads Steinberg's SDK
+# Windows only. The build needs LLVM, and the ASIO SDK (see the README)
 asio = ["cpal/asio"]
 
 [profile.release]
