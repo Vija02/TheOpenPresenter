@@ -36,7 +36,10 @@ const Landing = () => {
   return (
     <>
       {/* Landing content: the main view stays inline */}
-      <div className="w-full max-w-full p-3" data-testid="ly-landing">
+      <div
+        className="w-full max-w-full p-3 flex flex-col overflow-y-auto"
+        data-testid="ly-landing"
+      >
         <MainView
           onImportSong={(mwlId) => setRoute({ view: "importSong", mwlId })}
           onSelectSetlist={(setlist) =>

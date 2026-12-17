@@ -1,8 +1,8 @@
-import { Skeleton } from "@repo/ui";
 import { useMemo } from "react";
 
 import { trpc } from "../../../trpc";
-import { SetlistCard } from "./SetlistCard";
+import { uniqueById } from "./LoadMore";
+import { SetlistCard, SetlistCardSkeleton, SetlistGrid } from "./SetlistCard";
 import { Setlist } from "./setlistTypes";
 
 const PlanCard = ({
@@ -59,7 +59,7 @@ const PlanCard = ({
   );
 
   if (songsQuery.isLoading) {
-    return <Skeleton className="w-56 h-28 shrink-0" />;
+    return <SetlistCardSkeleton />;
   }
 
   return (
@@ -76,20 +76,26 @@ export const PlanningCenterSetlists = ({
   connectionId: string | null;
   onSelectSetlist: (setlist: Setlist) => void;
 }) => {
-  const plansQuery = trpc.lyricsPresenter.planningCenter.plans.useQuery(
+  const plansQuery = trpc.lyricsPresenter.planningCenter.plans.useInfiniteQuery(
     { pluginId, connectionId: connectionId! },
-    { enabled: !!connectionId },
+    {
+      enabled: !!connectionId,
+      getNextPageParam: (lastPage) => lastPage.nextCursor,
+    },
+  );
+  const plans = uniqueById(
+    (plansQuery.data?.pages ?? []).flatMap((page) => page.plans),
   );
 
   return (
     <div className="stack-col items-stretch gap-2">
-      <div className="flex gap-2 overflow-x-auto pb-2">
+      <SetlistGrid query={plansQuery}>
         {plansQuery.isLoading &&
           Array.from(new Array(4)).map((_, i) => (
-            <Skeleton key={i} className="w-56 h-28 shrink-0" />
+            <SetlistCardSkeleton key={i} />
           ))}
 
-        {plansQuery.data?.plans.map((plan) => (
+        {plans.map((plan) => (
           <PlanCard
             key={`${plan.serviceTypeId}-${plan.id}`}
             pluginId={pluginId}
@@ -99,14 +105,14 @@ export const PlanningCenterSetlists = ({
           />
         ))}
 
-        {plansQuery.data?.plans.length === 0 && (
-          <p className="text-sm text-secondary py-2">
+        {plansQuery.data && plans.length === 0 && (
+          <p className="text-sm text-secondary py-2 col-span-full">
             No service plans found in this Planning Center account.
           </p>
         )}
-      </div>
+      </SetlistGrid>
 
-      {plansQuery.error && (
+      {plansQuery.error && !plansQuery.isFetchNextPageError && (
         <p className="text-sm text-red-600">
           {plansQuery.error.message ||
             "Could not load plans from Planning Center."}

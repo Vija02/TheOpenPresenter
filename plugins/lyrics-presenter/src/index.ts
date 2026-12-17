@@ -366,13 +366,19 @@ const getAppRouter =
             }),
 
           recent: t.procedure
-            .input(z.object({ pluginId: z.string() }))
+            .input(
+              z.object({
+                pluginId: z.string(),
+                cursor: z.number().int().min(0).nullish(),
+              }),
+            )
             .query(async ({ input, ctx }) => {
               const { organizationId } = resolveContext(input.pluginId);
               return listRecentSongs(
                 serverPluginApi,
                 authOf(ctx),
                 organizationId,
+                { offset: input.cursor ?? 0 },
               );
             }),
 
@@ -511,12 +517,18 @@ const getAppRouter =
               };
             }),
 
-          playlist: t.publicProcedure.query(async () => {
-            const res = await axios("https://myworshiplist.com/api/songlists");
-            return {
-              data: res.data.data,
-            };
-          }),
+          playlist: t.publicProcedure
+            .input(z.object({ cursor: z.number().int().min(1).nullish() }))
+            .query(async ({ input }) => {
+              const page = input.cursor ?? 1;
+              const res = await axios(
+                `https://myworshiplist.com/api/songlists?page=${page}`,
+              );
+              return {
+                data: res.data.data,
+                nextCursor: page < res.data.meta.last_page ? page + 1 : null,
+              };
+            }),
         },
 
         planningCenter: createPlanningCenterRouter(t, serverPluginApi),

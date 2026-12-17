@@ -10,9 +10,11 @@ import { useAddSongScene } from "../useAddSongScene";
 export const SavedSongPreview = ({
   saved,
   onClose,
+  stackInSidebar = false,
 }: {
   saved: SavedSong;
   onClose: () => void;
+  stackInSidebar?: boolean;
 }) => {
   const { close, addLinkedSavedSong } = useAddSongScene();
 
@@ -44,7 +46,10 @@ export const SavedSongPreview = ({
       <div className="overflow-hidden">
         <div
           data-testid="ly-song-preview"
-          className="relative flex items-end gap-3 border-l-3 border-fill-info bg-surface-secondary px-3 py-2"
+          className={cn(
+            "relative flex items-end gap-3 border-l-3 border-fill-info bg-surface-secondary px-3 py-2",
+            stackInSidebar && "@4xl:flex-col @4xl:items-stretch",
+          )}
         >
           <button
             type="button"

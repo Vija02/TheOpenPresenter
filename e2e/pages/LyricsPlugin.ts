@@ -8,7 +8,9 @@ export class LyricsPlugin {
 
   constructor(public readonly page: Page) {
     // The unified search box (songbook + MyWorshipList import).
-    this.searchSongTitleInput = page.getByPlaceholder("Search songs...");
+    this.searchSongTitleInput = page.getByPlaceholder(
+      "Search by song title or artist...",
+    );
     this.addToListFormButton = page.getByRole("button", {
       name: "Add to list",
     });
@@ -71,7 +73,9 @@ export class LyricsPlugin {
    */
   async addSong(songName: string) {
     const scope = await this.openAddSurface();
-    await scope.getByPlaceholder("Search songs...").fill(songName);
+    await scope
+      .getByPlaceholder("Search by song title or artist...")
+      .fill(songName);
 
     // Target the MyWorshipList "Import" section specifically — the search also
     // renders Songbook matches (and recent songs), which we must not pick here.
@@ -93,7 +97,9 @@ export class LyricsPlugin {
    */
   async openImportSong(songName: string) {
     const scope = await this.openAddSurface();
-    await scope.getByPlaceholder("Search songs...").fill(songName);
+    await scope
+      .getByPlaceholder("Search by song title or artist...")
+      .fill(songName);
     await scope
       .getByTestId("ly-import-result")
       .filter({ hasText: songName })

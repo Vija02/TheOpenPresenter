@@ -1,8 +1,8 @@
-import { Skeleton } from "@repo/ui";
 import { useMemo } from "react";
 
 import { trpc } from "../../../trpc";
-import { SetlistCard } from "./SetlistCard";
+import { uniqueById } from "./LoadMore";
+import { SetlistCard, SetlistCardSkeleton, SetlistGrid } from "./SetlistCard";
 import { Setlist } from "./setlistTypes";
 
 type Plan = {
@@ -60,21 +60,27 @@ export const ChurchSuiteSetlists = ({
   pluginId: string;
   onSelectSetlist: (setlist: Setlist) => void;
 }) => {
-  const plansQuery = trpc.lyricsPresenter.churchSuite.plans.useQuery({
-    pluginId,
-  });
+  const plansQuery = trpc.lyricsPresenter.churchSuite.plans.useInfiniteQuery(
+    {
+      pluginId,
+    },
+    { getNextPageParam: (lastPage) => lastPage.nextCursor },
+  );
 
   const setlists = useMemo(
-    () => (plansQuery.data?.plans ?? []).map(toSetlist),
+    () =>
+      uniqueById(
+        (plansQuery.data?.pages ?? []).flatMap((page) => page.plans),
+      ).map(toSetlist),
     [plansQuery.data],
   );
 
   return (
     <div className="stack-col items-stretch gap-2">
-      <div className="flex gap-2 overflow-x-auto pb-2">
+      <SetlistGrid query={plansQuery}>
         {plansQuery.isLoading &&
           Array.from(new Array(4)).map((_, i) => (
-            <Skeleton key={i} className="w-56 h-28 shrink-0" />
+            <SetlistCardSkeleton key={i} />
           ))}
 
         {setlists.map((setlist) => (
@@ -85,15 +91,14 @@ export const ChurchSuiteSetlists = ({
           />
         ))}
 
-        {plansQuery.data?.plans.length === 0 && (
-          <p className="text-sm text-secondary py-2">
-            No plans in ChurchSuite from the last two weeks or the next two
-            months.
+        {plansQuery.data && setlists.length === 0 && (
+          <p className="text-sm text-secondary py-2 col-span-full">
+            No plans in ChurchSuite from the last year or the next two months.
           </p>
         )}
-      </div>
+      </SetlistGrid>
 
-      {plansQuery.error && (
+      {plansQuery.error && !plansQuery.isFetchNextPageError && (
         <p className="text-sm text-red-600">
           {plansQuery.error.message || "Could not load plans from ChurchSuite."}
         </p>

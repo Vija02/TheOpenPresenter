@@ -1,7 +1,7 @@
 import { Input, LoadingInline, Pagination, Skeleton, cn } from "@repo/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Highlighter from "react-highlight-words";
-import { VscClose } from "react-icons/vsc";
+import { VscClose, VscSearch } from "react-icons/vsc";
 import { useDebounce } from "use-debounce";
 
 import { SavedSong } from "../../../../src";
@@ -16,12 +16,14 @@ export const SearchSong = ({
   setSelectedSavedSong,
   onSelectImportSong,
   onSearchingChange,
+  variant = "compact",
 }: {
   initialValue: string | null;
   selectedSavedSong: SavedSong | null;
   setSelectedSavedSong: React.Dispatch<React.SetStateAction<SavedSong | null>>;
   onSelectImportSong: (id: number) => void;
   onSearchingChange?: (searching: boolean) => void;
+  variant?: "hero" | "compact";
 }) => {
   const pluginApi = usePluginAPI();
   const pluginId = pluginApi.pluginContext.pluginId;
@@ -35,14 +37,22 @@ export const SearchSong = ({
 
   const savedSongsQuery = trpc.lyricsPresenter.savedSongs.list.useQuery(
     { pluginId },
-    { enabled: !isPublicAccess },
+    // Studio's server is on this machine, so it still answers when offline
+    { enabled: !isPublicAccess, networkMode: "always" },
   );
 
-  const { data: songData, isLoading: isSearchLoading } =
-    trpc.lyricsPresenter.myworshiplist.search.useQuery(
-      { title: debouncedSearchInput, page: pageOffset + 1 },
-      { enabled: hasQuery },
-    );
+  const {
+    data: songData,
+    isLoading: isSearchLoading,
+    isError: isSearchError,
+    isPaused: isSearchPaused,
+  } = trpc.lyricsPresenter.myworshiplist.search.useQuery(
+    { title: debouncedSearchInput, page: pageOffset + 1 },
+    { enabled: hasQuery },
+  );
+
+  // A new search may not have as many pages as the last one
+  useEffect(() => setPageOffset(0), [debouncedSearchInput]);
 
   const localResults = useMemo(() => {
     const all = savedSongsQuery.data ?? [];
@@ -69,6 +79,8 @@ export const SearchSong = ({
     onSearchingChange?.(hasQuery);
   }, [hasQuery, onSearchingChange]);
 
+  const isHero = variant === "hero" && !hasQuery;
+
   const sectionHeader = (label: string) => (
     <p className="font-bold text-sm px-1 mb-1">{label}</p>
   );
@@ -77,17 +89,42 @@ export const SearchSong = ({
     <div
       className={cn("w-full gap-2 flex flex-col", hasQuery && "flex-1 min-h-0")}
     >
-      <div className="relative" data-cue="lyrics-search">
+      {isHero && (
+        <div className="stack-col items-center gap-1 text-center mb-1 @xl:gap-2 @xl:mb-4">
+          <p className="text-2xl @xl:text-3xl font-bold">Find a song</p>
+          <p className="text-secondary max-w-2xl">
+            Search thousands of worship songs and import the lyrics in one
+            click.
+          </p>
+        </div>
+      )}
+      <div
+        className={cn("relative", isHero && "w-full max-w-2xl mx-auto")}
+        data-cue="lyrics-search"
+      >
+        <VscSearch
+          className={cn(
+            "absolute top-1/2 -translate-y-1/2 text-secondary pointer-events-none",
+            "left-3 size-4",
+            isHero && "@xl:left-5 @xl:size-5",
+          )}
+        />
         <Input
           ref={focusElement}
-          className="pr-8"
-          placeholder="Search songs..."
+          className={cn(
+            isHero
+              ? "h-12 pl-9 pr-8 text-base @xl:h-14 @xl:pl-13 @xl:pr-12 @xl:text-lg"
+              : "h-11 pl-9 pr-8 text-base",
+          )}
+          placeholder="Search by song title or artist..."
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
         <div
-          className="absolute top-0 bottom-0 flex items-center"
-          style={{ right: 8 }}
+          className={cn(
+            "absolute top-0 bottom-0 right-2 flex items-center",
+            isHero && "@xl:right-4",
+          )}
         >
           {isLoading ? (
             <LoadingInline />
@@ -172,54 +209,71 @@ export const SearchSong = ({
             </div>
           )}
 
-          {/* Import from MyWorshipList (third-party) */}
-          {myWorshipListResults.length > 0 && (
-            <div className="mt-3 pt-3 border-t border-stroke">
-              <div className="flex items-baseline gap-2 px-1 mb-1">
-                <p className="font-bold text-sm">Import</p>
+          {/* MyWorshipList (third-party) */}
+          <div
+            className={cn(
+              !isPublicAccess && "mt-3 pt-3 border-t border-stroke",
+            )}
+          >
+            {sectionHeader("Online search")}
+            {isSearchLoading ? (
+              <div className="stack-col items-stretch gap-1">
+                {Array.from(new Array(4)).map((_, i) => (
+                  <Skeleton key={i} className="w-full h-10" />
+                ))}
+              </div>
+            ) : isSearchPaused && !songData ? (
+              <p className="text-secondary text-sm px-1 py-2">
+                You're offline. Connect to the internet to search for songs
+                online.
+              </p>
+            ) : isSearchError ? (
+              <p className="text-secondary text-sm px-1 py-2">
+                Online search isn't working right now. Please try again later.
+              </p>
+            ) : myWorshipListResults.length === 0 ? (
+              <p className="text-secondary text-sm px-1 py-2">
+                No matching songs online. Try a different title or artist.
+              </p>
+            ) : null}
+            {myWorshipListResults.map((x: any) => (
+              <div
+                key={`mwl-${x.id}`}
+                data-testid="ly-import-result"
+                className="cursor-pointer py-1 px-1 hover:bg-surface-primary-hover"
+                onClick={() => onSelectImportSong(x.id)}
+              >
+                <p className="leading-4">
+                  {/* @ts-ignore */}
+                  <Highlighter
+                    searchWords={[debouncedSearchInput]}
+                    autoEscape={true}
+                    textToHighlight={x.title || "Untitled"}
+                  />
+                </p>
                 <p className="text-xs text-secondary">
-                  (powered by MyWorshipList)
+                  {/* @ts-ignore */}
+                  <Highlighter
+                    searchWords={[debouncedSearchInput]}
+                    autoEscape={true}
+                    textToHighlight={x.author || "-"}
+                  />
                 </p>
               </div>
-              {myWorshipListResults.map((x: any) => (
-                <div
-                  key={`mwl-${x.id}`}
-                  data-testid="ly-import-result"
-                  className="cursor-pointer py-1 px-1 hover:bg-surface-primary-hover"
-                  onClick={() => onSelectImportSong(x.id)}
-                >
-                  <p className="leading-4">
-                    {/* @ts-ignore */}
-                    <Highlighter
-                      searchWords={[debouncedSearchInput]}
-                      autoEscape={true}
-                      textToHighlight={x.title || "Untitled"}
-                    />
-                  </p>
-                  <p className="text-xs text-secondary">
-                    {/* @ts-ignore */}
-                    <Highlighter
-                      searchWords={[debouncedSearchInput]}
-                      autoEscape={true}
-                      textToHighlight={x.author || "-"}
-                    />
-                  </p>
-                </div>
-              ))}
+            ))}
 
-              {(songData?.totalPage ?? 0) > 1 && (
-                <div className="flex mt-3 justify-center">
-                  <Pagination
-                    onPageChange={(page) => {
-                      setPageOffset(page.selected);
-                    }}
-                    pageCount={songData?.totalPage}
-                    forcePage={pageOffset}
-                  />
-                </div>
-              )}
-            </div>
-          )}
+            {(songData?.totalPage ?? 0) > 1 && (
+              <div className="flex mt-3 justify-center">
+                <Pagination
+                  onPageChange={(page) => {
+                    setPageOffset(page.selected);
+                  }}
+                  pageCount={songData?.totalPage}
+                  forcePage={pageOffset}
+                />
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

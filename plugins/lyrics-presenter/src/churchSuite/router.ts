@@ -34,8 +34,11 @@ const authOf = (ctx: RequestCtx) => ({
 
 const PAST_DAYS = 14;
 const FUTURE_DAYS = 60;
-const MAX_PLANS = 12;
-const PLANS_PER_STATUS = 50;
+const PLANS_PER_PAGE = 12;
+// The API's maximum page size
+const PLANS_PER_STATUS = 250;
+const OLDER_STEP_DAYS = 90;
+const OLDER_STEPS = 4;
 const ARRANGEMENT_CONCURRENCY = 4;
 
 const ARRANGEMENT_TTL_MS = 5 * 60 * 1000;
@@ -206,33 +209,66 @@ export const createChurchSuiteRouter = (t: TRPCObject, api: Api) => {
         return { success: true };
       }),
 
-    /** The plans around today, nearest first, with their songs */
+    /** The plans around today, nearest first, then older ones, with songs */
     plans: t.procedure
-      .input(z.object({ pluginId: z.string() }))
-      .query(async ({ input: { pluginId }, ctx }) => {
+      .input(
+        z.object({
+          pluginId: z.string(),
+          cursor: z
+            .object({
+              step: z.number().int().min(0).max(OLDER_STEPS),
+              offset: z.number().int().min(0),
+            })
+            .nullish(),
+        }),
+      )
+      .query(async ({ input: { pluginId, cursor }, ctx }) => {
         const { organizationId } = await requireOrgAccess(pluginId, ctx);
 
         return withToken(organizationId, async (accessToken) => {
           const now = Date.now();
-          const window = {
-            startsAfter: isoDate(new Date(now - PAST_DAYS * 86_400_000)),
-            startsBefore: isoDate(new Date(now + FUTURE_DAYS * 86_400_000)),
-            perPage: PLANS_PER_STATUS,
-          };
-
-          const [published, drafts] = await Promise.all([
-            listPlans(accessToken, { ...window, status: "published" }),
-            listPlans(accessToken, { ...window, status: "draft" }),
-          ]);
-
+          const daysFromNow = (days: number) =>
+            isoDate(new Date(now + days * 86_400_000));
           const startOf = (plan: { date: string; time: string | null }) =>
             new Date(`${plan.date}T${plan.time ?? "00:00:00"}`).getTime();
 
-          const plans = [...published, ...drafts]
-            .sort(
+          const listStep = async (step: number) => {
+            const window = {
+              startsAfter: daysFromNow(-PAST_DAYS - step * OLDER_STEP_DAYS),
+              // Overlaps a day with the previous step so none fall in between
+              startsBefore: daysFromNow(
+                step === 0
+                  ? FUTURE_DAYS
+                  : -PAST_DAYS - (step - 1) * OLDER_STEP_DAYS + 1,
+              ),
+              perPage: PLANS_PER_STATUS,
+            };
+            const [published, drafts] = await Promise.all([
+              listPlans(accessToken, { ...window, status: "published" }),
+              listPlans(accessToken, { ...window, status: "draft" }),
+            ]);
+            return [...published, ...drafts].sort(
               (a, b) => Math.abs(startOf(a) - now) - Math.abs(startOf(b) - now),
-            )
-            .slice(0, MAX_PLANS);
+            );
+          };
+
+          let step = cursor?.step ?? 0;
+          let offset = cursor?.offset ?? 0;
+          let stepPlans = await listStep(step);
+          // Skip gaps so "Load more" doesn't come back empty
+          while (stepPlans.length === 0 && step < OLDER_STEPS) {
+            step++;
+            offset = 0;
+            stepPlans = await listStep(step);
+          }
+
+          const plans = stepPlans.slice(offset, offset + PLANS_PER_PAGE);
+          const nextCursor =
+            offset + PLANS_PER_PAGE < stepPlans.length
+              ? { step, offset: offset + PLANS_PER_PAGE }
+              : step < OLDER_STEPS
+                ? { step: step + 1, offset: 0 }
+                : null;
 
           const items = await listPlanSongItems(
             accessToken,
@@ -290,6 +326,7 @@ export const createChurchSuiteRouter = (t: TRPCObject, api: Api) => {
                   ];
                 }),
             })),
+            nextCursor,
           };
         });
       }),
