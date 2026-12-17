@@ -106,7 +106,8 @@ describe("linked files", () => {
       await vi.waitFor(async () => {
         await vi.advanceTimersByTimeAsync(3100);
         expect(second.sent).toHaveLength(2);
-      });
+        // macOS can take over a second to report a change
+      }, 5000);
       expect(first.sent).toHaveLength(1);
       watchFiles(second, []);
     } finally {
