@@ -1,11 +1,4 @@
-import {
-  Button,
-  OverlayToggle,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@repo/ui";
+import { Button, Tabs, TabsContent, TabsList, TabsTrigger } from "@repo/ui";
 import { useState } from "react";
 import {
   VscChevronDown,
@@ -14,7 +7,6 @@ import {
 } from "react-icons/vsc";
 
 import { usePluginAPI } from "../../../pluginApi";
-import SetlistSourcesModal from "../../SetlistSourcesModal";
 import { useSetlistSources } from "../../useSetlistSources";
 import { ChurchSuiteSetlists } from "./ChurchSuiteSetlists";
 import { MyWorshipListSetlists } from "./MyWorshipListSetlists";
@@ -29,10 +21,12 @@ export const ImportPlaylist = ({
   onSelectSetlist,
   open,
   onToggleOpen,
+  onOpenSources,
 }: {
   onSelectSetlist: (setlist: Setlist) => void;
   open: boolean;
   onToggleOpen: () => void;
+  onOpenSources: () => void;
 }) => {
   const pluginApi = usePluginAPI();
   const pluginId = pluginApi.pluginContext.pluginId;
@@ -84,21 +78,15 @@ export const ImportPlaylist = ({
         </button>
 
         {!isPublicAccess && (
-          <OverlayToggle
-            toggler={({ onToggle }) => (
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={onToggle}
-                title="Setlist sources"
-                data-testid="ly-setlist-sources"
-              >
-                <VscSettingsGear />
-              </Button>
-            )}
+          <Button
+            size="xs"
+            variant="ghost"
+            onClick={onOpenSources}
+            title="Setlist sources"
+            data-testid="ly-setlist-sources"
           >
-            <SetlistSourcesModal />
-          </OverlayToggle>
+            <VscSettingsGear />
+          </Button>
         )}
       </div>
 

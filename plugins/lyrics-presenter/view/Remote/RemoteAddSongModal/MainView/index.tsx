@@ -1,8 +1,9 @@
-import { Skeleton, cn } from "@repo/ui";
+import { OverlayToggle, Skeleton, cn } from "@repo/ui";
 import { useEffect, useState } from "react";
 
 import { SavedSong } from "../../../../src";
 import { usePluginAPI } from "../../../pluginApi";
+import SetlistSourcesModal from "../../SetlistSourcesModal";
 import { useSetlistSources } from "../../useSetlistSources";
 import { ImportPlaylist } from "./ImportPlaylist";
 import { RecentSongs } from "./RecentSongs";
@@ -41,23 +42,25 @@ export const MainView = ({ onImportSong, onSelectSetlist }: MainViewProps) => {
 
   // Public viewers can't connect anything
   const showPromo = !isPublicAccess && !hasSources;
-  const setlists = showPromo ? (
-    !isSearching && (
-      <div className="w-full max-w-2xl mx-auto">
-        {isSourcesLoading ? (
-          <Skeleton className="w-full h-28 @xl:h-16" />
-        ) : (
-          <SetlistSourcesEmptyState isPublicAccess={false} />
-        )}
-      </div>
-    )
-  ) : (
-    <ImportPlaylist
-      open={setlistOpen}
-      onToggleOpen={() => setSetlistOpenOverride(!setlistOpen)}
-      onSelectSetlist={onSelectSetlist}
-    />
-  );
+  const renderSetlists = (onOpenSources: () => void) =>
+    showPromo ? (
+      !isSearching && (
+        <div className="w-full max-w-2xl mx-auto">
+          {isSourcesLoading ? (
+            <Skeleton className="w-full h-28 @xl:h-16" />
+          ) : (
+            <SetlistSourcesEmptyState isPublicAccess={false} />
+          )}
+        </div>
+      )
+    ) : (
+      <ImportPlaylist
+        open={setlistOpen}
+        onToggleOpen={() => setSetlistOpenOverride(!setlistOpen)}
+        onSelectSetlist={onSelectSetlist}
+        onOpenSources={onOpenSources}
+      />
+    );
 
   return (
     <div className="@container/main w-full min-w-0 min-h-0 flex-1 flex flex-col">
@@ -93,7 +96,9 @@ export const MainView = ({ onImportSong, onSelectSetlist }: MainViewProps) => {
                 "@4xl/main:flex-1 @4xl/main:min-h-0 @4xl/main:overflow-y-auto",
             )}
           >
-            {setlists}
+            <OverlayToggle toggler={({ onOpen }) => renderSetlists(onOpen)}>
+              <SetlistSourcesModal />
+            </OverlayToggle>
           </div>
         </div>
 
