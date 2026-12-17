@@ -187,6 +187,82 @@ describe("cloud_connection__sync", () => {
   const setLocal = (sql: string) =>
     query(`update app_public.organizations set ${sql} where id = $1`, [orgId]);
 
+  describe("renderer sessions", () => {
+    const addProject = async () =>
+      (
+        await query(
+          `insert into app_public.projects (organization_id, name, slug)
+           values ($1, 'Sunday', 'sunday') returning id`,
+          [orgId],
+        )
+      )[0].id as string;
+    const addSession = async (projectId: string | null, ended = true) =>
+      (
+        await query(
+          `insert into app_private.renderer_sessions
+             (organization_id, project_id, started_at, ended_at, offline_seconds)
+           values ($1, $2, now() - interval '1 hour',
+             case when $3 then now() end, 120)
+           returning id`,
+          [orgId, projectId, ended],
+        )
+      )[0].id as string;
+
+    it("sends finished ones once, with their project", async () => {
+      const projectId = await addProject();
+      const id = await addSession(projectId);
+      await addSession(projectId, false);
+
+      await runTask();
+      await runTask();
+
+      expect(fake.rendererSessionPushes).toEqual([
+        [expect.objectContaining({ id, projectId, offlineSeconds: 120 })],
+      ]);
+    });
+
+    it("sends one again only once its project is on the cloud", async () => {
+      const projectId = await addProject();
+      const id = await addSession(projectId);
+      fake.rejectProjectPushes = true;
+      await runTask();
+      await runTask();
+      fake.rejectProjectPushes = false;
+      await runTask();
+      await runTask();
+
+      expect(fake.rendererSessionPushes).toEqual([
+        [expect.objectContaining({ id, projectId: null })],
+        [expect.objectContaining({ id, projectId })],
+      ]);
+    });
+
+    it("sends one whose project was deleted only once", async () => {
+      const id = await addSession(null);
+
+      await runTask();
+      await runTask();
+
+      expect(fake.rendererSessionPushes).toEqual([
+        [expect.objectContaining({ id, projectId: null })],
+      ]);
+    });
+
+    it("keeps them for later when the cloud is too old", async () => {
+      const id = await addSession(await addProject());
+      fake.rendererSessionsUnsupported = true;
+      await runTask();
+      expect(await lastRun()).not.toMatchObject({ status: "failed" });
+
+      fake.rendererSessionsUnsupported = false;
+      await runTask();
+
+      expect(fake.rendererSessionPushes).toEqual([
+        [expect.objectContaining({ id })],
+      ]);
+    });
+  });
+
   describe("organization settings", () => {
     it("takes the cloud's on the first sync", async () => {
       // Connecting creates the local organization with the defaults

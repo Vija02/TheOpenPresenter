@@ -7,6 +7,7 @@ import { isCloudEnabled } from "../api/cloud/cloudEnabled";
 import { getShutdownActions } from "../app";
 import { hocuspocus } from "../hocuspocusInstance";
 import { refreshLoadedBridges } from "./cloudDocumentBridge";
+import { setCloudReachable } from "./cloudReachability";
 import { getRootPgPool } from "./installDatabasePools";
 
 /**
@@ -23,6 +24,7 @@ const RECONNECT_DELAY_MS = 5000;
 
 type Connection = {
   id: string;
+  organizationId: string;
   host: string;
   sessionCookie: string;
   organizationSlug: string;
@@ -76,6 +78,7 @@ export default async (app: Express) => {
       const connections = next.get(row.organization_id) ?? [];
       connections.push({
         id: row.id,
+        organizationId: row.organization_id,
         host: row.host,
         sessionCookie: row.session_cookie,
         organizationSlug: row.target_organization_slug,
@@ -126,8 +129,10 @@ export default async (app: Express) => {
     }
   };
 
-  const subscribe = (connection: Connection) =>
-    cloud.subscribeToCloudHints({
+  const subscribe = (connection: Connection) => {
+    const { organizationId } = connection;
+    setCloudReachable(organizationId, false);
+    const unsubscribe = cloud.subscribeToCloudHints({
       host: connection.host,
       sessionCookie: connection.sessionCookie,
       organizationSlug: connection.organizationSlug,
@@ -146,12 +151,20 @@ export default async (app: Express) => {
       onReconnected: () => queue(connection.id, "reconnect"),
       // Until its login changes; the scheduled sync still runs.
       onRefused: (errors) => {
+        setCloudReachable(organizationId, null);
         logger.warn(
           { connectionId: connection.id, errors },
           "Cloud refused live sync hints; relying on scheduled syncs",
         );
       },
+      onConnectionChange: (connected) =>
+        setCloudReachable(organizationId, connected),
     });
+    return () => {
+      unsubscribe();
+      setCloudReachable(organizationId, null);
+    };
+  };
 
   const queue = (connectionId: string, trigger: cloud.CloudSyncTrigger) =>
     cloud.queueCloudSync(rootPgPool, connectionId, { trigger }).catch((err) => {

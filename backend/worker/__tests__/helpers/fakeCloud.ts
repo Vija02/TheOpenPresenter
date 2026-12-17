@@ -33,6 +33,7 @@ import type {
   SyncedCheckpoint,
   SyncedUpdate,
 } from "../../../backend-shared/src/cloud/sync/recordings/protocol";
+import type { SyncedRendererSession } from "../../../backend-shared/src/cloud/sync/rendererSessions";
 
 /**
  * An in-process cloud for the sync tests. Tests stage what the cloud holds;
@@ -91,6 +92,10 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
     }[],
     /** Runs before an organization push applies, e.g. to edit the cloud. */
     beforeOrganizationPush: null as null | (() => unknown),
+
+    // ----- Renderer sessions -----
+    rendererSessionPushes: [] as SyncedRendererSession[][],
+    rendererSessionsUnsupported: false,
 
     // ----- @cloudSync tables -----
     tables: new Map<string, Row[]>(),
@@ -482,6 +487,18 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
         }
         fake.organization = variables.value;
         return { data: { [field]: { status: "applied" } } };
+      }
+      case "cloudRendererSessionsPush": {
+        if (fake.rendererSessionsUnsupported) {
+          return {
+            errors: [
+              { message: `Cannot query field "${field}" on type "Mutation".` },
+            ],
+          };
+        }
+        const sessions = variables.sessions as SyncedRendererSession[];
+        fake.rendererSessionPushes.push(sessions);
+        return { data: { [field]: true } };
       }
       case "cloudPluginTableKeys":
         return {
@@ -889,6 +906,8 @@ export const resetFakeCloud = (fake: FakeCloud) => {
   fake.organization = { ...defaultOrganization };
   fake.organizationPushes = [];
   fake.beforeOrganizationPush = null;
+  fake.rendererSessionPushes = [];
+  fake.rendererSessionsUnsupported = false;
   fake.tables.clear();
   fake.downloaded.clear();
   fake.pushed.clear();

@@ -5002,6 +5002,7 @@ type Mutation {
   cloudOrganizationSyncPush(expected: JSON!, organizationSlug: String!, value: JSON!): JSON!
   cloudPluginTablePush(changes: JSON!, organizationSlug: String!, schemaName: String!, tableName: String!): JSON!
   cloudProjectSyncPush(changes: JSON!, organizationSlug: String!, version: Int): JSON!
+  cloudRendererSessionsPush(organizationSlug: String!, sessions: JSON!): Boolean!
 
   """Use this mutation to complete a media"""
   completeMedia(

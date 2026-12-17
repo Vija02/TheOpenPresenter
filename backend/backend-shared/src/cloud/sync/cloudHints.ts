@@ -35,6 +35,7 @@ type Options = {
    * see the organization. Retrying cannot help, so it has stopped.
    */
   onRefused: (errors: readonly unknown[]) => void;
+  onConnectionChange?: (connected: boolean) => void;
   /** Defaults to 5 minutes. */
   resubscribeMs?: number;
 };
@@ -57,8 +58,10 @@ export const subscribeToCloudHints = ({
   onHint,
   onReconnected,
   onRefused,
+  onConnectionChange,
   resubscribeMs = RESUBSCRIBE_MS,
 }: Options): (() => void) => {
+  let disposed = false;
   const client = createClient({
     url: websocketUrl(host, "/graphql"),
     webSocketImpl: websocketWithCookie(sessionCookie, host),
@@ -75,12 +78,16 @@ export const subscribeToCloudHints = ({
     },
     on: {
       connected: (_socket, _payload, wasRetry) => {
+        if (disposed) return;
+        onConnectionChange?.(true);
         if (wasRetry) onReconnected();
+      },
+      closed: () => {
+        if (!disposed) onConnectionChange?.(false);
       },
     },
   });
 
-  let disposed = false;
   let unsubscribe = () => {};
   let resubscribe: NodeJS.Timeout | null = null;
   const dispose = () => {
