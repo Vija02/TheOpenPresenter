@@ -4,6 +4,7 @@ import {
   readSessionCookie,
   saveSession,
 } from "./session";
+import { USER_AGENT_SUFFIX } from "./webPage";
 
 export class ApiError extends Error {
   constructor(
@@ -39,6 +40,7 @@ export async function gql<T>(
         // Server skips CSRF checks for native clients that send this
         "x-top-csrf-protection": "1",
         "persist-session": "1",
+        "user-agent": USER_AGENT_SUFFIX,
         ...(sid ? { cookie: `connect.sid=${sid}` } : {}),
       },
       body: JSON.stringify({ query, variables }),

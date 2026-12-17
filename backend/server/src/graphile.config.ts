@@ -18,6 +18,7 @@ import PrimaryKeyMutationsOnlyPlugin from "./plugins/PrimaryKeyMutationsOnlyPlug
 import RemoveQueryQueryPlugin from "./plugins/RemoveQueryQueryPlugin";
 import SubscriptionsPlugin from "./plugins/SubscriptionsPlugin";
 import handleErrors from "./utils/handleErrors";
+import { recordUserApp } from "./utils/userApps";
 
 const { default: PgPubsub } = require("@graphile/pg-pubsub");
 
@@ -257,6 +258,7 @@ export function getPostGraphileOptions({
           "UPDATE app_private.sessions SET last_active = NOW() WHERE uuid = $1 AND last_active < NOW() - INTERVAL '15 seconds'",
           [sessionId],
         );
+        await recordUserApp(rootPgPool, req, sessionId);
       }
       if (screenGuestSessionId) {
         await rootPgPool.query(
