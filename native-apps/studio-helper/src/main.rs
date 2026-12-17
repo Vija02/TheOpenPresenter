@@ -1,13 +1,15 @@
 //! Native helper for TheOpenPresenter Studio.
 
 use std::io::{BufRead, IsTerminal, Write};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Result;
 use top_runtime_manager::Layout;
 use top_studio_helper::{
+    audio::{device, feed::Cause, session},
     cli,
     protocol::{encode, parse_line, Command, Response},
     remote::Event,
@@ -62,6 +64,9 @@ fn main() -> Result<()> {
         }
         // No layout needed, and must stay instant: the app waits on it.
         cli::Cli::GrabInput => top_studio_helper::input::grab_input(),
+        cli::Cli::AudioDevices => audio_devices(options),
+        cli::Cli::AudioRecord => audio_record(options),
+        cli::Cli::AudioRecover => audio_recover(&recordings_dir(&options)),
         cli::Cli::Serve => {
             // One line per event, written under the stdout lock so it can't
             // interleave with a response. Errors are ignored: `println!`
@@ -75,6 +80,132 @@ fn main() -> Result<()> {
         cli::Cli::RemoteStart => remote_start(Helper::new(layout()?), options),
         cli::Cli::RemoteStatus => remote_status(Helper::new(layout()?), options),
         cli::Cli::RemoteConnect(peer) => remote_connect(Helper::new(layout()?), peer, options),
+    }
+}
+
+fn recordings_dir(options: &cli::Options) -> PathBuf {
+    options.out.clone().unwrap_or_else(|| "recordings".into())
+}
+
+fn audio_devices(options: cli::Options) -> Result<()> {
+    let devices: Vec<_> = device::list().into_iter().map(|d| d.info).collect();
+    if options.json {
+        println!("{}", serde_json::to_string_pretty(&devices)?);
+        return Ok(());
+    }
+    if devices.is_empty() {
+        println!("No audio inputs found.");
+    }
+    for d in devices {
+        println!(
+            "{}\n  {} channels, {} Hz, {}\n  {}",
+            d.name, d.channels, d.sample_rate, d.system, d.id
+        );
+    }
+    Ok(())
+}
+
+fn audio_recover(out: &Path) -> Result<()> {
+    for dir in session::recover(out)? {
+        println!("Recovered {}", dir.display());
+    }
+    Ok(())
+}
+
+fn audio_record(options: cli::Options) -> Result<()> {
+    let out = recordings_dir(&options);
+    if let Err(e) = audio_recover(&out) {
+        eprintln!("{e:#}");
+    }
+
+    install_interrupt_handler();
+    // Windows has no interrupt handler, so Enter stops it properly there
+    if std::io::stdin().is_terminal() {
+        std::thread::spawn(|| {
+            if std::io::stdin().lock().lines().next().is_some() {
+                INTERRUPTED.store(true, Ordering::SeqCst);
+            }
+        });
+    }
+    let deadline = options
+        .duration
+        .and_then(|s| Instant::now().checked_add(Duration::from_secs(s)));
+    let stop =
+        || INTERRUPTED.load(Ordering::SeqCst) || deadline.is_some_and(|at| Instant::now() >= at);
+
+    let live = std::io::stdout().is_terminal();
+    let mut shown = Instant::now();
+    // Selecting text in a Windows console blocks printing, which mustn't
+    // block the recording
+    let (say, lines) = std::sync::mpsc::sync_channel::<String>(64);
+    std::thread::spawn(move || {
+        for line in lines {
+            print!("{line}");
+            let _ = std::io::stdout().flush();
+        }
+    });
+    let say = move |line: String| {
+        let _ = say.try_send(line);
+    };
+    let dir = session::record(
+        &session::Options {
+            device: options.device.unwrap_or_default(),
+            channels: options.channels,
+            out,
+        },
+        stop,
+        |event| match event {
+            session::Event::Started(device, dir) => say(format!(
+                "Recording {} ({} channels, {} Hz, {}) to {}\nPress Enter to stop.\n\n",
+                device.name,
+                device.channels,
+                device.sample_rate,
+                device.system,
+                dir.display()
+            )),
+            session::Event::Progress(length, meters) => {
+                if live && shown.elapsed() >= Duration::from_millis(250) {
+                    shown = Instant::now();
+                    let secs = length.as_secs();
+                    say(format!(
+                        "\r{:02}:{:02}:{:02}  {}  buffer {}%",
+                        secs / 3600,
+                        secs / 60 % 60,
+                        secs % 60,
+                        meters.take_peaks().into_iter().map(bar).collect::<String>(),
+                        meters.buffer_peak()
+                    ));
+                }
+            }
+            session::Event::Dropout(length, cause) => say(format!(
+                "\nLost {} ms, filled with silence: {}\n",
+                length.as_millis(),
+                match cause {
+                    Cause::BufferFull => "this computer couldn't save it fast enough",
+                    Cause::Device => "it never arrived from the device",
+                }
+            )),
+            session::Event::NoSignal => say(
+                "\nEvery channel is completely silent. Check what the mixer sends over USB and, \
+                 on a Mac, that this app may use the microphone.\n"
+                    .into(),
+            ),
+            session::Event::Waiting(reason) => say(format!(
+                "\n{reason}. Waiting for the device to come back…\n"
+            )),
+        },
+    )?;
+    println!("\nSaved to {}", dir.display());
+    Ok(())
+}
+
+/// One character per channel: `·` is no signal, `!` is clipping
+fn bar(peak: f32) -> char {
+    let db = 20.0 * peak.max(1e-6).log10();
+    match db {
+        _ if peak >= 0.999 => '!',
+        db if db < -60.0 => '·',
+        db => ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'][((db + 60.0) / 7.5).min(7.0) as usize],
     }
 }
 

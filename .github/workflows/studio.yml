@@ -40,6 +40,8 @@ jobs:
       - name: Type-check platform-specific code paths
         working-directory: native-apps/runtime-manager
         run: cargo run --example platform_shapes
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - name: Helper format
         working-directory: native-apps/studio-helper
         run: cargo fmt --check
@@ -65,6 +67,8 @@ jobs:
             rust_target: aarch64-apple-darwin
           - platform: windows-latest
             rust_target: x86_64-pc-windows-msvc
+            # Multichannel recording. Needs LLVM, which the runner has
+            helper_flags: --features asio
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -93,10 +97,16 @@ jobs:
           TOP_ANALYTICS_KEY: ${{ vars.ANALYTICS_KEY }}
         run: cargo build --release --target ${{ matrix.rust_target }}
 
+      - name: Install ALSA headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+
       - name: Build the helper sidecar
         working-directory: native-apps/studio-helper
         shell: bash
-        run: cargo build --release --target ${{ matrix.rust_target }}
+        env:
+          LIBCLANG_PATH: ${{ runner.os == 'Windows' && 'C:\Program Files\LLVM\bin' || '' }}
+        run: cargo build --release --target ${{ matrix.rust_target }} ${{ matrix.helper_flags }}
 
       - name: Stage the sidecars
         shell: bash
@@ -306,6 +316,9 @@ jobs:
           TOP_RUNTIME_PUBKEY: ${{ secrets.RUNTIME_PUBLIC_KEY }}
           TOP_ANALYTICS_KEY: ${{ vars.ANALYTICS_KEY }}
         run: cargo build --release --manifest-path native-apps/runtime-manager/Cargo.toml
+
+      - name: Install ALSA headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
 
       - name: Build the helper
         run: cargo build --release --manifest-path native-apps/studio-helper/Cargo.toml

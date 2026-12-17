@@ -1,6 +1,7 @@
 //! Native pieces of Studio that Electron can't do, kept apart from the
 //! runtime manager.
 
+pub mod audio;
 pub mod cli;
 pub mod input;
 pub mod protocol;

@@ -11,6 +11,9 @@ pub enum Cli {
     RemoteDiscover,
     /// The grab stays with the device, which the app keeps open.
     GrabInput,
+    AudioDevices,
+    AudioRecord,
+    AudioRecover,
     Help,
     Version,
 }
@@ -20,6 +23,11 @@ pub struct Options {
     pub root: Option<PathBuf>,
     pub port: Option<u16>,
     pub json: bool,
+    pub device: Option<String>,
+    pub channels: Option<String>,
+    pub out: Option<PathBuf>,
+    /// Seconds
+    pub duration: Option<u64>,
 }
 
 #[derive(Debug)]
@@ -35,6 +43,7 @@ where
 {
     let args: Vec<String> = args.into_iter().collect();
     let mut options = Options::default();
+    let mut duration_given = false;
     let mut positional: Vec<String> = Vec::new();
     let mut index = 0;
 
@@ -47,6 +56,20 @@ where
         match arg.split_once('=') {
             Some(("--root", value)) => options.root = Some(PathBuf::from(value)),
             Some(("--port", value)) => options.port = value.parse().ok(),
+            Some(("--device", value)) => options.device = Some(value.into()),
+            Some(("--channels", value)) => options.channels = Some(value.into()),
+            Some(("--out", value)) => options.out = Some(PathBuf::from(value)),
+            Some(("--duration", value)) => {
+                duration_given = true;
+                options.duration = value.parse().ok();
+            }
+            _ if arg == "--device" => options.device = next(),
+            _ if arg == "--channels" => options.channels = next(),
+            _ if arg == "--out" => options.out = next().map(PathBuf::from),
+            _ if arg == "--duration" => {
+                duration_given = true;
+                options.duration = next().and_then(|v| v.parse().ok());
+            }
             _ if arg == "--root" => options.root = next().map(PathBuf::from),
             _ if arg == "--port" => options.port = next().and_then(|v| v.parse().ok()),
             _ if arg == "--json" => options.json = true,
@@ -55,9 +78,17 @@ where
         index += 1;
     }
 
+    let bad_duration = duration_given && options.duration.is_none();
+
     let cli = match positional.first().map(String::as_str) {
         Some("serve") => Cli::Serve,
         Some("grab-input") => Cli::GrabInput,
+        Some("audio") => match positional.get(1).map(String::as_str) {
+            Some("devices") | Some("list") => Cli::AudioDevices,
+            Some("record") if options.device.is_some() && !bad_duration => Cli::AudioRecord,
+            Some("recover") => Cli::AudioRecover,
+            _ => Cli::Help,
+        },
         Some("remote") => match positional.get(1).map(String::as_str) {
             Some("start") | Some("on") => Cli::RemoteStart,
             Some("discover") | Some("list") => Cli::RemoteDiscover,
@@ -100,6 +131,12 @@ SUBCOMMANDS:
                        just its endpoint ID. Without --port, uses the
                        host's own port if it's free here. Stops on Ctrl-C.
     remote discover    List Studios hosting on this network as they appear.
+    audio devices      List audio inputs and how many channels each has.
+    audio record --device <NAME|ID>
+                       Record every channel to its own FLAC file. Stops on
+                       Ctrl-C or Enter. Carries on if the device is
+                       unplugged and comes back.
+    audio recover      Finish recordings that a crash cut off.
     grab-input         Grab the input device on fd 3 (Linux, used by the app).
 
 OPTIONS:
@@ -108,6 +145,11 @@ OPTIONS:
     --port <PORT>      With `start`: forward to this local port instead of
                        the runtime's. With `connect`: the local port to
                        serve on, if free.
+    --device <NAME|ID> What to record from. Part of the name is enough.
+    --channels <LIST>  Which channels, with optional names and stereo pairs,
+                       eg. \"1=Vocals,2-8,17+18=Main\". [default: all]
+    --out <DIR>        Where recordings go. [default: ./recordings]
+    --duration <SECS>  Stop by itself after this long.
     --json             Machine-readable output.
     -h, --help         Print this help.
     -V, --version      Print the version.
@@ -144,6 +186,20 @@ mod tests {
             Cli::RemoteStatus
         );
         assert_eq!(parse_args(&["remote", "start"], true).cli, Cli::RemoteStart);
+    }
+
+    #[test]
+    fn recording_needs_a_device() {
+        assert_eq!(parse_args(&["audio", "record"], true).cli, Cli::Help);
+        let parsed = parse_args(
+            &["audio", "record", "--device", "XR18", "--channels=1=Vox,2"],
+            true,
+        );
+        assert_eq!(parsed.cli, Cli::AudioRecord);
+        assert_eq!(parsed.options.device.as_deref(), Some("XR18"));
+        assert_eq!(parsed.options.channels.as_deref(), Some("1=Vox,2"));
+        let args = ["audio", "record", "--device", "XR18", "--duration", "1h"];
+        assert_eq!(parse_args(&args, true).cli, Cli::Help);
     }
 
     #[test]
