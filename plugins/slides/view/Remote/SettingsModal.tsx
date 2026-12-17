@@ -13,6 +13,7 @@ import {
   DialogTitle,
   Form,
   LoadingInline,
+  LoginRequired,
   NumberInputControl,
   OptionControl,
   PopConfirm,
@@ -392,24 +393,26 @@ const SettingsModal = ({
                                   Replace
                                 </Button>
                               )}
-                              <PopConfirm
-                                title="Delete this import?"
-                                description={`"${displayTitle}" and all of its slides will be removed.`}
-                                okText="Delete"
-                                onConfirm={() =>
-                                  handleDeleteImport(imp.importId)
-                                }
-                              >
-                                <Button
-                                  type="button"
-                                  size="xs"
-                                  variant="outline"
-                                  disabled={isBeingReplaced}
+                              <LoginRequired message="Log in to delete slides">
+                                <PopConfirm
+                                  title="Delete this import?"
+                                  description={`"${displayTitle}" and all of its slides will be removed.`}
+                                  okText="Delete"
+                                  onConfirm={() =>
+                                    handleDeleteImport(imp.importId)
+                                  }
                                 >
-                                  <FaTrash />
-                                  Delete
-                                </Button>
-                              </PopConfirm>
+                                  <Button
+                                    type="button"
+                                    size="xs"
+                                    variant="outline"
+                                    disabled={isBeingReplaced}
+                                  >
+                                    <FaTrash />
+                                    Delete
+                                  </Button>
+                                </PopConfirm>
+                              </LoginRequired>
                             </div>
                           </div>
                           {imp.type === "ppt" && imp.linkedFile && (

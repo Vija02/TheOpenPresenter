@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../../../../../fixtures/projectFixture";
+import { ORG_SLUG, projectUrl } from "../../../../../helpers/workerData";
 
 /**
  * Custom (in-app authored) slides for the Slides plugin.
@@ -214,5 +215,50 @@ test.describe("Slides Plugin - custom slides", () => {
     await expect(
       slideCardByHeading(page, "Slide 1").getByText("Title", { exact: true }),
     ).toBeVisible();
+  });
+
+  test("deleting a slide asks a guest to log in", async ({
+    browser,
+    e2eCommand,
+  }) => {
+    await e2eCommand.loginWithScenes({
+      orgs: [
+        {
+          name: "TestOrg",
+          slug: ORG_SLUG,
+          projects: [
+            {
+              name: "TestProject",
+              slug: "testproject",
+              isPublic: true,
+              scenes: [
+                {
+                  pluginName: "slides",
+                  name: "Slides",
+                  activate: true,
+                  pluginData: { imports: {}, slideOrder: [] },
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    const context = await browser.newContext();
+    try {
+      const page = await context.newPage();
+      await page.goto(projectUrl());
+      await page.getByTestId("slides-create-from-scratch").click();
+
+      await filmstrip(page).getByTestId("login-required").click();
+      await expect(page.getByRole("tooltip")).toContainText(
+        "Log in to delete slides",
+      );
+      await expect(page.getByTestId("popconfirm-confirm")).toHaveCount(0);
+      await expect(filmstripSlides(page)).toHaveCount(1);
+    } finally {
+      await context.close();
+    }
   });
 });

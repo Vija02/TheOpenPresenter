@@ -1,4 +1,9 @@
-import { AiUnavailableDialog, AiUpgradeIcon, useAiStatus } from "@repo/ai-chat";
+import {
+  AiUnavailableDialog,
+  AiUpgradeIcon,
+  messageForStatus,
+  useAiStatus,
+} from "@repo/ai-chat";
 import { readSseEvents } from "@repo/lib";
 import {
   Button,
@@ -86,7 +91,7 @@ export const FormatMenu = ({
         },
       );
       if (!res.ok || !res.body) {
-        throw new Error(`Request failed (${res.status})`);
+        throw new Error(messageForStatus(res.status));
       }
 
       let acc = "";

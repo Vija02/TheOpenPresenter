@@ -5,7 +5,10 @@ import type { TRPCBase, TRPCObject } from "./types";
 export const createPluginTRPCObject = (tBase: TRPCBase): TRPCObject => {
   const enforceAuth = tBase.middleware(({ ctx, next }) => {
     if (!ctx.userId && !ctx.screenGuestSessionId) {
-      throw new TRPCError({ code: "UNAUTHORIZED" });
+      throw new TRPCError({
+        code: "UNAUTHORIZED",
+        message: "Log in to do this.",
+      });
     }
     return next();
   });

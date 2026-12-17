@@ -7,6 +7,15 @@ describe("describeAiStatus", () => {
     expect(describeAiStatus({ state: "available" })).toBeNull();
   });
 
+  it("offers to log in", () => {
+    expect(
+      describeAiStatus({ state: "login", actionUrl: "/login?next=%2Fapp" }),
+    ).toEqual({
+      message: "AI is only available when you're logged in.",
+      action: { label: "Log in", url: "/login?next=%2Fapp" },
+    });
+  });
+
   it("offers to connect to the cloud", () => {
     expect(
       describeAiStatus({ state: "connect", actionUrl: "/o/grace/cloud" }),

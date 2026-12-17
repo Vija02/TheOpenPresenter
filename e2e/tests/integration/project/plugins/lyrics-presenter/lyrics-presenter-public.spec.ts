@@ -150,6 +150,34 @@ test.describe("Lyrics Presenter - public access", () => {
     }
   });
 
+  test("AI formatting asks to log in", async ({ browser }) => {
+    const { context, page, lyrics } = await openPublicly(browser);
+    try {
+      await expect(lyrics.searchSongTitleInput).toBeVisible();
+      const modal = await lyrics.openAddModal();
+      await modal.getByRole("button", { name: "Create new song" }).click();
+      const editor = modal
+        .getByTestId("ly-song-editor")
+        .locator('[contenteditable="true"]');
+      await editor.click();
+      await editor.pressSequentially("Amazing grace");
+
+      await modal.getByRole("button", { name: "Format", exact: true }).click();
+      await page.getByRole("button", { name: "AI Format" }).click();
+
+      const notice = page.getByRole("dialog", { name: "Log in to use AI" });
+      await expect(notice).toBeVisible();
+
+      const popup = page.waitForEvent("popup");
+      await notice.getByRole("button", { name: "Log in" }).click();
+      await expect(await popup).toHaveURL(
+        `/login?next=${encodeURIComponent(new URL(page.url()).pathname)}`,
+      );
+    } finally {
+      await context.close();
+    }
+  });
+
   test("a public viewer can still create a song by hand", async ({
     browser,
   }) => {

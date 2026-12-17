@@ -13,7 +13,7 @@ export { AiUpgradeIcon } from "./ui/AiUpgradeIcon";
 export { describeAiStatus, openAiStatusAction, useAiStatus } from "./status";
 export type { AiStatus, AiStatusView } from "./status";
 
-export { createAiCapabilityRequest } from "./request";
+export { createAiCapabilityRequest, messageForStatus } from "./request";
 export type { AiCapabilityRequestOptions } from "./request";
 
 export { useAiChat } from "./useAiChat";

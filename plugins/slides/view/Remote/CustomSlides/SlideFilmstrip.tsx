@@ -1,5 +1,5 @@
 import { LayoutRenderer } from "@repo/layout/react";
-import { Button, PopConfirm, cn } from "@repo/ui";
+import { Button, LoginRequired, PopConfirm, cn } from "@repo/ui";
 import { useEffect, useRef } from "react";
 import { FaPlus, FaRegClone, FaTrash } from "react-icons/fa6";
 import { VscArrowDown, VscArrowUp } from "react-icons/vsc";
@@ -100,25 +100,27 @@ export const SlideFilmstrip = ({
                 >
                   <FaRegClone />
                 </Button>
-                <PopConfirm
-                  title="Delete this slide?"
-                  description={
-                    slides.length === 1
-                      ? "This is the last slide, so the whole deck will be removed."
-                      : undefined
-                  }
-                  okText="Delete"
-                  onConfirm={() => onDelete(slide.slideIndex)}
-                >
-                  <Button
-                    type="button"
-                    size="xs"
-                    variant="ghost"
-                    title="Delete slide"
+                <LoginRequired message="Log in to delete slides">
+                  <PopConfirm
+                    title="Delete this slide?"
+                    description={
+                      slides.length === 1
+                        ? "This is the last slide, so the whole deck will be removed."
+                        : undefined
+                    }
+                    okText="Delete"
+                    onConfirm={() => onDelete(slide.slideIndex)}
                   >
-                    <FaTrash />
-                  </Button>
-                </PopConfirm>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      title="Delete slide"
+                    >
+                      <FaTrash />
+                    </Button>
+                  </PopConfirm>
+                </LoginRequired>
               </div>
             </div>
           </div>
