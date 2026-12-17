@@ -1,7 +1,6 @@
 import {
   Button,
   OverlayToggle,
-  Skeleton,
   Tabs,
   TabsContent,
   TabsList,
@@ -20,6 +19,7 @@ import { useSetlistSources } from "../../useSetlistSources";
 import { ChurchSuiteSetlists } from "./ChurchSuiteSetlists";
 import { MyWorshipListSetlists } from "./MyWorshipListSetlists";
 import { PlanningCenterSetlists } from "./PlanningCenterSetlists";
+import { SetlistCardSkeleton, SetlistGrid } from "./SetlistCard";
 import { SetlistSourcesEmptyState } from "./SetlistSourcesEmptyState";
 import { Setlist, setlistSourceLabel } from "./setlistTypes";
 
@@ -67,7 +67,7 @@ export const ImportPlaylist = ({
   };
 
   return (
-    <div className="min-w-0 mb-4">
+    <div className="min-w-0 @4xl/main:mb-4">
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -75,10 +75,10 @@ export const ImportPlaylist = ({
           className="flex items-center gap-2 flex-1 min-w-0 text-left cursor-pointer"
         >
           {open ? <VscChevronDown /> : <VscChevronRight />}
-          <p className="font-bold">Import a setlist</p>
+          <p className="font-bold whitespace-nowrap">Import a setlist</p>
           {sources.length === 1 && (
-            <p className="text-xs text-secondary">
-              (powered by {setlistSourceLabel[sources[0]!]})
+            <p className="text-xs text-secondary truncate">
+              from {setlistSourceLabel[sources[0]!]}
             </p>
           )}
         </button>
@@ -105,11 +105,11 @@ export const ImportPlaylist = ({
       {open && (
         <div className="mt-2 stack-col items-stretch gap-2">
           {isLoading ? (
-            <div className="flex gap-2 overflow-x-auto pb-2">
+            <SetlistGrid>
               {Array.from(new Array(4)).map((_, i) => (
-                <Skeleton key={i} className="w-56 h-28 shrink-0" />
+                <SetlistCardSkeleton key={i} />
               ))}
-            </div>
+            </SetlistGrid>
           ) : sources.length === 0 ? (
             <SetlistSourcesEmptyState isPublicAccess={isPublicAccess} />
           ) : sources.length === 1 ? (

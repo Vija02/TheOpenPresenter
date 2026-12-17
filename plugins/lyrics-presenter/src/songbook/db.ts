@@ -189,8 +189,11 @@ export const listRecentSongs = async (
   api: Api,
   auth: RequestAuth,
   organizationId: string,
-  limit = 8,
-): Promise<Array<SavedSong & { usedAt: string }>> => {
+  { limit = 20, offset = 0 }: { limit?: number; offset?: number } = {},
+): Promise<{
+  songs: Array<SavedSong & { usedAt: string }>;
+  nextCursor: number | null;
+}> => {
   const db = api.getPluginDb(pluginName, auth);
   const { rows } = await db.query(
     `select ss.id,
@@ -214,9 +217,13 @@ export const listRecentSongs = async (
        ) latest
        join saved_song ss on ss.id = latest.saved_song_id
       where ss.organization_id = $1
-      order by latest.created_at desc
-      limit $2`,
-    [organizationId, limit],
+      order by latest.created_at desc, ss.id
+      limit $2 offset $3`,
+    // One extra row tells us whether there's another page
+    [organizationId, limit + 1, offset],
   );
-  return rows as Array<SavedSong & { usedAt: string }>;
+  return {
+    songs: rows.slice(0, limit) as Array<SavedSong & { usedAt: string }>,
+    nextCursor: rows.length > limit ? offset + limit : null,
+  };
 };

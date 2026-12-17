@@ -118,10 +118,17 @@ export const createPlanningCenterRouter = (t: TRPCObject, api: Api) => {
         return { success: true };
       }),
 
-    /** Every service type's plans around today */
+    /** Every service type's plans around today, each page further out */
     plans: t.procedure
-      .input(z.object({ pluginId: z.string(), connectionId: z.string() }))
-      .query(async ({ input: { pluginId, connectionId }, ctx }) => {
+      .input(
+        z.object({
+          pluginId: z.string(),
+          connectionId: z.string(),
+          cursor: z.number().int().min(0).nullish(),
+        }),
+      )
+      .query(async ({ input: { pluginId, connectionId, cursor }, ctx }) => {
+        const page = cursor ?? 0;
         await requireConnection(pluginId, connectionId, ctx);
 
         return withFriendlyErrors(async () => {
@@ -129,20 +136,28 @@ export const createPlanningCenterRouter = (t: TRPCObject, api: Api) => {
 
           const serviceTypes = await listServiceTypes(accessToken);
 
+          const queries = serviceTypes.flatMap((serviceType) => [
+            {
+              serviceType,
+              filter: "future" as const,
+              perPage: FUTURE_PLANS_PER_SERVICE_TYPE,
+            },
+            {
+              serviceType,
+              filter: "past" as const,
+              perPage: PAST_PLANS_PER_SERVICE_TYPE,
+            },
+          ]);
           const results = await Promise.all(
-            serviceTypes.flatMap((serviceType) => [
-              listPlans(accessToken, serviceType, {
-                filter: "future",
-                perPage: FUTURE_PLANS_PER_SERVICE_TYPE,
-              }),
-              listPlans(accessToken, serviceType, {
-                filter: "past",
-                perPage: PAST_PLANS_PER_SERVICE_TYPE,
-              }),
-            ]),
+            queries.map(({ serviceType, filter, perPage }) =>
+              listPlans(accessToken, serviceType, { filter, perPage, page }),
+            ),
           );
 
           const plans = results.flat();
+          const hasMore = results.some(
+            (result, i) => result.length === queries[i]!.perPage,
+          );
 
           // Nearest services first: upcoming ascending, then past descending.
           const now = Date.now();
@@ -153,7 +168,7 @@ export const createPlanningCenterRouter = (t: TRPCObject, api: Api) => {
 
           plans.sort((a, b) => distance(a.sortDate) - distance(b.sortDate));
 
-          return { plans };
+          return { plans, nextCursor: hasMore ? page + 1 : null };
         });
       }),
 

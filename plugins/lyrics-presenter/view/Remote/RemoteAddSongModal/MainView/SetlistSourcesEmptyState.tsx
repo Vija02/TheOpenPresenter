@@ -1,32 +1,10 @@
 import { Button, OverlayToggle } from "@repo/ui";
-import { ReactNode } from "react";
 import { BsMusicNoteBeamed } from "react-icons/bs";
 
 import ChurchSuiteConnectModal from "../../ChurchSuiteConnectModal";
 import { useSetlistSources } from "../../useSetlistSources";
 import { setlistSourceLabel } from "./setlistTypes";
 import { ChurchSuiteIcon, PlanningCenterIcon } from "./sourceIcons";
-
-const SourceCard = ({
-  icon,
-  title,
-  description,
-  action,
-}: {
-  icon: ReactNode;
-  title: string;
-  description: string;
-  action: ReactNode;
-}) => (
-  <div className="flex-1 min-w-[220px] stack-col items-start gap-2 rounded-sm border border-stroke bg-surface-primary p-4">
-    <div className="stack-row items-center gap-2">
-      <span className="text-secondary shrink-0">{icon}</span>
-      <p className="font-bold">{title}</p>
-    </div>
-    <p className="text-sm text-secondary flex-1">{description}</p>
-    {action}
-  </div>
-);
 
 export const SetlistSourcesEmptyState = ({
   isPublicAccess,
@@ -48,79 +26,65 @@ export const SetlistSourcesEmptyState = ({
   }
 
   return (
-    <div className="stack-col items-stretch gap-3 rounded-sm border border-dashed border-stroke p-4">
-      <div className="stack-col items-center gap-1 text-center">
-        <p className="font-bold">Import setlists from your song planner</p>
-        <p className="text-sm text-secondary max-w-prose">
-          Pull a whole service worth of songs in at once, instead of adding them
-          one by one. Pick a source to get started, you can change this later.
+    <div
+      className="stack-col items-stretch gap-3 rounded-sm border border-stroke bg-surface-primary p-3 @xl:flex-row @xl:items-center"
+      data-testid="ly-setlist-sources-promo"
+    >
+      <div className="flex-1 min-w-0">
+        <p className="font-bold text-sm">Plan your services somewhere else?</p>
+        <p className="text-xs text-secondary">
+          Import a whole setlist at once instead of adding songs one by one.
         </p>
+        {planningCenter.connectError && (
+          <p className="text-xs text-red-600 mt-1">
+            {planningCenter.connectError}
+          </p>
+        )}
       </div>
 
-      <div className="flex flex-col md:flex-row gap-3">
+      <div className="flex flex-wrap gap-2">
         {planningCenter.isConfigured && (
-          <SourceCard
-            icon={<PlanningCenterIcon className="size-5" />}
-            title={setlistSourceLabel.planningCenter}
-            description="Import the service plans your team already builds in Planning Center."
-            action={
-              <Button
-                size="sm"
-                disabled={planningCenter.isConnecting}
-                onClick={planningCenter.startConnect}
-                data-testid="ly-connect-pco"
-              >
-                {planningCenter.isConnecting
-                  ? "Connecting..."
-                  : "Connect Planning Center"}
-              </Button>
-            }
-          />
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={planningCenter.isConnecting}
+            onClick={planningCenter.startConnect}
+            data-testid="ly-connect-pco"
+          >
+            <PlanningCenterIcon className="size-4" />
+            {planningCenter.isConnecting
+              ? "Connecting..."
+              : setlistSourceLabel.planningCenter}
+          </Button>
         )}
 
-        <SourceCard
-          icon={<ChurchSuiteIcon className="size-5" />}
-          title={setlistSourceLabel.churchSuite}
-          description="Import the service plans your team builds in ChurchSuite Planning."
-          action={
-            <OverlayToggle
-              toggler={({ onToggle }) => (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={onToggle}
-                  data-testid="ly-connect-cs"
-                >
-                  Connect ChurchSuite
-                </Button>
-              )}
-            >
-              <ChurchSuiteConnectModal />
-            </OverlayToggle>
-          }
-        />
-
-        <SourceCard
-          icon={<BsMusicNoteBeamed className="size-5" />}
-          title={setlistSourceLabel.myworshiplist}
-          description="A free public catalogue of worship songs and setlists. Nothing to sign in to."
-          action={
+        <OverlayToggle
+          toggler={({ onToggle }) => (
             <Button
               size="sm"
               variant="outline"
-              disabled={isSaving}
-              onClick={() => setMyWorshipListEnabled(true)}
-              data-testid="ly-enable-mwl"
+              onClick={onToggle}
+              data-testid="ly-connect-cs"
             >
-              {isSaving ? "Enabling..." : "Use MyWorshipList"}
+              <ChurchSuiteIcon className="size-4" />
+              {setlistSourceLabel.churchSuite}
             </Button>
-          }
-        />
-      </div>
+          )}
+        >
+          <ChurchSuiteConnectModal />
+        </OverlayToggle>
 
-      {planningCenter.connectError && (
-        <p className="text-sm text-red-600">{planningCenter.connectError}</p>
-      )}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={isSaving}
+          onClick={() => setMyWorshipListEnabled(true)}
+          data-testid="ly-enable-mwl"
+        >
+          <BsMusicNoteBeamed className="size-4" />
+          {isSaving ? "Enabling..." : setlistSourceLabel.myworshiplist}
+        </Button>
+      </div>
     </div>
   );
 };

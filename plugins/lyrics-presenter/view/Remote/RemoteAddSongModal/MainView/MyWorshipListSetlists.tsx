@@ -1,8 +1,8 @@
-import { Skeleton } from "@repo/ui";
 import { useMemo } from "react";
 
 import { trpc } from "../../../trpc";
-import { SetlistCard } from "./SetlistCard";
+import { uniqueById } from "./LoadMore";
+import { SetlistCard, SetlistCardSkeleton, SetlistGrid } from "./SetlistCard";
 import { Setlist } from "./setlistTypes";
 
 type MwlPlaylist = {
@@ -16,12 +16,18 @@ export const MyWorshipListSetlists = ({
 }: {
   onSelectSetlist: (setlist: Setlist) => void;
 }) => {
-  const { data, isLoading } =
-    trpc.lyricsPresenter.myworshiplist.playlist.useQuery();
+  const playlistQuery =
+    trpc.lyricsPresenter.myworshiplist.playlist.useInfiniteQuery(
+      {},
+      { getNextPageParam: (lastPage) => lastPage.nextCursor },
+    );
+  const { data, isLoading } = playlistQuery;
 
   const setlists = useMemo<Setlist[]>(
     () =>
-      ((data?.data ?? []) as MwlPlaylist[]).map((playlist) => ({
+      uniqueById(
+        (data?.pages ?? []).flatMap((page) => page.data as MwlPlaylist[]),
+      ).map((playlist) => ({
         source: "myworshiplist" as const,
         id: String(playlist.id),
         title: playlist?.title ?? "Untitled setlist",
@@ -43,16 +49,16 @@ export const MyWorshipListSetlists = ({
 
   if (isLoading) {
     return (
-      <div className="flex gap-2 overflow-x-auto pb-2">
+      <SetlistGrid>
         {Array.from(new Array(6)).map((_, i) => (
-          <Skeleton key={i} className="w-56 h-28 shrink-0" />
+          <SetlistCardSkeleton key={i} />
         ))}
-      </div>
+      </SetlistGrid>
     );
   }
 
   return (
-    <div className="flex gap-2 overflow-x-auto pb-2">
+    <SetlistGrid query={playlistQuery}>
       {setlists.map((setlist) => (
         <SetlistCard
           key={setlist.id}
@@ -60,6 +66,6 @@ export const MyWorshipListSetlists = ({
           onSelect={() => onSelectSetlist(setlist)}
         />
       ))}
-    </div>
+    </SetlistGrid>
   );
 };

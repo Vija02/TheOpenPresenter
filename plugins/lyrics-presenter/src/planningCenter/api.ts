@@ -81,13 +81,18 @@ export type PcoPlan = {
 export const listPlans = async (
   accessToken: string,
   serviceType: PcoServiceType,
-  { filter, perPage = 10 }: { filter: "future" | "past"; perPage?: number },
+  {
+    filter,
+    perPage = 10,
+    page = 0,
+  }: { filter: "future" | "past"; perPage?: number; page?: number },
 ): Promise<PcoPlan[]> => {
   const doc = await pcoGet(
     accessToken,
     `/services/v2/service_types/${serviceType.id}/plans`,
     {
       per_page: perPage,
+      offset: page * perPage,
       filter,
       // Past plans are most useful newest-first; future plans soonest-first.
       order: filter === "past" ? "-sort_date" : "sort_date",
