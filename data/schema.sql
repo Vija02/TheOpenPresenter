@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ds1bd0coEbAhiLyT2d9F4nrZnkusgSLnVMC9UPSThkx51yyeN3V2dq7LQMxjZEV
+\restrict 0mk3fQILOmGgGFsLzhOSi2RPt8w2Sa9vZlZuJ60CUytweKiQ6HJXnA2QleohTTi
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6383,6 +6383,20 @@ COMMENT ON COLUMN app_private.unregistered_email_password_resets.latest_attempt 
 
 
 --
+-- Name: user_apps; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.user_apps (
+    user_id uuid NOT NULL,
+    app text NOT NULL,
+    version text NOT NULL,
+    first_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    last_seen_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT user_apps_app_check CHECK ((app = ANY (ARRAY['studio'::text, 'mobile'::text])))
+);
+
+
+--
 -- Name: user_authentication_secrets; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -7101,6 +7115,14 @@ ALTER TABLE ONLY app_private.sponsorship_applications
 
 ALTER TABLE ONLY app_private.unregistered_email_password_resets
     ADD CONSTRAINT unregistered_email_pkey PRIMARY KEY (email);
+
+
+--
+-- Name: user_apps user_apps_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.user_apps
+    ADD CONSTRAINT user_apps_pkey PRIMARY KEY (user_id, app);
 
 
 --
@@ -9265,6 +9287,14 @@ ALTER TABLE ONLY app_private.sponsorship_applications
 
 
 --
+-- Name: user_apps user_apps_user_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.user_apps
+    ADD CONSTRAINT user_apps_user_id_fkey FOREIGN KEY (user_id) REFERENCES app_public.users(id) ON DELETE CASCADE;
+
+
+--
 -- Name: user_authentication_secrets user_authentication_secrets_user_authentication_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -9981,6 +10011,12 @@ ALTER TABLE app_private.sessions ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE app_private.sponsorship_applications ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: user_apps; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.user_apps ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: user_authentication_secrets; Type: ROW SECURITY; Schema: app_private; Owner: -
@@ -13186,5 +13222,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ds1bd0coEbAhiLyT2d9F4nrZnkusgSLnVMC9UPSThkx51yyeN3V2dq7LQMxjZEV
+\unrestrict 0mk3fQILOmGgGFsLzhOSi2RPt8w2Sa9vZlZuJ60CUytweKiQ6HJXnA2QleohTTi
 
