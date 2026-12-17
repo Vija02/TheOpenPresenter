@@ -1,0 +1,489 @@
+---
+import ArticleHeader from "../../../components/content/ArticleHeader.astro";
+import ArticleLayout from "../../../components/content/ArticleLayout.astro";
+import Figure from "../../../components/content/Figure.astro";
+import WrapUpCta from "../../../components/content/WrapUpCta.astro";
+import addSongsImg from "../../../assets/images/compare/openlp-alternative/add-songs.webp";
+import importSlidesImg from "../../../assets/images/compare/openlp-alternative/import-slides.webp";
+import phoneImg from "../../../assets/images/compare/openlp-alternative/phone-controls-screen.webp";
+import presentImg from "../../../assets/images/compare/openlp-alternative/present.webp";
+import projectsImg from "../../../assets/images/compare/openlp-alternative/projects.webp";
+import editorImg from "../../../assets/images/compare/openlp-alternative/worship-editor.webp";
+import tvIdleImg from "../../../assets/images/how-to/present-on-tv/tv-idle.webp";
+
+const comparison = [
+  {
+    feature: "Price",
+    openlp: "Free",
+    top: "Free for up to 3 displays, Cloud is £19 a month",
+    winner: "openlp",
+  },
+  {
+    feature: "Open source",
+    openlp: "Yes",
+    top: "Yes, AGPL 3.0",
+    winner: "tie",
+  },
+  {
+    feature: "Platforms",
+    openlp: "Windows, macOS, Linux and FreeBSD, install required",
+    top: "Any browser, plus a desktop app and TV apps",
+    winner: "top",
+  },
+  {
+    feature: "Prepare the service from home",
+    openlp: "Install it at home too, then bring the service file in",
+    top: "Log in and edit the same service",
+    winner: "top",
+  },
+  {
+    feature: "Several people editing",
+    openlp: "One copy per computer",
+    top: "Yes, live",
+    winner: "top",
+  },
+  {
+    feature: "Control from a phone",
+    openlp: "Yes, same network only",
+    top: "Yes, from any connection",
+    winner: "top",
+  },
+  {
+    feature: "PowerPoint import",
+    openlp: "Needs PowerPoint or LibreOffice on the computer",
+    top: "Upload the file, nothing else to install",
+    winner: "top",
+  },
+  {
+    feature: "Google Slides and Canva",
+    openlp: "No direct import",
+    top: "Yes",
+    winner: "top",
+  },
+  {
+    feature: "TV stick apps",
+    openlp: "No",
+    top: "Fire TV, Google TV and Android TV",
+    winner: "top",
+  },
+  {
+    feature: "Bibles",
+    openlp: "Import files, or download from sites like BibleGateway",
+    top: "2,300+ in the catalogue. NIV, ESV and NLT need your own file",
+    winner: "tie",
+  },
+  {
+    feature: "Works offline",
+    openlp: "Yes",
+    top: "Yes, with the desktop app",
+    winner: "tie",
+  },
+  {
+    feature: "SongSelect files",
+    openlp: "Yes",
+    top: "No",
+    winner: "openlp",
+  },
+  {
+    feature: "Song usage log for CCLI",
+    openlp: "Yes",
+    top: "No",
+    winner: "openlp",
+  },
+];
+
+const faqs = [
+  {
+    q: "Is OpenLP still being updated?",
+    a: "The latest release listed on its site is 3.1.7, from February 2025. The team says work on OpenLP 4.0 is continuing.",
+  },
+  {
+    q: "Can I import my OpenLP songs into TheOpenPresenter?",
+    a: "Not in one go. OpenLP exports songs as OpenLyrics files, and we don't read those yet. Search for the song by name, import a setlist, or paste the lyrics in.",
+  },
+  {
+    q: "Does TheOpenPresenter work without internet?",
+    a: "The desktop app, Studio, does. It's free and doesn't need an account. The browser version needs a connection.",
+  },
+  {
+    q: "Is it really free?",
+    a: "Yes. The Free plan has no time limit and doesn't ask for a card. You can also host the whole thing yourself.",
+  },
+  {
+    q: "Where do I download OpenLP?",
+    a: "From the official site, openlp.org. It has installers for Windows and macOS, and packages for Linux.",
+  },
+];
+
+const win = "font-bold text-brand-600 dark:text-brand-400";
+const lose = "text-gray-600 dark:text-gray-300";
+---
+
+<ArticleLayout
+  title="Free OpenLP Alternative That Runs in Your Browser | TheOpenPresenter"
+  description="A free, open source OpenLP alternative. Build Sunday's service from home, run it from any phone, and import Google Slides, PowerPoint and Canva. See how the two compare."
+>
+  <ArticleHeader
+    backHref="/compare"
+    backLabel="All comparisons"
+    category="Comparison"
+    minutes={6}
+    title="A free OpenLP alternative that runs in your browser"
+  >
+    It's Saturday night and the worship leader has just swapped a song. Your
+    service is on the church computer, and you're on the sofa.
+  </ArticleHeader>
+
+  <p class="text-lg text-gray-600 dark:text-gray-300 mb-6">
+    With OpenLP, someone goes in early to fix it, or brings a new file on a USB
+    stick. With TheOpenPresenter, you open your laptop, change the song, and
+    it's ready for the morning.
+  </p>
+  <p class="text-lg text-gray-600 dark:text-gray-300 mb-12">
+    OpenLP is a solid old one. Churches have run Sundays on it for years. Both
+    are free and open source, and both do lyrics, Bible verses, slides and
+    video. The big difference is where your service lives. OpenLP keeps it on
+    one computer. We keep it online, so anyone on your team can get to it.
+  </p>
+
+  <Figure
+    src={editorImg}
+    alt="A Sunday service in TheOpenPresenter with Amazing Grace, Come Thou Fount and It Is Well laid out as slides, and verse 3 live on the screen"
+    class="mb-16"
+  />
+
+  <!-- At a glance -->
+  <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-6">
+    At a glance
+  </h2>
+  <div class="grid gap-6 md:grid-cols-2 mb-16">
+    <div
+      class="rounded-lg border border-brand-200 dark:border-brand-500/30 bg-brand-50 dark:bg-brand-500/10 p-6"
+    >
+      <p class="font-semibold text-gray-900 dark:text-gray-100 mb-4">
+        TheOpenPresenter fits better if you want:
+      </p>
+      <ul class="space-y-3 text-gray-600 dark:text-gray-300">
+        <li class="flex gap-3">
+          <span class="text-brand-500 shrink-0">&#10003;</span>
+          To build Sunday's service from home, with nothing to install
+        </li>
+        <li class="flex gap-3">
+          <span class="text-brand-500 shrink-0">&#10003;</span>
+          Several people working on the same service at once
+        </li>
+        <li class="flex gap-3">
+          <span class="text-brand-500 shrink-0">&#10003;</span>
+          To run the screen from any phone, on wifi or mobile data
+        </li>
+        <li class="flex gap-3">
+          <span class="text-brand-500 shrink-0">&#10003;</span>
+          Google Slides, Canva and PowerPoint brought straight in
+        </li>
+        <li class="flex gap-3">
+          <span class="text-brand-500 shrink-0">&#10003;</span>
+          A TV stick on the screen instead of a computer
+        </li>
+      </ul>
+    </div>
+
+    <div class="rounded-lg border border-gray-200 dark:border-gray-800 p-6">
+      <p class="font-semibold text-gray-900 dark:text-gray-100 mb-4">
+        OpenLP fits better if you need:
+      </p>
+      <ul class="space-y-3 text-gray-600 dark:text-gray-300">
+        <li class="flex gap-3">
+          <span class="text-gray-400 shrink-0">&bull;</span>
+          Songs imported from SongSelect files
+        </li>
+        <li class="flex gap-3">
+          <span class="text-gray-400 shrink-0">&bull;</span>
+          A log of the songs you've used for CCLI reports
+        </li>
+        <li class="flex gap-3">
+          <span class="text-gray-400 shrink-0">&bull;</span>
+          One computer that one person runs, with no account
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Feature comparison -->
+  <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-6">
+    Feature comparison
+  </h2>
+  <div class="overflow-x-auto mb-6">
+    <table class="w-full text-left border-collapse">
+      <thead>
+        <tr>
+          <th
+            class="py-3 pr-4 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300"
+          ></th>
+          <th
+            class="py-3 px-4 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-300"
+          >
+            OpenLP
+          </th>
+          <th
+            class="py-3 pl-4 text-xs font-semibold uppercase tracking-wide text-brand-500"
+          >
+            TheOpenPresenter
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          comparison.map((row) => (
+            <tr class="border-t border-gray-200 dark:border-gray-800 align-top">
+              <td class="py-3 pr-4 font-medium text-gray-900 dark:text-gray-100">
+                {row.feature}
+              </td>
+              <td class:list={["py-3 px-4", row.winner === "openlp" ? win : lose]}>
+                {row.openlp}
+              </td>
+              <td class:list={["py-3 pl-4", row.winner === "top" ? win : lose]}>
+                {row.top}
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </div>
+
+  <p class="text-gray-600 dark:text-gray-300 mb-16">
+    OpenLP is ahead on <strong class="font-semibold">SongSelect</strong> and
+    <strong class="font-semibold">CCLI logging</strong>. TheOpenPresenter is
+    ahead on working from home, working as a team, and getting other people's
+    slides on the screen.
+  </p>
+
+  <!-- Where OpenLP is better -->
+  <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-4">
+    Where OpenLP is better
+  </h2>
+  <ul class="space-y-4 text-gray-600 dark:text-gray-300 mb-16">
+    <li class="flex gap-3">
+      <span class="text-gray-400 shrink-0">&bull;</span>
+      <span>
+        <strong class="font-semibold text-gray-900 dark:text-gray-100"
+          >You get your songs from SongSelect.</strong
+        > OpenLP imports SongSelect files. We don't.
+      </span>
+    </li>
+    <li class="flex gap-3">
+      <span class="text-gray-400 shrink-0">&bull;</span>
+      <span>
+        <strong class="font-semibold text-gray-900 dark:text-gray-100"
+          >You use its song log for CCLI reports.</strong
+        > OpenLP can record <a
+          href="https://manual.openlp.org/song_usage.html"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >every song you show</a
+        >, with its CCLI number. We have nothing like that yet.
+      </span>
+    </li>
+    <li class="flex gap-3">
+      <span class="text-gray-400 shrink-0">&bull;</span>
+      <span>
+        <strong class="font-semibold text-gray-900 dark:text-gray-100"
+          >One person does it all on one computer.</strong
+        > If nobody else needs to touch the service and it already works, you won't gain much by switching.
+      </span>
+    </li>
+  </ul>
+
+  <!-- Where TheOpenPresenter wins -->
+  <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-4">
+    Where TheOpenPresenter wins
+  </h2>
+  <div class="space-y-12 mb-16">
+    <div>
+      <h3 class="text-xl font-red-hat-display font-black mb-2">
+        Build Sunday from home
+      </h3>
+      <p class="text-gray-600 dark:text-gray-300">
+        OpenLP can be prepared at home too, but you install it twice. <a
+          href="https://manual.openlp.org/faq.html"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >Its own FAQ</a
+        > suggests building the service on your home computer, saving it, and opening the file on the church one. That's fine until two people have two versions.
+      </p>
+      <p class="text-gray-600 dark:text-gray-300 mt-4">
+        Here, there's one version. Your worship leader adds the songs on
+        Tuesday, the preacher drops in slides on Friday, and they're
+        both working on the same service. If most weeks look alike,
+        duplicate last Sunday and change what's different.
+      </p>
+      <Figure
+        src={projectsImg}
+        alt="A church's list of upcoming services in TheOpenPresenter, with the menu open on last Sunday's service showing Duplicate project"
+        class="mt-6"
+      />
+    </div>
+
+    <div>
+      <h3 class="text-xl font-red-hat-display font-black mb-2">
+        Run it from any phone
+      </h3>
+      <p class="text-gray-600 dark:text-gray-300">
+        OpenLP has a phone remote too, but your phone has to be on the
+        same network as the computer. That gets awkward when the booth
+        PC is wired in and the only wifi is the guest one.
+      </p>
+      <p class="text-gray-600 dark:text-gray-300 mt-4">
+        With ours, you open the project in your phone's browser and tap
+        a verse. Mobile data is fine. There's no IP address to type and
+        no app to install, and more than one person can have it open. <a
+          href="/how-to/control-with-phone"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >How phone control works</a
+        >.
+      </p>
+      <Figure
+        src={phoneImg}
+        alt="Verse 3 of Amazing Grace tapped on a phone in TheOpenPresenter and showing on the main screen"
+        class="mt-6"
+      />
+    </div>
+
+    <div>
+      <h3 class="text-xl font-red-hat-display font-black mb-2">
+        Use the slides people already send you
+      </h3>
+      <p class="text-gray-600 dark:text-gray-300">
+        To show a PowerPoint in OpenLP, the computer needs <a
+          href="https://manual.openlp.org/configure.html"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >PowerPoint or LibreOffice installed</a
+        >. If the preacher uses Google Slides, they'll need to export it first.
+      </p>
+      <p class="text-gray-600 dark:text-gray-300 mt-4">
+        We take PowerPoint, Google Slides, Canva and PDF directly. For a
+        visiting speaker, send an upload link. They add their slides
+        without making an account, and you don't get a 40 MB email at
+        9:55.
+      </p>
+      <Figure
+        src={importSlidesImg}
+        alt="Adding slides in TheOpenPresenter: drag in a file, collect slides from others with a link, or import from Google Slides or Canva"
+        size="2xl"
+        class="mt-6"
+      />
+    </div>
+
+    <div>
+      <h3 class="text-xl font-red-hat-display font-black mb-2">
+        Put it on the TV without a computer
+      </h3>
+      <p class="text-gray-600 dark:text-gray-300">
+        You can plug in a projector and present from a laptop as usual.
+        Press Present and pick the display.
+      </p>
+      <Figure
+        src={presentImg}
+        alt="The Present dialog in TheOpenPresenter, with Main and Confidence monitor outputs and a choice of displays, a browser window or a share link"
+        size="2xl"
+        class="mt-6"
+      />
+      <p class="text-gray-600 dark:text-gray-300 mt-6">
+        You can also skip the laptop. Put our app on a Fire TV, Google TV or
+        Android TV stick, scan the code on the screen, and control it from your
+        phone. It's handy for a kids' room, or if you pack everything away each
+        week. <a
+          href="/how-to/present-on-tv"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >See how to set up a TV</a
+        >.
+      </p>
+      <Figure
+        src={tvIdleImg}
+        alt="TheOpenPresenter waiting on a TV, with a QR code to scan and a pairing code"
+        class="mt-6"
+      />
+    </div>
+  </div>
+
+  <!-- Switching from OpenLP -->
+  <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-4">
+    Switching from OpenLP
+  </h2>
+  <p class="text-lg text-gray-600 dark:text-gray-300 mb-6">
+    Moving your songs is the annoying part. There's no OpenLP import, so only
+    bring the ones you're singing this month.
+  </p>
+  <ol
+    class="list-decimal list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
+  >
+    <li>
+      <strong class="font-semibold">Start free.</strong>
+      <a
+          href="/register"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >Create an account</a
+        >. No card needed.
+    </li>
+    <li>
+      <strong class="font-semibold">Search for your songs.</strong>
+      Type the title and import the song from the online library. If you
+      plan in Planning Center, ChurchSuite or MyWorshipList, bring in the
+      whole setlist at once.
+    </li>
+    <li>
+      <strong class="font-semibold">Paste in the rest.</strong>
+      Copy the lyrics out of OpenLP and put [Verse 1] or [Chorus] above
+      each part. Each one becomes a slide. Save the song to your songbook
+      and you only do it once.
+    </li>
+    <li>
+      <strong class="font-semibold">Try it at a midweek meeting.</strong>
+      Run a prayer night or youth group from your phone. If it goes well,
+      use it on Sunday with OpenLP still there as a backup.
+    </li>
+  </ol>
+  <Figure
+    src={addSongsImg}
+    alt="Adding songs in TheOpenPresenter, with a song search box and setlist import from Planning Center, ChurchSuite and MyWorshipList"
+    class="mb-6"
+  />
+  <p class="text-gray-600 dark:text-gray-300 mb-16">
+    Is the internet at church unreliable? Start with the desktop app instead.
+    Here's <a
+          href="/how-to/use-studio-for-church"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >how to use Studio for church</a
+        >.
+  </p>
+
+  <!-- FAQ -->
+  <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-6">
+    Frequently asked questions
+  </h2>
+  <div class="space-y-6 mb-16">
+    {
+      faqs.map((faq) => (
+        <div class="border-b border-gray-200 dark:border-gray-800 pb-6">
+          <h3 class="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2">
+            {faq.q}
+          </h3>
+          <p class="text-gray-600 dark:text-gray-300">{faq.a}</p>
+        </div>
+      ))
+    }
+  </div>
+
+  <WrapUpCta
+    title="Build this Sunday's service from your sofa"
+    buttons={[
+      { label: "Start free", href: "/register", variant: "primary" },
+      { label: "See pricing", href: "/pricing", variant: "secondary" },
+    ]}
+  >
+    No card and no time limit. Under 50 people on a Sunday? The full Cloud plan
+    is free too.
+  </WrapUpCta>
+  <p class="text-gray-600 dark:text-gray-300 mt-10 text-center italic">
+    Verdict: if your songs come from SongSelect, stay on OpenLP for now. If more
+    than one person puts Sunday together, try TheOpenPresenter.
+  </p>
+</ArticleLayout>
