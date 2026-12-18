@@ -54,7 +54,7 @@ const openRecording = async (page: Page) => {
 /** "This computer" in Connect: the camera page opens in a window */
 const useThisComputer = async (page: Page, context: BrowserContext) => {
   const recording = await openRecording(page);
-  await recording.getByRole("button", { name: "Connect", exact: true }).click();
+  await recording.getByRole("button", { name: "Camera", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Connect a camera" });
   const [camera] = await Promise.all([
     context.waitForEvent("page"),
@@ -83,7 +83,7 @@ const phoneLink = async (
   page: Page,
   recording: ReturnType<Page["getByRole"]>,
 ) => {
-  await recording.getByRole("button", { name: "Connect", exact: true }).click();
+  await recording.getByRole("button", { name: "Camera", exact: true }).click();
   const add = page.getByRole("dialog", { name: "Connect a camera" });
   await add.getByRole("button", { name: "Copy link" }).click();
   const link = await page.evaluate(() => navigator.clipboard.readText());
@@ -284,7 +284,7 @@ test.describe("Cameras", () => {
     await login(e2eCommand);
     const recording = await openRecording(page);
     await recording
-      .getByRole("button", { name: "Connect", exact: true })
+      .getByRole("button", { name: "Camera", exact: true })
       .click();
     const add = page.getByRole("dialog", { name: "Connect a camera" });
     await add.getByRole("button", { name: "Copy link" }).click();
