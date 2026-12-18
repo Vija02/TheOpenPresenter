@@ -106,14 +106,14 @@ describe("linked files", () => {
       await vi.waitFor(async () => {
         await vi.advanceTimersByTimeAsync(3100);
         expect(second.sent).toHaveLength(2);
-        // macOS can take over a second to report a change
-      }, 5000);
+        // macOS can take several seconds to report a change on a busy runner
+      }, 10_000);
       expect(first.sent).toHaveLength(1);
       watchFiles(second, []);
     } finally {
       vi.useRealTimers();
     }
-  });
+  }, 15_000);
 
   it("gives the node id", async () => {
     expect(await handlers.get("app:node-id")!({})).toBe("a".repeat(64));

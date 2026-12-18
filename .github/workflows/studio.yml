@@ -108,7 +108,8 @@ jobs:
         run: |
           curl -fsSL -o "$RUNNER_TEMP/asio.zip" https://download.steinberg.net/sdk_downloads/ASIO-SDK_2.3.4_2025-10-15.zip
           echo "d5ebf0c20dd2c5f43771fd0c1418f4b361bf52434ee670097cfa6b3a335e2eca  $RUNNER_TEMP/asio.zip" | sha256sum -c
-          unzip -q "$RUNNER_TEMP/asio.zip" -d "$RUNNER_TEMP/asio"
+          # Git Bash on Windows has no unzip
+          7z x -y -o"$RUNNER_TEMP/asio" "$RUNNER_TEMP/asio.zip" > /dev/null
           echo "CPAL_ASIO_DIR=$RUNNER_TEMP\\asio\\ASIOSDK" >> "$GITHUB_ENV"
 
       - name: Build the helper sidecar
