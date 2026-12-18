@@ -183,6 +183,18 @@ pub fn pair(server: &str, code: &str, device_key: &str, label: &str) -> Result<T
         source_id: String,
         secret: String,
     }
+    let label = shorten(label);
+    let body = json!({
+        "code": code, "deviceKey": device_key, "label": label, "kind": "audio",
+    });
+    let paired: Paired = runtime()?.block_on(async {
+        Ok::<_, anyhow::Error>(Api::new(server, "")?.post("pair", body).await?)
+    })?;
+    join(server, &format!("{}:{}", paired.source_id, paired.secret))
+}
+
+/// The recording that's running, for a device already added to the project
+pub fn join(server: &str, credential: &str) -> Result<Target> {
     #[derive(Deserialize)]
     struct Device {
         take: Option<Take>,
@@ -192,19 +204,13 @@ pub fn pair(server: &str, code: &str, device_key: &str, label: &str) -> Result<T
         id: String,
     }
     runtime()?.block_on(async {
-        let label = shorten(label);
-        let body = json!({
-            "code": code, "deviceKey": device_key, "label": label, "kind": "audio",
-        });
-        let paired: Paired = Api::new(server, "")?.post("pair", body).await?;
-        let credential = format!("{}:{}", paired.source_id, paired.secret);
-        let device: Device = Api::new(server, &credential)?.get("device").await?;
+        let device: Device = Api::new(server, credential)?.get("device").await?;
         let take = device
             .take
             .context("The project isn't recording, or this device is turned off there")?;
         Ok(Target {
             server: server.to_string(),
-            credential,
+            credential: credential.to_string(),
             take_id: take.id,
         })
     })
@@ -733,6 +739,7 @@ mod tests {
         refuse: Option<String>,
         broken: Option<String>,
         forgotten: HashSet<String>,
+        take: Option<String>,
     }
 
     impl Server {
@@ -749,6 +756,10 @@ mod tests {
             let parts: Vec<&str> = path.trim_start_matches("/capture/").split('/').collect();
             match (method, &parts[..]) {
                 ("GET", ["time"]) => (200, json!({ "now": now_ms() + 60_000 })),
+                ("GET", ["device"]) => (
+                    200,
+                    json!({ "take": self.take.as_ref().map(|id| json!({ "id": id })) }),
+                ),
                 (_, ["tracks", id, ..]) if self.broken.as_deref() == Some(*id) => {
                     (500, json!({ "error": "broken" }))
                 }
@@ -883,6 +894,24 @@ mod tests {
     fn without_length(mut data: Vec<u8>) -> Vec<u8> {
         flac::clear_length(&mut data);
         data
+    }
+
+    #[test]
+    fn a_device_the_project_has_joins_its_recording() {
+        let server = Arc::new(Mutex::new(Server::default()));
+        let url = serve(server.clone());
+        let error = join(&url, "source:secret").unwrap_err();
+        assert!(format!("{error:#}").contains("isn't recording"));
+        server.lock().unwrap().take = Some("take-1".into());
+        let target = join(&url, "source:secret").unwrap();
+        assert_eq!(
+            target,
+            Target {
+                server: url,
+                credential: "source:secret".into(),
+                take_id: "take-1".into()
+            }
+        );
     }
 
     #[test]

@@ -35,7 +35,7 @@ import { MdAdd, MdClose } from "react-icons/md";
 import { useSearch } from "wouter";
 
 import { useCapture } from "../../contexts/capture";
-import { Cameras } from "./Cameras";
+import { Inputs } from "./Inputs";
 import { useAction } from "./actions";
 import "./index.css";
 import { type CaptureTakeRow, takeEnd } from "./useProjectCapture";
@@ -120,7 +120,7 @@ const RecordingModal = () => {
             )}
             <RecordCard />
             <Scheduled />
-            <Cameras />
+            <Inputs />
             <PastRecordings takes={takes} />
           </div>
         </DialogBody>
@@ -668,8 +668,8 @@ const RecordingHelp = () => {
         Recording carries on. The server keeps it, not this device.
       </HelpTopic>
       <HelpTopic title="How do I record video?">
-        Press Connect next to Cameras. Use this computer, or scan the code with
-        a phone. It records whenever this project does, and its video plays next
+        Press Camera next to Inputs. Use this computer, or scan the code with a
+        phone. It records whenever this project does, and its video plays next
         to the screen when you watch.
       </HelpTopic>
       <HelpTopic title="What should the phone do while recording?">

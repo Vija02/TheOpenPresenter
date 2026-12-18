@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use anyhow::Result;
 use top_runtime_manager::Layout;
 use top_studio_helper::{
-    audio::{device, feed::Cause, session, upload},
+    audio::{device, feed::Cause, monitor, session, upload},
     cli,
     protocol::{encode, parse_line, Command, Response},
     remote::Event,
@@ -65,8 +65,9 @@ fn main() -> Result<()> {
         // No layout needed, and must stay instant: the app waits on it.
         cli::Cli::GrabInput => top_studio_helper::input::grab_input(),
         cli::Cli::AudioDevices => audio_devices(options),
+        cli::Cli::AudioMonitor => audio_monitor(options),
         cli::Cli::AudioRecord => audio_record(options),
-        cli::Cli::AudioUpload(dir) => audio_upload(&dir),
+        cli::Cli::AudioUpload(dir) => audio_upload(&dir, options.json),
         cli::Cli::AudioRecover => audio_recover(&recordings_dir(&options)),
         cli::Cli::Serve => {
             // One line per event, written under the stdout lock so it can't
@@ -106,6 +107,25 @@ fn audio_devices(options: cli::Options) -> Result<()> {
     Ok(())
 }
 
+fn audio_monitor(options: cli::Options) -> Result<()> {
+    install_interrupt_handler();
+    // Closed when the app goes away, however it goes
+    std::thread::spawn(|| {
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+        INTERRUPTED.store(true, Ordering::SeqCst);
+    });
+    monitor::run(
+        &options.device.unwrap_or_default(),
+        || INTERRUPTED.load(Ordering::SeqCst),
+        |event| {
+            if writeln!(std::io::stdout().lock(), "{}", encode(&event)).is_err() {
+                INTERRUPTED.store(true, Ordering::SeqCst);
+            }
+        },
+    );
+    Ok(())
+}
+
 fn audio_recover(out: &Path) -> Result<()> {
     for dir in session::recover(out)? {
         println!("Recovered {}", dir.display());
@@ -129,16 +149,31 @@ fn device_key(out: &Path, device: &str) -> Result<String> {
     Ok(format!("{}:{}", computer.trim(), &device[..16]))
 }
 
-fn audio_upload(dir: &Path) -> Result<()> {
+fn audio_upload(dir: &Path, json: bool) -> Result<()> {
     install_interrupt_handler();
+    if json {
+        stop_when_stdin_closes();
+    }
     if let Some(out) = dir.canonicalize()?.parent() {
         audio_recover(out)?;
     }
-    send(dir, None)
+    send(dir, None, json)
 }
 
-fn send(dir: &Path, target: Option<upload::Target>) -> Result<()> {
-    let live = std::io::stdout().is_terminal();
+/// How the app stops it, however the app goes away
+fn stop_when_stdin_closes() {
+    std::thread::spawn(|| {
+        let _ = std::io::copy(&mut std::io::stdin().lock(), &mut std::io::sink());
+        INTERRUPTED.store(true, Ordering::SeqCst);
+    });
+}
+
+fn report(event: serde_json::Value) {
+    let _ = writeln!(std::io::stdout().lock(), "{event}");
+}
+
+fn send(dir: &Path, target: Option<upload::Target>, json: bool) -> Result<()> {
+    let live = !json && std::io::stdout().is_terminal();
     let mut last = upload::Progress::default();
     let stop = || INTERRUPTED.load(Ordering::SeqCst);
     upload::upload(dir, target, stop, |progress| {
@@ -153,20 +188,21 @@ fn send(dir: &Path, target: Option<upload::Target>) -> Result<()> {
             last = progress;
         }
     })?;
-    if stop() {
+    let sent = !stop() && upload::clean_up(dir)?;
+    if json {
+        report(serde_json::json!({ "event": if sent { "sent" } else { "unsent" }, "dir": dir }));
+    } else if stop() {
         println!(
             "\nNot all sent. Carry on with: audio upload {}",
             dir.display()
         );
+    } else if sent {
+        println!("\nAll sent, so the copy here was deleted");
     } else {
-        if upload::clean_up(dir)? {
-            println!("\nAll sent, so the copy here was deleted");
-        } else {
-            println!(
-                "\nSome of it couldn't be sent, and is still in {}",
-                dir.display()
-            );
-        }
+        println!(
+            "\nSome of it couldn't be sent, and is still in {}",
+            dir.display()
+        );
     }
     Ok(())
 }
@@ -178,8 +214,11 @@ fn audio_record(options: cli::Options) -> Result<()> {
     }
 
     install_interrupt_handler();
-    // Windows has no interrupt handler, so Enter stops it properly there
-    if std::io::stdin().is_terminal() {
+    let json = options.json;
+    if json {
+        stop_when_stdin_closes();
+    } else if std::io::stdin().is_terminal() {
+        // Windows has no interrupt handler, so Enter stops it properly there
         std::thread::spawn(|| {
             if std::io::stdin().lock().lines().next().is_some() {
                 INTERRUPTED.store(true, Ordering::SeqCst);
@@ -192,6 +231,14 @@ fn audio_record(options: cli::Options) -> Result<()> {
             let info = device::find(wanted)?.info;
             let key = device_key(&out, &info.id)?;
             let target = upload::pair(server, code, &key, &info.name)?;
+            upload::renew_credential(&out, &target)?;
+            Some(target)
+        }
+        (Some(server), None) => {
+            let credential = std::env::var("TOP_CAPTURE_CREDENTIAL").map_err(|_| {
+                anyhow::anyhow!("Give --code, or the device's credential in TOP_CAPTURE_CREDENTIAL")
+            })?;
+            let target = upload::join(server, credential.trim())?;
             upload::renew_credential(&out, &target)?;
             Some(target)
         }
@@ -218,6 +265,7 @@ fn audio_record(options: cli::Options) -> Result<()> {
     let say = move |line: String| {
         let _ = say.try_send(line);
     };
+    let tell = |event: serde_json::Value| say(format!("{event}\n"));
     let dir = session::record(
         &session::Options {
             device: options.device.unwrap_or_default(),
@@ -227,14 +275,21 @@ fn audio_record(options: cli::Options) -> Result<()> {
         stop,
         |event| match event {
             session::Event::Started(device, dir) => {
-                say(format!(
-                    "Recording {} ({} channels, {} Hz, {}) to {}\nPress Enter to stop.\n\n",
-                    device.name,
-                    device.channels,
-                    device.sample_rate,
-                    device.system,
-                    dir.display()
-                ));
+                if json {
+                    tell(serde_json::json!({
+                        "event": "started", "dir": dir, "device": device.name,
+                        "channels": device.channels, "sampleRate": device.sample_rate,
+                    }));
+                } else {
+                    say(format!(
+                        "Recording {} ({} channels, {} Hz, {}) to {}\nPress Enter to stop.\n\n",
+                        device.name,
+                        device.channels,
+                        device.sample_rate,
+                        device.system,
+                        dir.display()
+                    ));
+                }
                 if let (None, Some(target)) = (&sending, &target) {
                     let (dir, target) = (dir.to_path_buf(), target.clone());
                     let stop = || INTERRUPTED.load(Ordering::SeqCst);
@@ -242,6 +297,20 @@ fn audio_record(options: cli::Options) -> Result<()> {
                         upload::upload(&dir, Some(target), stop, |_| {})
                     }));
                 }
+            }
+            session::Event::Progress(length, _) if json => {
+                if shown.elapsed() >= Duration::from_secs(1) {
+                    shown = Instant::now();
+                    tell(serde_json::json!({ "event": "recording", "seconds": length.as_secs() }));
+                }
+            }
+            session::Event::Dropout(length, cause) if json => tell(serde_json::json!({
+                "event": "dropout", "ms": length.as_millis() as u64,
+                "cause": match cause { Cause::BufferFull => "bufferFull", Cause::Device => "device" },
+            })),
+            session::Event::NoSignal if json => tell(serde_json::json!({ "event": "noSignal" })),
+            session::Event::Waiting(reason) if json => {
+                tell(serde_json::json!({ "event": "waiting", "reason": reason }))
             }
             session::Event::Progress(length, meters) => {
                 if live && shown.elapsed() >= Duration::from_millis(250) {
@@ -275,13 +344,20 @@ fn audio_record(options: cli::Options) -> Result<()> {
             )),
         },
     )?;
-    println!("\nSaved to {}", dir.display());
+    if json {
+        report(serde_json::json!({ "event": "saved", "dir": dir }));
+    } else {
+        println!("\nSaved to {}", dir.display());
+    }
     if let Some(sending) = sending {
         // The same signal stopped the recording. From here it stops sending
         let result = sending.join();
-        INTERRUPTED.store(false, Ordering::SeqCst);
         result.map_err(|_| anyhow::anyhow!("Uploading crashed"))??;
-        send(&dir, None)?;
+        // The app sends the rest with `audio upload`, which it can stop
+        if !json {
+            INTERRUPTED.store(false, Ordering::SeqCst);
+            send(&dir, None, false)?;
+        }
     }
     Ok(())
 }

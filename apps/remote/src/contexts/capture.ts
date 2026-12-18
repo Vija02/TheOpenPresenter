@@ -17,6 +17,7 @@ export const captureStore = createStore<CaptureState>(() => ({
   runningTake: null,
   takes: [],
   cameras: [],
+  audioSources: [],
   scheduled: [],
   autoSkipped: false,
   auto: null,

@@ -27,7 +27,7 @@ pub(super) const MANIFEST: &str = "recording.json";
 pub(super) const LOCK: &str = "recording.lock";
 const POLL: Duration = Duration::from_millis(100);
 /// No audio at all for this long means the device is gone
-const SILENT_DEVICE: Duration = Duration::from_secs(5);
+pub(super) const SILENT_DEVICE: Duration = Duration::from_secs(5);
 /// Even an unplugged input has some noise
 const NO_SIGNAL: Duration = Duration::from_secs(10);
 const SAVE_AGAIN: Duration = Duration::from_secs(2);

@@ -19,6 +19,51 @@ export type Monitor = {
   isCurrent?: boolean;
 };
 
+export type AudioDevice = {
+  id: string;
+  name: string;
+  /** How it's reached, eg. ASIO */
+  system: string;
+  channels: number;
+  sampleRate: number;
+};
+
+export type AudioChannel = {
+  /** From 1, as printed on the mixer. Two are a stereo pair */
+  channels: number[];
+  label: string;
+  record: boolean;
+};
+
+export type AudioSetup = {
+  deviceId: string;
+  deviceName: string;
+  /** Every channel of the device, also those that aren't recorded */
+  channels: AudioChannel[];
+};
+
+export type AudioMonitorEvent =
+  | { event: "opened"; channels: number }
+  /** Per channel, where 1 is full scale. Exactly 0 is no signal at all */
+  | { event: "levels"; peaks: number[] }
+  /** It keeps trying */
+  | { event: "waiting"; reason: string }
+  /** Recording, so levels come back after */
+  | { event: "busy"; reason: string };
+
+/** This computer records audio whenever the project does */
+export type ProjectAudioRecording = {
+  deviceId: string;
+  deviceName: string;
+  channels: AudioChannel[];
+  sourceId: string | null;
+  status: {
+    state: "starting" | "recording" | "waiting" | "error";
+    since: number;
+    message: string | null;
+  } | null;
+};
+
 export type ElectronBridge = {
   isDesktop: true;
   shell: "electron";
@@ -29,6 +74,18 @@ export type ElectronBridge = {
   nodeId?(): Promise<string | null>;
   watchLinkedFiles?(filePaths: string[]): Promise<string[]>;
   readLinkedFile?(filePath: string): Promise<Uint8Array>;
+  audio?: {
+    devices(): Promise<AudioDevice[]>;
+    setups(): Promise<AudioSetup[]>;
+    startMonitor(deviceId: string): Promise<void>;
+    stopMonitor(): Promise<void>;
+    projectRecording?(projectId: string): Promise<ProjectAudioRecording | null>;
+    setProjectRecording?(input: {
+      projectId: string;
+      projectName: string;
+      device: { id: string; name: string; channels: AudioChannel[] } | null;
+    }): Promise<void>;
+  };
 };
 
 declare global {

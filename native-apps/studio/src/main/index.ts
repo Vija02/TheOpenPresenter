@@ -1,5 +1,6 @@
 import { BrowserWindow, app, screen } from "electron";
 
+import { startAutoRecording, stopAutoRecording } from "./autoRecord";
 import { registerIPC } from "./ipc";
 import { runtime } from "./runtime/client";
 import { helper } from "./runtime/helper";
@@ -157,6 +158,7 @@ if (!gotLock) {
       routing = false;
     }
     void openScreensOnLaunch();
+    startAutoRecording();
     void checkAtLaunch();
 
     app.on("activate", () => {
@@ -180,6 +182,8 @@ if (!gotLock) {
     // Takes the tunnel down and clears it from the lock. Not awaited: the
     // helper also exits on its own when our end of its stdin closes.
     void helper.shutdown();
+    // Saves what's recording before the local server goes
+    void stopAutoRecording();
     if (shuttingDown || !runtime.isRunning) {
       void runtime.shutdown();
       return;

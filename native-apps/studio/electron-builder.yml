@@ -31,6 +31,7 @@ mac:
   # Finding other Studios on the network (top-studio-helper's mDNS). Without
   # these, macOS 15+ silently blocks it.
   extendInfo:
+    NSMicrophoneUsageDescription: Show levels of, and record, the mixer or audio interface you choose.
     NSLocalNetworkUsageDescription: Find and connect to other TheOpenPresenter Studios on your network.
     NSBonjourServices:
       - _theopenpresenter._udp

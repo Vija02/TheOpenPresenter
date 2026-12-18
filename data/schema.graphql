@@ -5447,6 +5447,16 @@ type Mutation {
     """
     input: RegisterCaptureCameraInput!
   ): RegisterCaptureCameraPayload
+
+  """
+  Makes this device a camera or audio interface for the project. Returns the credential it records with.
+  """
+  registerCaptureSource(
+    """
+    The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
+    """
+    input: RegisterCaptureSourceInput!
+  ): RegisterCaptureSourcePayload
   releaseScreenControl(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -5455,7 +5465,7 @@ type Mutation {
   ): ReleaseScreenControlPayload
 
   """
-  Removes a camera from the project and signs its device out. Its videos are kept.
+  Removes a camera or audio device from the project and signs it out. Its recordings are kept.
   """
   removeCaptureSource(
     """
@@ -5474,7 +5484,7 @@ type Mutation {
     input: RemoveFromOrganizationInput!
   ): RemoveFromOrganizationPayload
 
-  """Renames a camera."""
+  """Renames a camera or audio device."""
   renameCaptureSource(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -5586,7 +5596,9 @@ type Mutation {
     input: ScreenKeyPressInput!
   ): ScreenKeyPressPayload
 
-  """Turns a camera on or off. Off, it doesn't record with the project."""
+  """
+  Turns a camera or audio device on or off. Off, it doesn't record with the project.
+  """
   setCaptureSourceEnabled(
     """
     The exclusive input argument for this mutation. An object type, make sure to see documentation for this object’s fields.
@@ -7284,6 +7296,34 @@ type PluginMeta {
 
 type Project {
   """
+  The audio devices that record with this project, on any computer, on or off, oldest first.
+  """
+  audioSources(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureSourceFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): CaptureSourcesConnection!
+
+  """
   Someone said not to record this project from its category, and its time hasn't passed.
   """
   autoCaptureSkipped: Boolean
@@ -8413,6 +8453,34 @@ type Query {
     """The method to use when ordering `CloudSyncRun`."""
     orderBy: [CloudSyncRunsOrderBy!] = [PRIMARY_KEY_ASC]
   ): CloudSyncRunsConnection
+
+  """
+  Recordings going on now in the user's organizations, for devices that record whatever starts.
+  """
+  currentCaptureTakes(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTakeFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+  ): CaptureTakesConnection
   currentScreenGuestSession: ScreenGuestSession
   currentScreenGuestSessionId: UUID
 
@@ -9374,6 +9442,34 @@ input RegisterCaptureCameraInput {
 
 """The output of our `registerCaptureCamera` mutation."""
 type RegisterCaptureCameraPayload {
+  """
+  The exact same `clientMutationId` that was provided in the mutation input,
+  unchanged and unused. May be used by a client to track mutations.
+  """
+  clientMutationId: String
+
+  """
+  Our root query field type. Allows us to run any query from our mutation payload.
+  """
+  query: Query
+  string: String
+}
+
+"""All input for the `registerCaptureSource` mutation."""
+input RegisterCaptureSourceInput {
+  """
+  An arbitrary string value with no semantic meaning. Will be included in the
+  payload verbatim. May be used to track mutations by the client.
+  """
+  clientMutationId: String
+  deviceKey: String!
+  kind: String!
+  label: String!
+  projectId: UUID!
+}
+
+"""The output of our `registerCaptureSource` mutation."""
+type RegisterCaptureSourcePayload {
   """
   The exact same `clientMutationId` that was provided in the mutation input,
   unchanged and unused. May be used by a client to track mutations.

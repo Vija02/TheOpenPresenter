@@ -133,3 +133,7 @@
 .rt--capture-connect-icon {
   @apply size-5 shrink-0 text-secondary;
 }
+
+.rt--audio-device {
+  @apply flex items-center gap-2;
+}

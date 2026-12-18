@@ -25,6 +25,7 @@ export const isRecording = (take: CaptureTakeRow, now: number) => {
 export type ProjectCapture = {
   takes: CaptureTakeRow[];
   cameras: CaptureCameraRow[];
+  audioSources: CaptureCameraRow[];
   scheduled: CaptureTakeRow[];
   autoSkipped: boolean;
   auto: { startsAt: string; stopsAt: string } | null;
@@ -93,6 +94,7 @@ export const useProjectCapture = (
   return {
     takes,
     cameras: project?.cameras.nodes ?? [],
+    audioSources: project?.audioSources.nodes ?? [],
     scheduled: project?.plannedCaptureTakes.nodes ?? [],
     autoSkipped: !!project?.autoCaptureSkipped,
     auto:

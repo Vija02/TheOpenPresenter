@@ -63,6 +63,7 @@ refused unless hosting is on.
 
 ```sh
 top-studio-helper audio devices
+top-studio-helper audio monitor --device XR18   # levels as JSON, for Studio
 top-studio-helper audio record --device XR18 --channels "1=Vocals,2-16,17+18=Main"
 ```
 
@@ -74,6 +75,11 @@ camera link, and works for a day:
 top-studio-helper audio record --device XR18 --server https://example.com --code CODE
 top-studio-helper audio upload recordings/2026-12-20T100000Z   # carry on later
 ```
+
+Studio's auto record adds the device itself and passes its credential in
+`TOP_CAPTURE_CREDENTIAL` instead of `--code`. With `--json` it reads events
+as JSON lines, and a recording or upload stops when stdin closes; a recording
+then leaves the rest to `audio upload`.
 
 Each recording is a folder with `recording.json` and a `part-N` folder of FLAC
 files. All files in a part start at the same sample and are the same length.

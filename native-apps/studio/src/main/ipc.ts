@@ -1,3 +1,5 @@
+import { registerAudioIPC } from "./audio/ipc";
+import { registerAutoRecordIPC } from "./autoRecord/ipc";
 import { registerCloudIPC } from "./cloud/ipc";
 import { registerLinkedFilesIPC } from "./files/linked";
 import { registerJoinIPC } from "./join";
@@ -18,4 +20,6 @@ export function registerIPC(): void {
   registerScreensIPC();
   registerJoinIPC();
   registerLinkedFilesIPC();
+  registerAudioIPC();
+  registerAutoRecordIPC();
 }

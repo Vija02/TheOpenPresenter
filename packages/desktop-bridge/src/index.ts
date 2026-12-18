@@ -21,7 +21,25 @@ import {
 } from "./web/screens";
 
 export { detectHost } from "./host";
-export type { DesktopHost, Monitor } from "./types";
+export {
+  canFollowProjectAudio,
+  canRecordAudio,
+  getAudioSetups,
+  getProjectAudioRecording,
+  listAudioDevices,
+  monitorAudio,
+  setProjectAudioRecording,
+  watchAutoRecording,
+} from "./audio";
+export type {
+  AudioChannel,
+  AudioDevice,
+  AudioMonitorEvent,
+  AudioSetup,
+  DesktopHost,
+  ProjectAudioRecording,
+  Monitor,
+} from "./types";
 export type { WindowManagementPermission } from "./web/screens";
 export { displayKey, watchCurrentScreen } from "./web/screens";
 export { getDeviceId } from "./deviceId";

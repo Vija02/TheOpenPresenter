@@ -107,6 +107,10 @@ fn widest(
 
 /// By id, or part of a name. Of several, the one with the most channels.
 pub fn find(wanted: &str) -> Result<Device> {
+    // Would be part of every name
+    if wanted.trim().is_empty() {
+        bail!("No audio device given");
+    }
     let devices = list();
     let names = devices
         .iter()
@@ -217,6 +221,11 @@ fn from_float(sample: f32) -> i32 {
 mod tests {
     use super::*;
     use cpal::SupportedBufferSize;
+
+    #[test]
+    fn no_name_is_not_any_device() {
+        assert!(find(" ").is_err());
+    }
 
     #[test]
     fn alsa_uses_every_channel() {
