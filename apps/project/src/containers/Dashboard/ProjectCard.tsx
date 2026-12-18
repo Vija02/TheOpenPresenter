@@ -5,7 +5,11 @@ import {
   fromProjectTimeValue,
 } from "@/lib/projectDate";
 import { ProjectFragment } from "@repo/graphql";
-import { PROJECT_DATE_FORMAT, untitledProjectName } from "@repo/lib";
+import {
+  PROJECT_DATE_FORMAT,
+  isProjectToday,
+  untitledProjectName,
+} from "@repo/lib";
 import {
   Button,
   DateDisplay,
@@ -16,6 +20,7 @@ import {
   PopoverMenuItem,
   PopoverSubMenu,
   PopoverTrigger,
+  cn,
 } from "@repo/ui";
 import { MouseEvent, ReactNode } from "react";
 import { IoCloudDoneOutline } from "react-icons/io5";
@@ -55,6 +60,7 @@ export const ProjectCard = ({
   const assignableScreens = onAssignToScreen ? (screens ?? []) : [];
   const hasMenu = !!renderHref || !!onDuplicate || assignableScreens.length > 0;
   const time = fromProjectTimeValue(project.targetTime);
+  const isToday = isProjectToday(project.targetDate);
   const cloudIcon = project.cloudConnectionId && (
     <IoCloudDoneOutline className="shrink-0" />
   );
@@ -62,7 +68,12 @@ export const ProjectCard = ({
   return (
     <div
       key={project.id}
-      className="project--project-card group"
+      className={cn(
+        "project--project-card group",
+        isToday &&
+          "rounded-sm bg-blue-50 shadow-[inset_4px_0_0_var(--color-accent)] hover:bg-blue-100!",
+      )}
+      data-today={isToday || undefined}
       role="group"
       data-testid="project-card"
       data-project-slug={project.slug}
@@ -84,6 +95,11 @@ export const ProjectCard = ({
                 {time && (
                   <span className="text-sm text-secondary">
                     {formatTimeLabel(time)}
+                  </span>
+                )}
+                {isToday && (
+                  <span className="rounded-sm bg-red-500 px-2 py-0.5 text-[10px] font-bold uppercase leading-none tracking-wide text-white">
+                    Today
                   </span>
                 )}
                 {cloudIcon}

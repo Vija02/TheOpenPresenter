@@ -18,7 +18,7 @@ import {
   useOrganizationDashboardIndexPageQuery,
   useSetExistingProjectToScreenMutation,
 } from "@repo/graphql";
-import { globalState } from "@repo/lib";
+import { globalState, splitUpcomingProjects } from "@repo/lib";
 import {
   Button,
   OverlayToggle,
@@ -157,6 +157,40 @@ const OrganizationPage = () => {
       return projects.filter((p) => !p.category);
     return projects.filter((p) => p.category?.id === categoryFilter);
   }, [projects, categoryFilter]);
+  const { upcoming, rest } = useMemo(
+    () => splitUpcomingProjects(filteredProjects ?? []),
+    [filteredProjects],
+  );
+
+  const renderProject = (project: ProjectFragment) => (
+    <OverlayToggle
+      key={project.id}
+      isLazy
+      toggler={({ onToggle }) => (
+        <ProjectCard
+          project={project}
+          linkHref={`/app/${slug}/${project.slug}`}
+          renderHref={`/render/${slug}/${project.slug}`}
+          screens={data?.organizationBySlug?.screens.nodes ?? []}
+          onAssignToScreen={(screenId) =>
+            handleAssignToScreen(screenId, project.id)
+          }
+          onDuplicate={onToggle}
+          templateFor={templateFor.get(project.id)}
+          actions={
+            <DashboardProjectActions
+              project={project}
+              organizationId={data?.organizationBySlug?.id}
+              categories={categories}
+              handleDeleteProject={handleDeleteProject}
+            />
+          }
+        />
+      )}
+    >
+      <DuplicateProjectModal project={project} />
+    </OverlayToggle>
+  );
 
   return (
     <SharedOrgLayout title="Dashboard" sharedOrgQuery={query}>
@@ -275,35 +309,18 @@ const OrganizationPage = () => {
                   No projects in this category yet.
                 </p>
               )}
-              {filteredProjects?.map((project) => (
-                <OverlayToggle
-                  key={project.id}
-                  isLazy
-                  toggler={({ onToggle }) => (
-                    <ProjectCard
-                      project={project}
-                      linkHref={`/app/${slug}/${project.slug}`}
-                      renderHref={`/render/${slug}/${project.slug}`}
-                      screens={data?.organizationBySlug?.screens.nodes ?? []}
-                      onAssignToScreen={(screenId) =>
-                        handleAssignToScreen(screenId, project.id)
-                      }
-                      onDuplicate={onToggle}
-                      templateFor={templateFor.get(project.id)}
-                      actions={
-                        <DashboardProjectActions
-                          project={project}
-                          organizationId={data?.organizationBySlug?.id}
-                          categories={categories}
-                          handleDeleteProject={handleDeleteProject}
-                        />
-                      }
-                    />
-                  )}
-                >
-                  <DuplicateProjectModal project={project} />
-                </OverlayToggle>
-              ))}
+              {upcoming.length > 0 && (
+                <>
+                  <h2 className="project--projects-section-title">Coming up</h2>
+                  {upcoming.map(renderProject)}
+                </>
+              )}
+              {rest.length > 0 && upcoming.length > 0 && (
+                <h2 className="project--projects-section-title">
+                  Past & undated
+                </h2>
+              )}
+              {rest.map(renderProject)}
             </div>
 
             <OverlayToggle
