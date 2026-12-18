@@ -63,6 +63,9 @@ jobs:
         include:
           - platform: ubuntu-latest
             rust_target: x86_64-unknown-linux-gnu
+            # Built for glibc 2.31, Electron's own minimum, whatever the runner has
+            cargo_build: zigbuild
+            build_target: x86_64-unknown-linux-gnu.2.31
           - platform: macos-latest
             rust_target: aarch64-apple-darwin
           - platform: windows-latest
@@ -71,6 +74,9 @@ jobs:
             helper_flags: --features asio
 
     runs-on: ${{ matrix.platform }}
+    env:
+      # The runner's own libasound was built for its newer glibc; the user's is built for theirs
+      ZIG_RUSTFLAGS: ${{ matrix.cargo_build == 'zigbuild' && '-C link-arg=-Wl,--allow-shlib-undefined' || '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -88,6 +94,13 @@ jobs:
             native-apps/studio-helper
           key: pubkey-${{ secrets.RUNTIME_PUBLIC_KEY != '' }}
 
+      - name: Install zigbuild
+        if: matrix.cargo_build == 'zigbuild'
+        run: |
+          python3 -m venv "$RUNNER_TEMP/zig"
+          "$RUNNER_TEMP/zig/bin/pip" install cargo-zigbuild==0.25.0 ziglang==0.17.1
+          echo "$RUNNER_TEMP/zig/bin" >> "$GITHUB_PATH"
+
       # The sidecar must exist before electron-builder packages the app
       - name: Build the runtime manager sidecar
         working-directory: native-apps/runtime-manager
@@ -95,7 +108,8 @@ jobs:
         env:
           TOP_RUNTIME_PUBKEY: ${{ secrets.RUNTIME_PUBLIC_KEY }}
           TOP_ANALYTICS_KEY: ${{ vars.ANALYTICS_KEY }}
-        run: cargo build --release --target ${{ matrix.rust_target }}
+          RUSTFLAGS: ${{ env.ZIG_RUSTFLAGS }}
+        run: cargo ${{ matrix.cargo_build || 'build' }} --release --target ${{ matrix.build_target || matrix.rust_target }}
 
       - name: Install ALSA headers
         if: runner.os == 'Linux'
@@ -117,7 +131,8 @@ jobs:
         shell: bash
         env:
           LIBCLANG_PATH: ${{ runner.os == 'Windows' && 'C:\Program Files\LLVM\bin' || '' }}
-        run: cargo build --release --target ${{ matrix.rust_target }} ${{ matrix.helper_flags }}
+          RUSTFLAGS: ${{ env.ZIG_RUSTFLAGS }}
+        run: cargo ${{ matrix.cargo_build || 'build' }} --release --target ${{ matrix.build_target || matrix.rust_target }} ${{ matrix.helper_flags }}
 
       - name: Stage the sidecars
         shell: bash
@@ -136,6 +151,20 @@ jobs:
             fi
           done
           ls -la native-apps/studio/resources
+
+      - name: The sidecars run on older Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for BIN in top-runtime-manager top-studio-helper; do
+            NEEDS=$(objdump -T "native-apps/studio/resources/$BIN" | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1)
+            echo "$BIN needs $NEEDS"
+            if [ "$(printf '%s\n' "$NEEDS" GLIBC_2.31 | sort -V | tail -1)" != GLIBC_2.31 ]; then
+              echo "::error::$BIN needs $NEEDS, newer than the glibc 2.31 we support"
+              exit 1
+            fi
+          done
 
       - name: Build the shared UI package
         shell: bash
