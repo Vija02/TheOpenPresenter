@@ -54,3 +54,15 @@
   position: relative;
   z-index: 1;
 }
+
+.project--dashboard-columns {
+  @apply flex flex-col gap-6 lg:flex-row lg:items-start;
+}
+
+.project--dashboard-main {
+  @apply min-w-0 flex-1;
+}
+
+.project--dashboard-side {
+  @apply w-full lg:sticky lg:top-4 lg:w-80 lg:shrink-0;
+}
