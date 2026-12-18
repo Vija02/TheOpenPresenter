@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  clickerTarget,
-  projectFromUrl,
-} from "../src/main/screens/clicker";
+import { clickerTarget, projectFromUrl } from "../src/main/screens/clicker";
 import type { VirtualScreen } from "../src/main/screens/config";
 import {
   groupDevices,
@@ -145,8 +142,13 @@ describe("projectFromUrl", () => {
       projectSlug: "sunday-service",
     });
     expect(
-      projectFromUrl("https://theopenpresenter.com/app/org/my%20proj/settings?x=1"),
-    ).toMatchObject({ base: "https://theopenpresenter.com", projectSlug: "my proj" });
+      projectFromUrl(
+        "https://theopenpresenter.com/app/org/my%20proj/settings?x=1",
+      ),
+    ).toMatchObject({
+      base: "https://theopenpresenter.com",
+      projectSlug: "my proj",
+    });
   });
 
   it("is nothing on other pages", () => {

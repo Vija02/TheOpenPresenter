@@ -26,9 +26,15 @@ query ProjectCapture($projectId: UUID!) {
         ...CaptureCamera
       }
     }
+    audioSources {
+      nodes {
+        ...CaptureCamera
+      }
+    }
   }
 }
 
+# Any source: cameras and audio devices
 fragment CaptureCamera on CaptureSource {
   id
   label

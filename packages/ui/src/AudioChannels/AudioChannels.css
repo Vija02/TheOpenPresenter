@@ -1,0 +1,56 @@
+@reference "@repo/tailwind-config/index.css";
+
+.ui--audio-all {
+  @apply flex cursor-pointer items-center gap-3 px-3 py-2 text-sm text-secondary;
+}
+
+.ui--audio-channels {
+  @apply flex flex-col divide-y divide-stroke rounded-sm border border-stroke;
+}
+
+.ui--audio-channel {
+  @apply grid items-center gap-x-2 px-3 py-1.5 sm:gap-x-3;
+  grid-template-columns: auto 2.75rem minmax(4rem, 1fr) 2rem minmax(0, 1fr);
+}
+
+.ui--audio-channel[data-off] > :not(:first-child) {
+  @apply opacity-50;
+}
+
+.ui--audio-number {
+  @apply text-sm text-secondary tabular-nums;
+}
+
+.ui--audio-meters {
+  @apply flex flex-col gap-1;
+}
+
+.ui--audio-meter {
+  @apply flex items-center gap-2;
+}
+
+.ui--audio-meter-track {
+  @apply h-1.5 flex-1 overflow-hidden rounded-full bg-surface-tertiary;
+}
+
+.ui--audio-meter-track > span {
+  @apply block h-full origin-left bg-fill-success;
+  transform: scaleX(0);
+  transition: transform 100ms linear;
+}
+
+.ui--audio-meter[data-state="clipped"] .ui--audio-meter-track > span {
+  @apply bg-fill-destructive;
+}
+
+.ui--audio-meter-text {
+  @apply w-14 shrink-0 text-right text-xs text-secondary;
+}
+
+.ui--audio-meter[data-state="clipped"] .ui--audio-meter-text {
+  @apply text-fill-destructive;
+}
+
+.ui--audio-pair {
+  @apply text-secondary hover:text-primary;
+}

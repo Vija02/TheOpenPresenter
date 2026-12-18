@@ -28,6 +28,7 @@ import { useEffect, useState } from "react";
 import {
   MdContentCopy,
   MdLinkOff,
+  MdMic,
   MdMoreVert,
   MdPhoneIphone,
   MdVideocam,
@@ -39,6 +40,7 @@ import { useSearch } from "wouter";
 import { useCapture } from "../../contexts/capture";
 import { useShareOrigin } from "../Sidebar/PresentButton/renderUrl";
 import { errorMessage, useAction } from "./actions";
+import { type ProjectAudio, audioStatusText } from "./useProjectAudio";
 import type { CaptureCameraRow, CaptureTakeRow } from "./useProjectCapture";
 
 /** A camera page checks in every few seconds while it's open */
@@ -90,126 +92,176 @@ const cameraStatus = (
   return { text: runningTake ? "Starting…" : "Ready" };
 };
 
-export const Cameras = () => {
-  const { cameras, runningTake, refetch } = useCapture((s) => ({
+/** Audio devices don't check in: their computer records without a page open */
+const audioStatus = (
+  source: CaptureCameraRow,
+  runningTake: CaptureTakeRow | null,
+) => {
+  const track = source.latestTrack;
+  const left = Number(track?.bytesToUpload ?? 0);
+  switch (track?.uploadStatus) {
+    case "recording":
+      if (track.takeId === runningTake?.id) {
+        return { text: "Recording", live: true };
+      }
+      break;
+    case "uploading":
+      return { text: `Uploading, ${formatBytes(left)} left` };
+    case "processing":
+      return { text: "Saving the audio" };
+    case "failed":
+      if (source.isEnabled) return { text: "Couldn't save the last audio" };
+  }
+  if (!source.isEnabled) return { text: "Off" };
+  return { text: "Records on its computer when the project does" };
+};
+
+/** Cameras and audio devices connected to the project, as rows of the Inputs list */
+export const SourceRows = ({
+  audio,
+  onChangeAudio,
+}: {
+  audio: ProjectAudio;
+  onChangeAudio: () => void;
+}) => {
+  const { cameras, audioSources, runningTake, refetch } = useCapture((s) => ({
     cameras: s.cameras,
+    audioSources: s.audioSources,
     runningTake: s.runningTake,
     refetch: s.refetch,
   }));
   const { busy, run } = useAction();
   const now = useNow(5000);
-  const [connecting, setConnecting] = useState(false);
   const [renaming, setRenaming] = useState<CaptureCameraRow | null>(null);
   const [disconnecting, setDisconnecting] = useState<CaptureCameraRow | null>(
     null,
   );
   const [, removeCaptureSource] = useRemoveCaptureSourceMutation();
   const [, setCaptureSourceEnabled] = useSetCaptureSourceEnabledMutation();
+  const local = audio.recording;
+  const rows = [
+    ...cameras.map((source) => ({ source, kind: "camera" as const })),
+    ...audioSources.map((source) => ({ source, kind: "audio" as const })),
+  ];
 
   // Check-ins and upload progress don't notify, so look again now and then
   useEffect(() => {
-    if (cameras.length === 0) return;
+    if (rows.length === 0) return;
     const timer = setInterval(refetch, 10_000);
     return () => clearInterval(timer);
-  }, [cameras.length, refetch]);
+  }, [rows.length, refetch]);
 
   return (
-    <section className="rt--capture-section">
-      <div className="rt--capture-section-header">
-        <h3>Cameras</h3>
-        <Button variant="outline" size="xs" onClick={() => setConnecting(true)}>
-          <MdVideocam />
-          Connect
-        </Button>
-      </div>
-      {cameras.length > 0 ? (
-        <ul className="rt--capture-takes">
-          {cameras.map((camera) => {
-            const status = cameraStatus(camera, runningTake, now);
-            return (
-              <li key={camera.id} className="rt--capture-take">
-                <div className="rt--capture-camera">
-                  <MdVideocam className="rt--capture-camera-icon" />
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">
-                      {camera.label}
-                    </p>
-                    <p className="flex items-center gap-1.5 text-xs text-secondary">
-                      {status.live && <span className="rt--capture-dot" />}
-                      {status.text}
-                    </p>
-                  </div>
-                </div>
-                <span className="rt--capture-choices">
-                  <Switch
-                    checked={camera.isEnabled}
+    <>
+      {rows.map(({ source, kind }) => {
+        // This computer's: it's started and stopped here
+        const mine =
+          kind === "audio" && local?.sourceId === source.id ? local : null;
+        const status = mine
+          ? {
+              text: audioStatusText(mine),
+              live: mine.status?.state === "recording",
+            }
+          : kind === "camera"
+            ? cameraStatus(source, runningTake, now)
+            : audioStatus(source, runningTake);
+        const Icon = kind === "camera" ? MdVideocam : MdMic;
+        return (
+          <li key={source.id} className="rt--capture-take">
+            <div className="rt--capture-camera">
+              <Icon className="rt--capture-camera-icon" />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">{source.label}</p>
+                <p className="flex items-center gap-1.5 text-xs text-secondary">
+                  {status.live && <span className="rt--capture-dot" />}
+                  {status.text}
+                </p>
+              </div>
+            </div>
+            <span className="rt--capture-choices">
+              {mine ? (
+                <>
+                  <Button variant="outline" size="xs" onClick={onChangeAudio}>
+                    Change
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    disabled={audio.busy}
+                    onClick={() => audio.set(null)}
+                  >
+                    Stop
+                  </Button>
+                </>
+              ) : (
+                <Switch
+                  checked={source.isEnabled}
+                  disabled={!!busy}
+                  onCheckedChange={(isEnabled) =>
+                    void run("toggle", () =>
+                      setCaptureSourceEnabled({
+                        sourceId: source.id,
+                        isEnabled,
+                      }),
+                    )
+                  }
+                  aria-label={`Record with ${source.label}`}
+                  title={source.isEnabled ? "Turn off" : "Turn on"}
+                />
+              )}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    className="rt--capture-header-button"
                     disabled={!!busy}
-                    onCheckedChange={(isEnabled) =>
-                      void run("toggle", () =>
-                        setCaptureSourceEnabled({
-                          sourceId: camera.id,
-                          isEnabled,
-                        }),
-                      )
-                    }
-                    aria-label={`Record with ${camera.label}`}
-                    title={camera.isEnabled ? "Turn off" : "Turn on"}
+                    aria-label={`More for ${source.label}`}
+                    title="More"
+                  >
+                    <MdMoreVert />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                  align="end"
+                  hideArrow
+                  hideCloseButton
+                  className="w-56 p-1"
+                >
+                  <PopoverMenuItem
+                    label="Rename"
+                    onClick={() => setRenaming(source)}
                   />
-                  <Popover>
-                    <PopoverTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        className="rt--capture-header-button"
-                        disabled={!!busy}
-                        aria-label={`More for ${camera.label}`}
-                        title="More"
-                      >
-                        <MdMoreVert />
-                      </Button>
-                    </PopoverTrigger>
-                    <PopoverContent
-                      align="end"
-                      hideArrow
-                      hideCloseButton
-                      className="w-56 p-1"
-                    >
-                      <PopoverMenuItem
-                        label="Rename"
-                        onClick={() => setRenaming(camera)}
-                      />
-                      <PopoverMenuItem
-                        label="Disconnect"
-                        description="To use it again, press Connect"
-                        onClick={() => setDisconnecting(camera)}
-                      />
-                    </PopoverContent>
-                  </Popover>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="text-sm text-secondary">
-          Connect a phone or computer to record video along with what's on
-          screen.
-        </p>
-      )}
-      <ConnectDialog open={connecting} onOpenChange={setConnecting} />
+                  <PopoverMenuItem
+                    label="Disconnect"
+                    description={
+                      kind === "camera"
+                        ? "To use it again, press Camera"
+                        : "Its computer adds it again if it still records this project"
+                    }
+                    onClick={() => setDisconnecting(source)}
+                  />
+                </PopoverContent>
+              </Popover>
+            </span>
+          </li>
+        );
+      })}
       <RenameDialog camera={renaming} onClose={() => setRenaming(null)} />
       <DisconnectDialog
         camera={disconnecting}
         onClose={() => setDisconnecting(null)}
-        onConfirm={(camera) =>
+        onConfirm={(source) =>
           void run("remove", async () => {
-            await removeCaptureSource({ sourceId: camera.id });
+            // Or it adds itself again when the project records
+            if (local?.sourceId === source.id) await audio.start(null);
+            await removeCaptureSource({ sourceId: source.id });
             setDisconnecting(null);
           })
         }
         busy={busy === "remove"}
       />
-    </section>
+    </>
   );
 };
 
@@ -235,7 +287,7 @@ const DisconnectDialog = ({
           <DialogDescription>
             {unsent
               ? "It's still recording or uploading. The rest only arrives if you connect it again within a week."
-              : "It stops recording with this project. Its videos are kept."}
+              : "It stops recording with this project. Its recordings are kept."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -256,7 +308,7 @@ const DisconnectDialog = ({
   );
 };
 
-const ConnectDialog = ({
+export const ConnectDialog = ({
   open,
   onOpenChange,
 }: {
@@ -425,7 +477,7 @@ const RenameDialog = ({
     <Dialog open={!!camera} onOpenChange={(open) => !open && onClose()}>
       <DialogContent size="sm">
         <DialogHeader>
-          <DialogTitle>Rename camera</DialogTitle>
+          <DialogTitle>Rename {camera?.label}</DialogTitle>
         </DialogHeader>
         <DialogBody className="pb-6">
           <form

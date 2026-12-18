@@ -56,6 +56,21 @@ const api = {
   readLinkedFile: (filePath: string) =>
     ipcRenderer.invoke("linked-files:read", filePath) as Promise<Uint8Array>,
 
+  // -- Audio ----------------------------------------------------------------
+  audio: {
+    devices: () => ipcRenderer.invoke("audio:devices"),
+    setups: () => ipcRenderer.invoke("audio:setups"),
+    /** "audio:monitor" fires with its levels until it's stopped */
+    startMonitor: (deviceId: string) =>
+      ipcRenderer.invoke("audio:monitor-start", deviceId),
+    stopMonitor: () => ipcRenderer.invoke("audio:monitor-stop"),
+    /** "autoRecord:changed" fires when it may have changed */
+    projectRecording: (projectId: string) =>
+      ipcRenderer.invoke("audio:project-recording", projectId),
+    setProjectRecording: (input: unknown) =>
+      ipcRenderer.invoke("audio:set-project-recording", input),
+  },
+
   // -- Shell ----------------------------------------------------------------
   openExternal: (url: string) => ipcRenderer.invoke("app:open-external", url),
   backToShell: () => ipcRenderer.invoke("app:back-to-shell"),

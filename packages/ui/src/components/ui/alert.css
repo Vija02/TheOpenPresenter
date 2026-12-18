@@ -8,7 +8,7 @@
 
   .ui--alert-heading {
     @apply flex items-center gap-2 min-h-4 font-medium tracking-tight;
-    @apply [&>svg]:size-5;
+    @apply [&>svg]:size-5 [&>svg]:shrink-0;
   }
 
   .ui--alert__default .ui--alert-heading {
@@ -19,8 +19,9 @@
     @apply [&>svg]:size-3;
   }
 
+  /* Long text wraps instead of squeezing the icon */
   .ui--alert-heading-container {
-    @apply flex flex-wrap items-center;
+    @apply flex min-w-0 flex-wrap items-center;
   }
   .ui--alert-heading__default {
     @apply bg-fill-default text-fill-default-fg;

@@ -110,6 +110,9 @@ const isAudioEnd = (
 /** Device keys are `<browser>:<webcam>` */
 const browserOf = (deviceKey: string) => deviceKey.split(":")[0];
 
+const noun = (kind: CaptureSourceKind) =>
+  kind === "audio" ? "audio device" : "camera";
+
 const sendError = (res: Response, status: number, error: string) => {
   res.status(status).json({ error });
 };
@@ -132,7 +135,7 @@ const sourceFromRequest = async (
   const header = req.headers[CAPTURE_DEVICE_HEADER];
   const [id, secret] = typeof header === "string" ? header.split(":") : [];
   if (!id || !secret || !UUID.test(id)) {
-    sendError(res, 401, "This camera was removed.");
+    sendError(res, 401, "This device was removed.");
     return null;
   }
   const {
@@ -147,7 +150,11 @@ const sourceFromRequest = async (
     [id],
   );
   if (!row || !sameHash(sha256(secret), row.secret_hash)) {
-    sendError(res, 401, "This camera was removed.");
+    sendError(
+      res,
+      401,
+      row ? `This ${noun(row.kind)} was removed.` : "This device was removed.",
+    );
     return null;
   }
   return row;
@@ -282,7 +289,7 @@ const installDeviceRoutes = (app: Express) => {
         sendError(
           res,
           404,
-          "This code has expired. Press Connect in the project's Cameras for a new one.",
+          "This code has expired. Press Camera in the project's Inputs for a new one.",
         );
         return;
       }
@@ -293,8 +300,8 @@ const installDeviceRoutes = (app: Express) => {
       };
       res.json(response);
     } catch (err) {
-      logger.error({ err }, "capture: failed to pair camera");
-      sendError(res, 500, "Couldn't set up this camera");
+      logger.error({ err }, "capture: failed to pair device");
+      sendError(res, 500, "Couldn't set up this device");
     }
   });
 
@@ -314,7 +321,7 @@ const installDeviceRoutes = (app: Express) => {
         browserOf(body.deviceKey) !== browserOf(source.device_key) ||
         !label
       ) {
-        sendError(res, 400, "Couldn't set up this camera.");
+        sendError(res, 400, `Couldn't set up this ${noun(source.kind)}.`);
         return;
       }
       const credential = await media.withTransaction(
@@ -349,14 +356,14 @@ const installDeviceRoutes = (app: Express) => {
         },
       );
       if (credential === "not-allowed") {
-        sendError(res, 403, "Cameras aren't turned on for this project.");
+        sendError(res, 403, "Recording isn't turned on for this project.");
         return;
       }
       if (credential === "removed") {
         sendError(
           res,
           403,
-          "This camera was disconnected. Scan the project's code again to connect it.",
+          `This ${noun(source.kind)} was disconnected. Connect it to the project again.`,
         );
         return;
       }
@@ -368,8 +375,8 @@ const installDeviceRoutes = (app: Express) => {
       };
       res.json(response);
     } catch (err) {
-      logger.error({ err }, "capture: failed to claim camera");
-      sendError(res, 500, "Couldn't set up this camera");
+      logger.error({ err }, "capture: failed to claim device");
+      sendError(res, 500, "Couldn't set up this device");
     }
   });
 
@@ -419,7 +426,7 @@ const installDeviceRoutes = (app: Express) => {
       res.setHeader("Cache-Control", "no-store");
       res.json(state);
     } catch (err) {
-      logger.error({ err }, "capture: failed to read camera state");
+      logger.error({ err }, "capture: failed to read device state");
       sendError(res, 500, "Couldn't reach the project");
     }
   });
@@ -434,7 +441,7 @@ const installDeviceRoutes = (app: Express) => {
       const isEnabled =
         typeof body.isEnabled === "boolean" ? body.isEnabled : null;
       if (label === "" || (label === null && isEnabled === null)) {
-        sendError(res, 400, "Give the camera a name.");
+        sendError(res, 400, `Give the ${noun(source.kind)} a name.`);
         return;
       }
       await pool.query(
@@ -448,8 +455,8 @@ const installDeviceRoutes = (app: Express) => {
       );
       res.json({ ok: true });
     } catch (err) {
-      logger.error({ err }, "capture: failed to update camera");
-      sendError(res, 500, "Couldn't change the camera");
+      logger.error({ err }, "capture: failed to update device");
+      sendError(res, 500, "Couldn't change the device");
     }
   });
 

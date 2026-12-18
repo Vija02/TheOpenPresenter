@@ -279,6 +279,84 @@ export type LoginItemState =
 
 export type ScreenCatalog = { groups: CatalogGroup[]; problems: string[] };
 
+/** Mirrors `audio/setup.ts` */
+export type AudioChannel = {
+  channels: number[];
+  label: string;
+  record: boolean;
+};
+
+export type AudioDevice = {
+  id: string;
+  name: string;
+  system: string;
+  channels: number;
+  sampleRate: number;
+};
+
+/** Mirrors `autoRecord/rules.ts` */
+export type OrgPlace = { source: ScreenSource; slug: string };
+
+export type RecordScope =
+  | { kind: "all" }
+  | { kind: "organization"; orgName: string; places: OrgPlace[] }
+  | {
+      kind: "category";
+      orgName: string;
+      places: OrgPlace[];
+      categoryId: string;
+      categoryName: string;
+    }
+  | {
+      kind: "project";
+      source: ScreenSource;
+      projectId: string;
+      projectName: string;
+    };
+
+export type AutoRecordRule = {
+  id: string;
+  what: {
+    kind: "audio";
+    deviceId: string;
+    deviceName: string;
+    channels: AudioChannel[];
+  };
+  scope: RecordScope;
+};
+
+export type AutoRecordStatus = {
+  devices: {
+    deviceId: string;
+    state: "starting" | "recording" | "waiting" | "error";
+    projectId: string;
+    projectName: string;
+    serverLabel: string;
+    since: number;
+    message: string | null;
+  }[];
+  problems: string[];
+};
+
+export type AudioSetup = {
+  deviceId: string;
+  deviceName: string;
+  channels: AudioChannel[];
+};
+
+/** Mirrors `autoRecord/server.ts` */
+export type ScopeOrganization = {
+  name: string;
+  places: OrgPlace[];
+  where: string[];
+  categories: { id: string; name: string }[];
+};
+
+export type ScopeList = {
+  organizations: ScopeOrganization[];
+  problems: string[];
+};
+
 /** A presentation clicker. Mirrors `screens/clicker.ts`. */
 export type ClickerKey = "PREV" | "NEXT";
 export type ClickerConfig = {
@@ -582,10 +660,34 @@ export const api = {
   setLaunchAtLogin: (enabled: boolean) =>
     invoke<LoginItemState>("screens:set-launch-at-login", enabled),
 
+  autoRecordRules: () => invoke<AutoRecordRule[]>("autoRecord:rules"),
+  autoRecordStatus: () => invoke<AutoRecordStatus>("autoRecord:status"),
+  audioSetups: () => invoke<AudioSetup[]>("audio:setups"),
+  autoRecordScopes: () => invoke<ScopeList>("autoRecord:scopes"),
+  audioDevices: () => invoke<AudioDevice[]>("audio:devices"),
+  saveAutoRecordRule: (rule: Omit<AutoRecordRule, "id"> & { id?: string }) =>
+    invoke<AutoRecordRule>("autoRecord:save-rule", rule),
+  removeAutoRecordRule: (id: string) =>
+    invoke<void>("autoRecord:remove-rule", id),
+
   clickerStatus: () => invoke<ClickerStatus>("clicker:status"),
   saveClicker: (patch: Partial<ClickerConfig>) =>
     invoke<ClickerConfig>("clicker:save", patch),
   /** Report which device sends presses, until stopped. */
   startClickerTest: () => invoke<ClickerTestResult>("clicker:test-start"),
   stopClickerTest: () => invoke<void>("clicker:test-stop"),
+};
+
+/** For `useAudioLevels`: "audio:monitor" follows until it's stopped */
+export const monitorAudio = (
+  deviceId: string,
+  onEvent: (event: { event: string }) => void,
+  onError: (err: unknown) => void,
+): (() => void) => {
+  const stopListening = listen<{ event: string }>("audio:monitor", onEvent);
+  invoke<void>("audio:monitor-start", deviceId).catch(onError);
+  return () => {
+    stopListening();
+    void invoke<void>("audio:monitor-stop").catch(() => {});
+  };
 };

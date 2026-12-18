@@ -191,6 +191,89 @@ describe("register_capture_camera", () => {
   });
 });
 
+describe("register_capture_source", () => {
+  const register = (
+    session: string,
+    kind: string,
+    deviceKey = "device-key-1",
+  ) =>
+    as(
+      session,
+      `select app_public.register_capture_source($1, $2, 'Mixer', $3) as credential`,
+      [projectId, deviceKey, kind],
+    ).then((rows) => rows[0].credential as string);
+
+  it("adds an audio interface for a member", async () => {
+    const [id] = (await register(memberSession, "audio")).split(":");
+    expect(
+      await query(`select kind from app_public.capture_sources where id = $1`, [
+        id,
+      ]),
+    ).toEqual([{ kind: "audio" }]);
+  });
+
+  it("lists audio devices apart from cameras", async () => {
+    const [audio] = (await register(memberSession, "audio")).split(":");
+    const [camera] = (
+      await register(memberSession, "camera", "device-key-2")
+    ).split(":");
+    const list = (fn: string) =>
+      query(
+        `select s.id from app_public.projects p, app_public.${fn}(p) s
+          where p.id = $1`,
+        [projectId],
+      ).then((rows) => rows.map((r) => r.id));
+    expect(await list("projects_audio_sources")).toEqual([audio]);
+    expect(await list("projects_cameras")).toEqual([camera]);
+  });
+
+  it("is only for members, and only for known kinds", async () => {
+    await expect(register(otherSession, "audio")).rejects.toThrow(
+      /Project not found/,
+    );
+    await expect(register(memberSession, "printer")).rejects.toThrow(
+      /Unknown kind/,
+    );
+  });
+});
+
+describe("current_capture_takes", () => {
+  const take = (fields: string, values: string) =>
+    query(
+      `insert into app_public.capture_takes (organization_id, project_id, ${fields})
+       values ($1, $2, ${values}) returning id`,
+      [orgId, projectId],
+    ).then((rows) => rows[0].id as string);
+  const current = (session: string) =>
+    as(session, `select id from app_public.current_capture_takes()`).then(
+      (rows) => rows.map((r) => r.id),
+    );
+
+  it("lists what's recording now in the member's organizations", async () => {
+    const running = await take("started_at", "now() - interval '1 minute'");
+    await take("started_at", "now() + interval '1 hour'");
+    await take(
+      "started_at, stopped_at",
+      "now() - interval '1 hour', now() - interval '1 minute'",
+    );
+    await take(
+      "started_at, stops_at",
+      "now() - interval '1 hour', now() - interval '1 minute'",
+    );
+    expect(await current(memberSession)).toEqual([running]);
+    expect(await current(otherSession)).toEqual([]);
+  });
+
+  it("leaves out organizations without experiments", async () => {
+    await take("started_at", "now() - interval '1 minute'");
+    await query(
+      `update app_public.organizations set experimental_features_enabled = false where id = $1`,
+      [orgId],
+    );
+    expect(await current(memberSession)).toEqual([]);
+  });
+});
+
 describe("set_capture_source_enabled, rename_capture_source and remove_capture_source", () => {
   it("turns off and on again, still listed while off", async () => {
     const sourceId = await addCamera();

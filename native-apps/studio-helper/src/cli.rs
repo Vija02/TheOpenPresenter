@@ -12,6 +12,7 @@ pub enum Cli {
     /// The grab stays with the device, which the app keeps open.
     GrabInput,
     AudioDevices,
+    AudioMonitor,
     AudioRecord,
     AudioRecover,
     AudioUpload(PathBuf),
@@ -92,10 +93,11 @@ where
         Some("grab-input") => Cli::GrabInput,
         Some("audio") => match positional.get(1).map(String::as_str) {
             Some("devices") | Some("list") => Cli::AudioDevices,
+            Some("monitor") if options.device.is_some() => Cli::AudioMonitor,
             Some("record")
                 if options.device.is_some()
                     && !bad_duration
-                    && options.server.is_some() == options.code.is_some() =>
+                    && (options.code.is_none() || options.server.is_some()) =>
             {
                 Cli::AudioRecord
             }
@@ -149,6 +151,9 @@ SUBCOMMANDS:
                        host's own port if it's free here. Stops on Ctrl-C.
     remote discover    List Studios hosting on this network as they appear.
     audio devices      List audio inputs and how many channels each has.
+    audio monitor --device <NAME|ID>
+                       Print levels as JSON lines until stdin closes (used by
+                       the app).
     audio record --device <NAME|ID>
                        Record every channel to its own FLAC file. Stops on
                        Ctrl-C or Enter. Carries on if the device is
@@ -172,12 +177,15 @@ OPTIONS:
     --server <URL> --code <CODE>
                        Also send it to a project that is recording. The code
                        is what follows # in the project's camera link.
-    --json             Machine-readable output.
+    --json             Machine-readable output. A recording also stops when
+                       stdin closes.
     -h, --help         Print this help.
     -V, --version      Print the version.
 
 ENVIRONMENT:
     TOP_STUDIO_HELPER_LOG     Log filter, e.g. debug. [default: info]
+    TOP_CAPTURE_CREDENTIAL    With --server instead of --code: a device the
+                              project already has (used by the app).
 ";
 
 #[cfg(test)]
@@ -213,6 +221,7 @@ mod tests {
     #[test]
     fn recording_needs_a_device() {
         assert_eq!(parse_args(&["audio", "record"], true).cli, Cli::Help);
+        assert_eq!(parse_args(&["audio", "monitor"], true).cli, Cli::Help);
         let parsed = parse_args(
             &["audio", "record", "--device", "XR18", "--channels=1=Vox,2"],
             true,
@@ -220,7 +229,7 @@ mod tests {
         assert_eq!(parsed.cli, Cli::AudioRecord);
         assert_eq!(parsed.options.device.as_deref(), Some("XR18"));
         assert_eq!(parsed.options.channels.as_deref(), Some("1=Vox,2"));
-        for (flag, value) in [("--duration", "1h"), ("--server", "http://x")] {
+        for (flag, value) in [("--duration", "1h"), ("--code", "abc")] {
             let args = ["audio", "record", "--device", "XR18", flag, value];
             assert_eq!(parse_args(&args, true).cli, Cli::Help);
         }

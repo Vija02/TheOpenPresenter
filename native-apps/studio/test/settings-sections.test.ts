@@ -12,6 +12,7 @@ describe("sectionFromHash", () => {
     expect(sectionFromHash(SECTIONS, "#about")).toBe("about");
     expect(sectionFromHash(SCREENS_SECTIONS, "#virtual")).toBe("virtual");
     expect(sectionFromHash(SCREENS_SECTIONS, "#clicker")).toBe("clicker");
+    expect(sectionFromHash(SCREENS_SECTIONS, "#autorecord")).toBe("autorecord");
   });
 
   /** A typo in a hash should still open something useful. */

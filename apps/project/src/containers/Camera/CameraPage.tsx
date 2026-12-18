@@ -343,7 +343,7 @@ export const CameraPage = () => {
             <p className="font-medium">Use this device as a camera</p>
             <p className="text-sm text-secondary">
               Log in to connect this device to the project, or scan the code
-              from Connect in the project's Cameras.
+              from Camera in the project's Inputs.
             </p>
             <Button className="mt-2" asChild>
               <a
@@ -366,7 +366,7 @@ export const CameraPage = () => {
             <MdVideocam className="size-10 text-secondary" />
             <p className="font-medium">Use this device as a camera</p>
             <p className="text-sm text-secondary">
-              In the project, press Connect next to Cameras. Then scan the code,
+              In the project, press Camera next to Inputs. Then scan the code,
               or use this computer.
             </p>
           </div>

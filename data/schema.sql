@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict hk1bco1eJf1qz8rOrZMWXLNPur9t3nfCAUwEa0qFyefFlX2ebByn0Mzf0iXClde
+\restrict XCBOzifdjAKf4EbPRnR7G8c8uQAKI1w16YbMlALgPDxTxWteBYepTHlDjgO98kh
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -540,10 +540,10 @@ $$;
 
 
 --
--- Name: claim_capture_source(uuid, uuid, text, text); Type: FUNCTION; Schema: app_hidden; Owner: -
+-- Name: claim_capture_source(uuid, uuid, text, text, text); Type: FUNCTION; Schema: app_hidden; Owner: -
 --
 
-CREATE FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text) RETURNS text
+CREATE FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text, kind text DEFAULT 'camera'::text) RETURNS text
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
@@ -555,14 +555,15 @@ begin
     raise exception 'Invalid device' using errcode = 'CHECK';
   end if;
   if length(trim(label)) not between 1 and 100 then
-    raise exception 'Give the camera a name of up to 100 characters' using errcode = 'CHECK';
+    raise exception 'Give it a name of up to 100 characters' using errcode = 'CHECK';
   end if;
   -- A removed camera starts afresh; otherwise it keeps its name and on/off
   insert into app_public.capture_sources as s
-    (organization_id, project_id, device_key, label)
+    (organization_id, project_id, device_key, label, kind)
   values (
     claim_capture_source.organization_id, claim_capture_source.project_id,
-    claim_capture_source.device_key, trim(claim_capture_source.label)
+    claim_capture_source.device_key, trim(claim_capture_source.label),
+    claim_capture_source.kind
   )
   on conflict on constraint capture_sources_project_id_device_key_key do update set
     label = case when s.removed_at is null then s.label else excluded.label end,
@@ -2134,12 +2135,18 @@ CREATE FUNCTION app_private.tg_capture_track_versions__tag_media() RETURNS trigg
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
+declare
+  new_tags text[];
 begin
+  select array['recording', s.kind] into new_tags
+    from app_public.capture_tracks t
+    join app_public.capture_sources s on s.id = t.source_id
+    where t.id = NEW.track_id;
   update app_public.medias
     set tags = tags || array(
-      select t from unnest(array['recording', 'camera']) t where t <> all(tags)
+      select t from unnest(new_tags) t where t <> all(tags)
     )
-    where id = NEW.media_id and not tags @> array['recording', 'camera'];
+    where id = NEW.media_id and not tags @> new_tags;
   return NEW;
 end;
 $$;
@@ -2792,7 +2799,9 @@ CREATE TABLE app_public.capture_sources (
     removed_at timestamp with time zone,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    kind text DEFAULT 'camera'::text NOT NULL,
     CONSTRAINT capture_sources_device_key_check CHECK (((length(device_key) >= 8) AND (length(device_key) <= 64))),
+    CONSTRAINT capture_sources_kind_check CHECK ((kind = ANY (ARRAY['camera'::text, 'audio'::text]))),
     CONSTRAINT capture_sources_label_check CHECK (((length(label) >= 1) AND (length(label) <= 100)))
 );
 
@@ -2827,6 +2836,13 @@ COMMENT ON COLUMN app_public.capture_sources.is_enabled IS 'Whether it records w
 --
 
 COMMENT ON COLUMN app_public.capture_sources.removed_at IS 'Removed from the project''s cameras; its device is signed out. Its videos are kept.';
+
+
+--
+-- Name: COLUMN capture_sources.kind; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_sources.kind IS '`camera`, or `audio` for an audio interface with a track per channel.';
 
 
 --
@@ -2868,10 +2884,19 @@ CREATE TABLE app_public.capture_tracks (
     duration_ms bigint,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    group_id uuid,
+    channels integer[],
+    label text,
+    sample_rate integer,
+    frame_count bigint,
+    dropouts jsonb,
     CONSTRAINT capture_tracks_duration_ms_check CHECK ((duration_ms >= 0)),
     CONSTRAINT capture_tracks_ended_reason_check CHECK ((ended_reason = ANY (ARRAY['stopped'::text, 'interrupted'::text, 'track_ended'::text, 'max_duration'::text, 'storage_full'::text]))),
+    CONSTRAINT capture_tracks_frame_count_check CHECK ((frame_count >= 0)),
+    CONSTRAINT capture_tracks_label_check CHECK ((length(label) <= 100)),
     CONSTRAINT capture_tracks_mime_type_check CHECK ((length(mime_type) <= 200)),
-    CONSTRAINT capture_tracks_piece_count_check CHECK ((piece_count >= 0))
+    CONSTRAINT capture_tracks_piece_count_check CHECK ((piece_count >= 0)),
+    CONSTRAINT capture_tracks_sample_rate_check CHECK ((sample_rate > 0))
 );
 
 
@@ -2883,6 +2908,34 @@ COMMENT ON TABLE app_public.capture_tracks IS '@cloudSync
 @cloudSyncConflict cloudWins
 @omit create,update,delete
 One camera''s video in a recording, or one part of it after the camera restarted.';
+
+
+--
+-- Name: COLUMN capture_tracks.group_id; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_tracks.group_id IS 'Audio tracks with the same one start at the same sample.';
+
+
+--
+-- Name: COLUMN capture_tracks.channels; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_tracks.channels IS 'The device''s channels in this track, from 1. Two are a stereo pair.';
+
+
+--
+-- Name: COLUMN capture_tracks.frame_count; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_tracks.frame_count IS 'Samples per channel. Against the start and end times, shows how fast the device''s clock runs.';
+
+
+--
+-- Name: COLUMN capture_tracks.dropouts; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_tracks.dropouts IS 'Where lost audio was replaced by silence: a list of `atFrame`, `frames` and `cause`.';
 
 
 --
@@ -3285,6 +3338,31 @@ begin
   return v_project;
 end;
 $$;
+
+
+--
+-- Name: current_capture_takes(); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.current_capture_takes() RETURNS SETOF app_public.capture_takes
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select t.* from app_public.capture_takes t
+    join app_public.organizations o on o.id = t.organization_id
+   where o.experimental_features_enabled
+     and t.organization_id in (select app_public.current_user_member_organization_ids())
+     and t.started_at <= now() and t.stopped_at is null and t.cancelled_at is null
+     and (t.stops_at is null or t.stops_at > now())
+   order by t.started_at, t.id;
+$$;
+
+
+--
+-- Name: FUNCTION current_capture_takes(); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.current_capture_takes() IS 'Recordings going on now in the user''s organizations, for devices that record whatever starts.';
 
 
 --
@@ -4281,6 +4359,27 @@ COMMENT ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_projec
 
 
 --
+-- Name: projects_audio_sources(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.projects_audio_sources(project app_public.projects) RETURNS SETOF app_public.capture_sources
+    LANGUAGE sql STABLE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select * from app_public.capture_sources s
+   where s.project_id = project.id and s.removed_at is null and s.kind = 'audio'
+   order by s.created_at, s.id;
+$$;
+
+
+--
+-- Name: FUNCTION projects_audio_sources(project app_public.projects); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.projects_audio_sources(project app_public.projects) IS 'The audio devices that record with this project, on any computer, on or off, oldest first.';
+
+
+--
 -- Name: projects_auto_capture_skipped(app_public.projects); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4349,7 +4448,7 @@ CREATE FUNCTION app_public.projects_cameras(project app_public.projects) RETURNS
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
   select * from app_public.capture_sources s
-   where s.project_id = project.id and s.removed_at is null
+   where s.project_id = project.id and s.removed_at is null and s.kind = 'camera'
    order by s.created_at, s.id;
 $$;
 
@@ -4453,6 +4552,35 @@ $$;
 --
 
 COMMENT ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) IS 'Makes this device a camera for the project. Returns the credential it records with.';
+
+
+--
+-- Name: register_capture_source(uuid, text, text, text); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.register_capture_source(project_id uuid, device_key text, label text, kind text) RETURNS text
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  project app_public.projects;
+begin
+  if kind not in ('camera', 'audio') then
+    raise exception 'Unknown kind of device' using errcode = 'CHECK';
+  end if;
+  project := app_hidden.lock_project_for_capture(project_id);
+  return app_hidden.claim_capture_source(
+    project.organization_id, project.id, device_key, label, kind
+  );
+end;
+$$;
+
+
+--
+-- Name: FUNCTION register_capture_source(project_id uuid, device_key text, label text, kind text); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.register_capture_source(project_id uuid, device_key text, label text, kind text) IS 'Makes this device a camera or audio interface for the project. Returns the credential it records with.';
 
 
 --
@@ -4652,7 +4780,7 @@ declare
 begin
   select * into source from app_public.capture_sources s where s.id = source_id;
   if source.id is null then
-    raise exception 'Camera not found' using errcode = 'NTFND';
+    raise exception 'Device not found' using errcode = 'NTFND';
   end if;
   perform app_hidden.lock_project_for_capture(source.project_id);
   update app_public.capture_sources s set is_enabled = false, removed_at = now()
@@ -4668,7 +4796,7 @@ $$;
 -- Name: FUNCTION remove_capture_source(source_id uuid); Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON FUNCTION app_public.remove_capture_source(source_id uuid) IS 'Removes a camera from the project and signs its device out. Its videos are kept.';
+COMMENT ON FUNCTION app_public.remove_capture_source(source_id uuid) IS 'Removes a camera or audio device from the project and signs it out. Its recordings are kept.';
 
 
 --
@@ -4736,11 +4864,11 @@ declare
 begin
   select * into source from app_public.capture_sources s where s.id = source_id;
   if source.id is null then
-    raise exception 'Camera not found' using errcode = 'NTFND';
+    raise exception 'Device not found' using errcode = 'NTFND';
   end if;
   perform app_hidden.lock_project_for_capture(source.project_id);
   if length(trim(label)) not between 1 and 100 then
-    raise exception 'Give the camera a name of up to 100 characters' using errcode = 'CHECK';
+    raise exception 'Give it a name of up to 100 characters' using errcode = 'CHECK';
   end if;
   update app_public.capture_sources s set label = trim(rename_capture_source.label)
    where s.id = source.id
@@ -4754,7 +4882,7 @@ $$;
 -- Name: FUNCTION rename_capture_source(source_id uuid, label text); Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) IS 'Renames a camera.';
+COMMENT ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) IS 'Renames a camera or audio device.';
 
 
 --
@@ -5272,7 +5400,7 @@ begin
   select * into source from app_public.capture_sources s
    where s.id = source_id and s.removed_at is null;
   if source.id is null then
-    raise exception 'Camera not found' using errcode = 'NTFND';
+    raise exception 'Device not found' using errcode = 'NTFND';
   end if;
   perform app_hidden.lock_project_for_capture(source.project_id);
   update app_public.capture_sources s set is_enabled = set_capture_source_enabled.is_enabled
@@ -5287,7 +5415,7 @@ $$;
 -- Name: FUNCTION set_capture_source_enabled(source_id uuid, is_enabled boolean); Type: COMMENT; Schema: app_public; Owner: -
 --
 
-COMMENT ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) IS 'Turns a camera on or off. Off, it doesn''t record with the project.';
+COMMENT ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) IS 'Turns a camera or audio device on or off. Off, it doesn''t record with the project.';
 
 
 --
@@ -11195,11 +11323,11 @@ GRANT ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_tak
 
 
 --
--- Name: FUNCTION claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text); Type: ACL; Schema: app_hidden; Owner: -
+-- Name: FUNCTION claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text, kind text); Type: ACL; Schema: app_hidden; Owner: -
 --
 
-REVOKE ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text) TO theopenpresenter_visitor;
+REVOKE ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text, kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text, kind text) TO theopenpresenter_visitor;
 
 
 --
@@ -11832,6 +11960,14 @@ GRANT ALL ON FUNCTION app_public.create_temporary_project(screen_id uuid) TO the
 
 
 --
+-- Name: FUNCTION current_capture_takes(); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.current_capture_takes() FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.current_capture_takes() TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION current_screen_guest_session(); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -12148,6 +12284,14 @@ GRANT ALL ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_proj
 
 
 --
+-- Name: FUNCTION projects_audio_sources(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.projects_audio_sources(project app_public.projects) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.projects_audio_sources(project app_public.projects) TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION projects_auto_capture_skipped(project app_public.projects); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -12209,6 +12353,14 @@ GRANT ALL ON FUNCTION app_public.projects_started_capture_takes(project app_publ
 
 REVOKE ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION register_capture_source(project_id uuid, device_key text, label text, kind text); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.register_capture_source(project_id uuid, device_key text, label text, kind text) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.register_capture_source(project_id uuid, device_key text, label text, kind text) TO theopenpresenter_visitor;
 
 
 --
@@ -13262,5 +13414,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict hk1bco1eJf1qz8rOrZMWXLNPur9t3nfCAUwEa0qFyefFlX2ebByn0Mzf0iXClde
+\unrestrict XCBOzifdjAKf4EbPRnR7G8c8uQAKI1w16YbMlALgPDxTxWteBYepTHlDjgO98kh
 
