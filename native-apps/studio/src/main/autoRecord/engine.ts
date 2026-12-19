@@ -29,6 +29,7 @@ export type Deps = {
   rules: () => AutoRecordRule[];
   deviceKey: (deviceId: string) => string;
   hold: (deviceId: string, reason: string) => void;
+  levels: (deviceId: string, peaks: number[]) => void;
   release: (deviceId: string) => void;
   log: (level: "info" | "warn" | "error", ...args: unknown[]) => void;
   onChange: () => void;
@@ -281,14 +282,21 @@ export class AutoRecorder {
     let lastError = "";
 
     createInterface({ input: child.stdout! }).on("line", (line) => {
-      let event: { event?: string; dir?: string; reason?: string };
+      let event: {
+        event?: string;
+        dir?: string;
+        reason?: string;
+        peaks?: number[];
+      };
       try {
         event = JSON.parse(line);
       } catch {
         this.deps.log("info", "[auto-record]", line);
         return;
       }
-      if (event.event === "started" && event.dir) {
+      if (event.event === "levels" && Array.isArray(event.peaks)) {
+        this.deps.levels(recording.deviceId, event.peaks);
+      } else if (event.event === "started" && event.dir) {
         recording.dir = event.dir;
         this.busyDirs.add(event.dir);
         this.update(recording, "recording", null);

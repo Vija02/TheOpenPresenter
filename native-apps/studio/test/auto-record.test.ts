@@ -50,6 +50,7 @@ let log: string;
 let takes: Record<string, RunningTake[] | Error>;
 let rules: Rule[];
 let events: string[];
+let levels: string[];
 let recorder: InstanceType<typeof AutoRecorder>;
 
 const lines = () => {
@@ -68,6 +69,7 @@ ${startLine}
 out="$8/$$"
 mkdir -p "$out" && echo '{}' > "$out/upload.json"
 echo "{\\"event\\":\\"started\\",\\"dir\\":\\"$out\\"}"
+echo '{"event":"levels","peaks":[0.5,0.25]}'
 cat >/dev/null
 echo '{"event":"saved"}'
 `;
@@ -94,6 +96,7 @@ const makeRecorder = (patch: Partial<Deps> = {}) => {
     deviceKey: (id) => `key-${id}`,
     hold: (id, reason) => events.push(`hold ${id}: ${reason}`),
     release: (id) => events.push(`release ${id}`),
+    levels: (id, peaks) => levels.push(`${id} ${peaks.join(",")}`),
     log: () => {},
     onChange: () => {},
     ...patch,
@@ -110,6 +113,7 @@ describe.skipIf(process.platform === "win32")("auto recording", () => {
     takes = {};
     rules = [];
     events = [];
+    levels = [];
   });
   afterEach(async () => {
     await recorder?.close();
@@ -127,6 +131,8 @@ describe.skipIf(process.platform === "win32")("auto recording", () => {
       `audio record --device XR18 --server http://local --out ${dir}/out --json --channels 1=Vocals,17+18=Main  left credential=http://local/project-t1/key-XR18:secret`,
     ]);
     expect(events).toEqual(["hold XR18: Recording for Project t1"]);
+    // For the meters, which can't open the device while it records
+    await vi.waitFor(() => expect(levels).toEqual(["XR18 0.5,0.25"]));
 
     takes["http://local"] = [];
     await recorder.tick();

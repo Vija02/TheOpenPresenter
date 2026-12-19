@@ -33,7 +33,9 @@ vi.mock("../src/main/runtime/helper", () => ({
 vi.mock("../src/main/shell/log", () => ({ logShell: () => {} }));
 
 const { registerAudioIPC } = await import("../src/main/audio/ipc");
-const { holdDevice, releaseDevice } = await import("../src/main/audio/monitor");
+const { holdDevice, releaseDevice, shareLevels } = await import(
+  "../src/main/audio/monitor"
+);
 registerAudioIPC();
 
 let nextId = 1;
@@ -125,11 +127,31 @@ describe.skipIf(process.platform === "win32")("monitoring", () => {
     const busy = { event: "busy", reason: "Recording for Sunday" };
     expect(a.sent[1]).toEqual(busy);
     expect(b.sent).toEqual([busy]);
+    // Meanwhile, the recording's levels
+    shareLevels("XR18", [0.5, 0]);
+    shareLevels("Other", [1, 1]);
+    const levels = { event: "levels", peaks: [0.5, 0] };
+    expect(a.sent[2]).toEqual(levels);
+    expect(b.sent).toEqual([busy, levels]);
     releaseDevice("XR18");
+    shareLevels("XR18", [0.5, 0]);
     await vi.waitFor(() =>
-      expect(b.sent[1]).toEqual({ event: "opened", channels: 2 }),
+      expect(b.sent[2]).toEqual({ event: "opened", channels: 2 }),
     );
-    expect(a.sent).toHaveLength(2);
+    expect(a.sent).toHaveLength(3);
+  });
+
+  it("tells a window already waiting for the device that it's recording", async () => {
+    const [a, b] = [open(), open()];
+    await a.call("audio:monitor-start", "XR18");
+    await vi.waitFor(() => expect(a.sent).toHaveLength(1));
+    await b.call("audio:monitor-start", "XR18");
+    await vi.waitFor(() => expect(a.sent).toHaveLength(2));
+    holdDevice("XR18", "Recording for Sunday");
+    const busy = { event: "busy", reason: "Recording for Sunday" };
+    expect(a.sent.at(-1)).toEqual(busy);
+    expect(b.sent.at(-1)).toEqual(busy);
+    releaseDevice("XR18");
   });
 
   it("kills a helper that won't let go", async () => {
