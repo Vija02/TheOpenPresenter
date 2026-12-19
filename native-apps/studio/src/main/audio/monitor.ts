@@ -66,7 +66,18 @@ const giveWay = (deviceId: string, event: MonitorEvent) => {
 
 export const holdDevice = (deviceId: string, reason: string) => {
   held.set(deviceId, reason);
+  const waiting = [...displaced.values()].filter(
+    (d) => d.deviceId === deviceId,
+  );
   giveWay(deviceId, { event: "busy", reason });
+  for (const { page } of waiting) send(page, { event: "busy", reason });
+};
+
+export const shareLevels = (deviceId: string, peaks: number[]) => {
+  if (!held.has(deviceId)) return;
+  for (const { page, deviceId: wanted } of displaced.values()) {
+    if (wanted === deviceId) send(page, { event: "levels", peaks });
+  }
 };
 
 export const releaseDevice = (deviceId: string) => {

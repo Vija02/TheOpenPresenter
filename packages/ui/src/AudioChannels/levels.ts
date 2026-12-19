@@ -56,7 +56,7 @@ export const useAudioLevels = (
         reset();
         setAllSilent(false);
         setProblem(
-          "reason" in event
+          "reason" in event && event.event !== "busy"
             ? { message: event.reason, retrying: event.event === "waiting" }
             : null,
         );

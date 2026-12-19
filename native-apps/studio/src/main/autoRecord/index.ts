@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "crypto";
 import { BrowserWindow } from "electron";
 import { join } from "path";
 
-import { holdDevice, releaseDevice } from "../audio/monitor";
+import { holdDevice, releaseDevice, shareLevels } from "../audio/monitor";
 import { HelperClient } from "../runtime/helper";
 import { hostLabel, listSources, sourceBase } from "../screens/sources";
 import { sameHost } from "../settings/host";
@@ -64,6 +64,7 @@ export const autoRecorder = new AutoRecorder({
   deviceKey: (deviceId) =>
     `${computerId()}:${createHash("sha256").update(deviceId).digest("hex").slice(0, 16)}`,
   hold: holdDevice,
+  levels: shareLevels,
   release: releaseDevice,
   log: (level, ...args) => logShell(level, ...args),
   onChange: broadcast,

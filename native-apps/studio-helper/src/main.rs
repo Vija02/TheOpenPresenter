@@ -253,6 +253,7 @@ fn audio_record(options: cli::Options) -> Result<()> {
 
     let live = std::io::stdout().is_terminal();
     let mut shown = Instant::now();
+    let mut levels_shown = Instant::now();
     // Selecting text in a Windows console blocks printing, which mustn't
     // block the recording
     let (say, lines) = std::sync::mpsc::sync_channel::<String>(64);
@@ -298,7 +299,11 @@ fn audio_record(options: cli::Options) -> Result<()> {
                     }));
                 }
             }
-            session::Event::Progress(length, _) if json => {
+            session::Event::Progress(length, meters) if json => {
+                if levels_shown.elapsed() >= Duration::from_millis(100) {
+                    levels_shown = Instant::now();
+                    tell(serde_json::json!({ "event": "levels", "peaks": meters.take_peaks() }));
+                }
                 if shown.elapsed() >= Duration::from_secs(1) {
                     shown = Instant::now();
                     tell(serde_json::json!({ "event": "recording", "seconds": length.as_secs() }));
