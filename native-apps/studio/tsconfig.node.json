@@ -13,6 +13,8 @@
   "include": [
     "electron.vite.config.ts",
     "src/main/**/*.ts",
-    "src/preload/**/*.ts"
+    "src/preload/**/*.ts",
+    "../../packages/lib/src/projectTitle.ts",
+    "../../packages/lib/src/projectDate.ts"
   ]
 }

@@ -7,6 +7,7 @@ import {
   setProjectAudioRecording,
   watchAutoRecording,
 } from "@repo/desktop-bridge";
+import { projectTitle } from "@repo/lib";
 import { usePluginMetaData } from "@repo/shared";
 import { useCallback, useEffect, useState } from "react";
 
@@ -40,7 +41,7 @@ export const useProjectAudio = () => {
     try {
       await setProjectAudioRecording(
         projectId,
-        project?.name || projectSlug,
+        project ? projectTitle(project) : projectSlug,
         device,
       );
       load();
