@@ -1,5 +1,6 @@
 import { net } from "electron";
 
+import { projectTitle } from "../../../../../packages/lib/src/projectTitle";
 import { cloudSessionCookie } from "../cloud/auth";
 import { trimHost } from "../screens/config";
 import { hostLabel, listSources, sourceBase } from "../screens/sources";
@@ -48,16 +49,37 @@ async function gql<T>(
 
 export async function runningTakes(base: string): Promise<RunningTake[]> {
   const data = await gql<{
-    currentCaptureTakes: { nodes: (RunningTake & { project: unknown })[] };
+    currentCaptureTakes: {
+      nodes: (Omit<RunningTake, "project"> & {
+        project:
+          | (RunningTake["project"] & {
+              createdAt: string;
+              targetDate: string | null;
+            })
+          | null;
+      })[];
+    };
   }>(
     base,
     `query { currentCaptureTakes { nodes {
       id startedAt stopsAt
-      project { id name categoryId organization { slug name } }
+      project { id name createdAt targetDate categoryId organization { slug name } }
     } } }`,
   );
-  return data.currentCaptureTakes.nodes.filter(
-    (t): t is RunningTake => !!t.project?.organization,
+  return data.currentCaptureTakes.nodes.flatMap(({ project, ...take }) =>
+    project?.organization
+      ? [
+          {
+            ...take,
+            project: {
+              id: project.id,
+              name: projectTitle(project),
+              categoryId: project.categoryId,
+              organization: project.organization,
+            },
+          },
+        ]
+      : [],
   );
 }
 
