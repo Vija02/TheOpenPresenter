@@ -9,6 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
+import { queuePeaks } from "../capture/peaks";
+
 interface Payload {
   trackId: string;
 }
@@ -184,11 +186,12 @@ const task: Task = async (inPayload, { withPgClient, job }) => {
       skipProcessing: true,
     });
 
-    await withPgClient((client) =>
-      client.query(
+    await withPgClient(async (client) => {
+      const { rows } = await client.query<{ id: string }>(
         `insert into app_public.capture_track_versions
            (organization_id, project_id, track_id, media_id, pieces_included, is_complete)
-         values ($1, $2, $3, $4, $5, $6)`,
+         values ($1, $2, $3, $4, $5, $6)
+         returning id`,
         [
           track.organization_id,
           track.project_id,
@@ -197,8 +200,9 @@ const task: Task = async (inPayload, { withPgClient, job }) => {
           contiguous,
           isComplete,
         ],
-      ),
-    );
+      );
+      if (track.kind === "audio") await queuePeaks(client, rows[0]!.id);
+    });
 
     if (isComplete) {
       await store.deleteTrack(trackId);

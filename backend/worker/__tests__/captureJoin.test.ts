@@ -73,6 +73,23 @@ vi.mock("@repo/backend-shared", async (importOriginal) => {
         fileName: `${mediaId}.${fileExtension}`,
       };
     }
+    async getReadable(mediaName: string) {
+      const { Readable } = await import("stream");
+      const upload = stored.uploads.find((u) =>
+        mediaName.startsWith(u.mediaId),
+      )!;
+      return Readable.from([upload.data]);
+    }
+    async createDependency(parent: string, child: string) {
+      const { toUUID } = await import("typeid-js");
+      await this.withPgClient((client: any) =>
+        client.query(
+          `insert into app_public.media_dependencies (parent_media_id, child_media_id)
+           values ($1, $2)`,
+          [parent, toUUID(child as any)],
+        ),
+      );
+    }
   }
   const fake = { ...actual.media.file, mediaHandler: FakeMediaHandler };
   return { ...actual, media: { ...actual.media, file: fake, s3: fake } };
@@ -82,6 +99,9 @@ vi.mock("@repo/backend-shared", async (importOriginal) => {
 const { capture } = await import("@repo/backend-shared");
 const { default: task } = await import("../src/tasks/capture_tracks__join");
 const { default: sweep } = await import("../src/tasks/capture_tracks__sweep");
+const { default: peaksTask } = await import(
+  "../src/tasks/capture_track_versions__peaks"
+);
 const { extractMetadata } = await import("../src/transcode/ffmpeg");
 
 const ORG_PREFIX = "testcapturejoin";
@@ -248,6 +268,10 @@ afterEach(async () => {
   await query(`delete from app_public.organizations where slug like $1`, [
     `${ORG_PREFIX}-%`,
   ]);
+  await query(
+    `select graphile_worker.remove_job(key) from graphile_worker.jobs
+      where key like 'capture_peaks:%'`,
+  );
 });
 
 describe("capture_tracks__join", () => {
@@ -450,6 +474,38 @@ describe("capture_tracks__join", () => {
         [trackId],
       );
       expect(media.tags).toEqual(["recording", "audio"]);
+    });
+
+    it("gets a waveform, 50 points a second, kept with the recording", async () => {
+      const { data } = recordFlac();
+      const trackId = await createAudioTrack([1]);
+      await addPieces(trackId, [data]);
+      await setProgress(trackId, { contiguous: 1, pieceCount: 1 });
+      await run(trackId);
+      const [version] = await query(
+        `select id, media_id from app_public.capture_track_versions where track_id = $1`,
+        [trackId],
+      );
+      const jobs = await query(
+        `select 1 from graphile_worker.jobs where key = $1`,
+        [`capture_peaks:${version.id}`],
+      );
+      expect(jobs).toHaveLength(1);
+
+      await (peaksTask as any)({ versionId: version.id }, { withPgClient });
+      const peaks = stored.uploads[1]!;
+      expect(peaks.extension).toBe("bin");
+      expect(peaks.data).toHaveLength(150);
+      // Noise at 0.9: close to full scale
+      expect(Math.min(...peaks.data)).toBeGreaterThan(240);
+      const [saved] = await query(
+        `select v.peaks_media_id, d.parent_media_id
+           from app_public.capture_track_versions v
+           join app_public.media_dependencies d on d.child_media_id = v.peaks_media_id
+          where v.id = $1`,
+        [version.id],
+      );
+      expect(saved.parent_media_id).toBe(version.media_id);
     });
 
     it("keeps what can be played of one that stopped partway", async () => {

@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict XCBOzifdjAKf4EbPRnR7G8c8uQAKI1w16YbMlALgPDxTxWteBYepTHlDjgO98kh
+\restrict 1feylsOwGvDDEcu2zOMtIcBZAjPhUwkqdfaZdpeZQD0yHI9cgOiYlcVq0UdeKTh
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6646,6 +6646,7 @@ CREATE TABLE app_public.capture_track_versions (
     is_complete boolean NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    peaks_media_id uuid,
     CONSTRAINT capture_track_versions_pieces_included_check CHECK ((pieces_included >= 0))
 );
 
@@ -7964,6 +7965,13 @@ CREATE INDEX capture_track_versions_media_id_idx ON app_public.capture_track_ver
 --
 
 CREATE INDEX capture_track_versions_organization_id_idx ON app_public.capture_track_versions USING btree (organization_id);
+
+
+--
+-- Name: capture_track_versions_peaks_media_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_track_versions_peaks_media_id_idx ON app_public.capture_track_versions USING btree (peaks_media_id);
 
 
 --
@@ -9557,6 +9565,14 @@ ALTER TABLE ONLY app_public.capture_track_versions
 
 ALTER TABLE ONLY app_public.capture_track_versions
     ADD CONSTRAINT capture_track_versions_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_track_versions capture_track_versions_peaks_media_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_track_versions
+    ADD CONSTRAINT capture_track_versions_peaks_media_id_fkey FOREIGN KEY (peaks_media_id) REFERENCES app_public.medias(id) ON DELETE SET NULL;
 
 
 --
@@ -13414,5 +13430,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict XCBOzifdjAKf4EbPRnR7G8c8uQAKI1w16YbMlALgPDxTxWteBYepTHlDjgO98kh
+\unrestrict 1feylsOwGvDDEcu2zOMtIcBZAjPhUwkqdfaZdpeZQD0yHI9cgOiYlcVq0UdeKTh
 
