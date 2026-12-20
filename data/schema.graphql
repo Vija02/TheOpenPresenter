@@ -701,6 +701,10 @@ type CaptureTrackVersion {
   """
   organization: Organization
   organizationId: UUID!
+
+  """Reads a single `Media` that is related to this `CaptureTrackVersion`."""
+  peaksMedia: Media
+  peaksMediaId: UUID
   piecesIncluded: Int!
 
   """
@@ -731,6 +735,9 @@ input CaptureTrackVersionCondition {
   """Checks for equality with the object’s `organizationId` field."""
   organizationId: UUID
 
+  """Checks for equality with the object’s `peaksMediaId` field."""
+  peaksMediaId: UUID
+
   """Checks for equality with the object’s `projectId` field."""
   projectId: UUID
 
@@ -759,6 +766,9 @@ input CaptureTrackVersionFilter {
 
   """Filter by the object’s `organizationId` field."""
   organizationId: UUIDFilter
+
+  """Filter by the object’s `peaksMediaId` field."""
+  peaksMediaId: UUIDFilter
 
   """Filter by the object’s `projectId` field."""
   projectId: UUIDFilter
@@ -804,6 +814,8 @@ enum CaptureTrackVersionsOrderBy {
   NATURAL
   ORGANIZATION_ID_ASC
   ORGANIZATION_ID_DESC
+  PEAKS_MEDIA_ID_ASC
+  PEAKS_MEDIA_ID_DESC
   PRIMARY_KEY_ASC
   PRIMARY_KEY_DESC
   PROJECT_ID_ASC
@@ -3743,6 +3755,40 @@ type MakeEmailPrimaryPayload {
 type Media {
   """Reads and enables pagination through a set of `CaptureTrackVersion`."""
   captureTrackVersions(
+    """Read all values in the set after (below) this cursor."""
+    after: Cursor
+
+    """Read all values in the set before (above) this cursor."""
+    before: Cursor
+
+    """
+    A condition to be used in determining which values should be returned by the collection.
+    """
+    condition: CaptureTrackVersionCondition
+
+    """
+    A filter to be used in determining which values should be returned by the collection.
+    """
+    filter: CaptureTrackVersionFilter
+
+    """Only read the first `n` values of the set."""
+    first: Int
+
+    """Only read the last `n` values of the set."""
+    last: Int
+
+    """
+    Skip the first `n` values from our `after` cursor, an alternative to cursor
+    based pagination. May not be used with `last`.
+    """
+    offset: Int
+
+    """The method to use when ordering `CaptureTrackVersion`."""
+    orderBy: [CaptureTrackVersionsOrderBy!] = [PRIMARY_KEY_ASC]
+  ): CaptureTrackVersionsConnection!
+
+  """Reads and enables pagination through a set of `CaptureTrackVersion`."""
+  captureTrackVersionsByPeaksMediaId(
     """Read all values in the set after (below) this cursor."""
     after: Cursor
 
