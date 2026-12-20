@@ -16,7 +16,11 @@ import { trpc } from "../../trpc";
 import { SlidePicker } from "../ImportFile/SlidePicker";
 import { IntegrationAccountChooser } from "./IntegrationAccountChooser";
 import { PublicLinkConfig } from "./PublicLinkForm";
-import { claimExternalWindow, openExternally } from "./externalWindow";
+import {
+  claimExternalWindow,
+  mobileAppReturnUrl,
+  openExternally,
+} from "./externalWindow";
 import {
   IntegrationControllerProps,
   IntegrationLaunchContext,
@@ -88,9 +92,10 @@ const GoogleSlidesController = (props: IntegrationControllerProps) => {
 
   switch (status.mode) {
     case "local":
+      if (mobileAppReturnUrl()) return <BrowserGoogleSlides {...props} />;
       return <StoredGoogleSlides {...props} clientId={status.clientId} />;
     case "remote":
-      return <RemoteGoogleSlides {...props} />;
+      return <BrowserGoogleSlides {...props} />;
     case "unavailable":
       return <PublicLinkOnlyGoogleSlides {...props} reason={status.reason} />;
   }
@@ -359,18 +364,21 @@ const StoredGoogleSlides = ({
 };
 
 /**
- * Studio: the cloud stores the connections. Google won't run its sign-in or
- * picker on a localhost origin or inside the desktop shell, so both happen on
- * a cloud page in the system browser, and we poll for the pick.
+ * Studio, where the cloud stores the connections, and the mobile app. Google
+ * won't run its sign-in or picker on a localhost origin, inside the desktop
+ * shell or in the app, so both happen on a cloud page in the system browser,
+ * and we poll for the pick.
  */
-const RemoteGoogleSlides = ({ children }: IntegrationControllerProps) => {
+const BrowserGoogleSlides = ({ children }: IntegrationControllerProps) => {
   const pluginApi = usePluginAPI();
   const pluginId = pluginApi.pluginContext.pluginId;
 
   // Same query as the parent, so this shares its cache
   const accountsQuery = trpc.slides.googleSlidesStatus.useQuery({ pluginId });
   const accounts =
-    accountsQuery.data?.mode === "remote" ? accountsQuery.data.accounts : [];
+    accountsQuery.data && accountsQuery.data.mode !== "unavailable"
+      ? accountsQuery.data.accounts
+      : [];
   const refetchAccounts = accountsQuery.refetch;
 
   const [isChooserOpen, setIsChooserOpen] = useState(false);
@@ -465,6 +473,7 @@ const RemoteGoogleSlides = ({ children }: IntegrationControllerProps) => {
           pluginId,
           mode,
           connectionId,
+          returnTo: mobileAppReturnUrl() ?? undefined,
         });
         await openExternally(claimed, url);
         setPending({

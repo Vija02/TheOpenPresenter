@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import Constants from "expo-constants";
 import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
+import * as Linking from "expo-linking";
 import { Stack, router } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -80,6 +81,11 @@ const UPGRADE_COOLDOWN_MS = 30_000;
 
 const stripSlash = (url: string) => url.replace(/\/+$/, "");
 
+// For sign-ins providers won't run in a WebView
+const OPEN_BROWSER_MESSAGE = "top-open-browser";
+const BROWSER_CLOSED_SCRIPT = `window.dispatchEvent(new Event("top-browser-closed")); true;`;
+const BROWSER_RETURN_URL = Linking.createURL("browser-return");
+
 // Posts top-ready once drawn, so a hidden copy can be swapped in without a flash
 const injectedFor = (connection: "direct" | "cloud") => `
   window.__TOP_NATIVE_APP__ = ${JSON.stringify({
@@ -89,6 +95,7 @@ const injectedFor = (connection: "direct" | "cloud") => `
     screenShare: screenShareMode,
     externalDisplay: externalDisplaySupported,
     cast: castSupported,
+    browserReturnUrl: BROWSER_RETURN_URL,
   })};
   (function () {
     // Newer Android WebViews also report the system bars, doubling the gap.
@@ -752,6 +759,17 @@ function RemoteFrame({
               onReady();
             } else if (msg?.type === SCREEN_SHARE_MESSAGE)
               screenShare.current?.handle(msg);
+            else if (
+              msg?.type === OPEN_BROWSER_MESSAGE &&
+              visibleRef.current &&
+              typeof msg.url === "string" &&
+              /^https?:\/\//i.test(msg.url)
+            )
+              WebBrowser.openAuthSessionAsync(msg.url, BROWSER_RETURN_URL)
+                .catch(() => {})
+                .finally(() =>
+                  webRef.current?.injectJavaScript(BROWSER_CLOSED_SCRIPT),
+                );
             else if (
               msg?.type === EXTERNAL_DISPLAY_MESSAGE &&
               visibleRef.current

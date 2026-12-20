@@ -104,6 +104,7 @@ export const renderPickPage = ({
     submitUrl: string;
     /** Pick these Drive files (a deck's videos) instead of a presentation */
     fileIds: string[] | null;
+    returnUrl: string | null;
   };
 }) => `<!doctype html>
 <html lang="en">
@@ -116,6 +117,7 @@ export const renderPickPage = ({
 <body>
 <main>
   <p id="status">Opening Google Drive…</p>
+  <p><a id="back" hidden>Back to TheOpenPresenter</a></p>
   <p><button id="open" hidden>${config.fileIds ? "Choose the videos" : "Choose a presentation"}</button></p>
   <p class="muted">
     Using ${escapeHtml(config.accountLabel)} ·
@@ -127,6 +129,7 @@ export const renderPickPage = ({
     var config = ${safeJson(config)};
     var statusEl = document.getElementById("status");
     var openEl = document.getElementById("open");
+    var backEl = document.getElementById("back");
     var done = false;
 
     function setStatus(text) { statusEl.textContent = text; }
@@ -160,6 +163,12 @@ export const renderPickPage = ({
         })
         .then(function () {
           setStatus("Done. You can close this tab and go back to TheOpenPresenter.");
+          if (config.returnUrl) {
+            // A browser may block going to the app without a tap, so offer one
+            backEl.href = config.returnUrl;
+            backEl.hidden = false;
+            location.href = config.returnUrl;
+          }
         })
         .catch(function (err) {
           done = false;

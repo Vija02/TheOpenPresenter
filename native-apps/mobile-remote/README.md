@@ -156,4 +156,4 @@ eas update --channel production --message "…"
 
 - `patches/@react-native+gradle-plugin+*.patch` bumps the foojay Gradle plugin to 1.0.0. The version React Native 0.83 ships with fails on Gradle 9 (`JvmVendorSpec IBM_SEMERU`).
 - iOS allows plain-HTTP servers (`NSAllowsArbitraryLoads`) for self-hosted setups. Apple may ask about this at review.
-- Popups that rely on `window.opener` (Canva and Google Slides sign-in in the slides plugin, Planning Center) open in the system browser and won't hand results back yet. Those need web-side changes.
+- Sign-ins that providers won't run in a WebView (Google Slides and Canva in the slides plugin, Planning Center) ask the app to open the system browser with a `top-open-browser` message. The page gets `browserReturnUrl` in `window.__TOP_NATIVE_APP__` to send the browser back through, and a `top-browser-closed` event when it closes.

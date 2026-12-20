@@ -1,4 +1,4 @@
-import { ServerPluginApi } from "@repo/base-plugin/server";
+import { ServerPluginApi, appReturnPageUrl } from "@repo/base-plugin/server";
 import { logger } from "@repo/observability";
 import bodyParser from "body-parser";
 import { RequestHandler } from "express";
@@ -17,8 +17,10 @@ import {
 } from "./oauth";
 import {
   CANVA_PROVIDER,
-  CanvaSignInMode,
+  CanvaSignInInput,
   CanvaSignInResult,
+  createSignInIntent,
+  getSignInStatus,
   toConnectionOption,
 } from "./provider";
 import {
@@ -133,11 +135,7 @@ const renderMessagePage = (message: string) => `<!DOCTYPE html>
 const SIGN_IN_EXPIRED =
   "This link has expired. Start again from TheOpenPresenter.";
 
-const SIGN_IN_MODES: CanvaSignInMode[] = ["connect", "once"];
-
 const NOT_CONNECTED = "That Canva account is no longer connected.";
-
-const rootUrl = () => (process.env.ROOT_URL ?? "").replace(/\/$/, "");
 
 /**
  * Routes on the server that holds the Canva client secret (the cloud).
@@ -338,7 +336,16 @@ export const registerCanvaRoutes = (serverPluginApi: ServerPluginApi) => {
     /** Reports a finished sign-in to the popup's opener, or to Studio. */
     const succeed = async (result: CanvaSignInResult) => {
       if (pending?.intentId) {
+        const intent = await integrations.getIntent<CanvaSignInInput>(
+          pending.intentId,
+          CANVA_PROVIDER,
+        );
         await integrations.completeIntent(pending.intentId, result);
+        const returnPage = appReturnPageUrl(intent?.input?.returnTo);
+        if (returnPage) {
+          res.redirect(returnPage);
+          return;
+        }
         res.send(
           renderMessagePage(
             "Signed in to Canva. You can close this tab and go back to TheOpenPresenter.",
@@ -530,41 +537,32 @@ export const registerCanvaRoutes = (serverPluginApi: ServerPluginApi) => {
   });
 
   remote("begin", async ({ userId, organizationId }, req, res) => {
-    const mode = req.body?.mode as CanvaSignInMode;
-    if (!SIGN_IN_MODES.includes(mode)) {
-      res.status(400).json({ error: "Unknown sign-in mode." });
+    let started: Awaited<ReturnType<typeof createSignInIntent>>;
+    try {
+      started = await createSignInIntent(serverPluginApi, {
+        organizationId,
+        userId,
+        mode: req.body?.mode,
+        returnTo: req.body?.returnTo,
+      });
+    } catch (err) {
+      res.status(400).json({ error: (err as Error).message });
       return;
     }
-    const intentId = await integrations.createIntent({
-      provider: CANVA_PROVIDER,
-      kind: mode,
-      organizationId,
-      userId,
-    });
-    res.json({
-      intentId,
-      url: `${rootUrl()}/plugin/${pluginName}/canva/authorize?intent=${encodeURIComponent(intentId)}`,
-    });
+    res.json(started);
   });
 
   remote("intent", async ({ userId, organizationId }, req, res) => {
-    const intent = await integrations.getIntent<unknown, CanvaSignInResult>(
-      typeof req.query.id === "string" ? req.query.id : "",
-      CANVA_PROVIDER,
-    );
-    if (
-      !intent ||
-      intent.userId !== userId ||
-      intent.organizationId !== organizationId
-    ) {
+    const status = await getSignInStatus(serverPluginApi, {
+      organizationId,
+      userId,
+      intentId: typeof req.query.id === "string" ? req.query.id : "",
+    });
+    if (!status) {
       res.status(404).json({ error: SIGN_IN_EXPIRED });
       return;
     }
-    res.json({
-      status: intent.status,
-      result: intent.result,
-      error: intent.error,
-    });
+    res.json(status);
   });
 
   // Connections are shared by the org; a grant belongs to whoever signed in

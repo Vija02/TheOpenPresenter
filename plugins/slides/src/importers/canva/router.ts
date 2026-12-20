@@ -12,8 +12,10 @@ import { CanvaNoAccessError, getDesign, listDesigns } from "./api";
 import { createCanvaImporter } from "./importCanvaDesign";
 import {
   CanvaConnectionOption,
-  CanvaSignInResult,
+  CanvaSignInStatus,
   REMOTE_PATHS,
+  createSignInIntent,
+  getSignInStatus,
   resolveCanvaMode,
   toConnectionOption,
 } from "./provider";
@@ -294,41 +296,56 @@ export const createCanvaRouter = (t: TRPCObject, deps: CanvaRouterDeps) => {
         await deleteCanvaConnection(serverPluginApi, connectionId);
       }),
 
-    /**
-     * Studio: starts a sign-in on the cloud, to connect an account or import
-     * once. Open `url` in the system browser, then poll canvaSignInStatus.
-     */
+    /** For Studio and the mobile app. Open `url`, then poll the status. */
     canvaBeginSignIn: t.procedure
       .input(
-        z.object({ pluginId: z.string(), mode: z.enum(["connect", "once"]) }),
+        z.object({
+          pluginId: z.string(),
+          mode: z.enum(["connect", "once"]),
+          returnTo: z.string().max(512).optional(),
+        }),
       )
-      .mutation(async ({ input: { pluginId, mode: signInMode }, ctx }) => {
-        const { mode } = await requireMode(pluginId, ctx);
-        if (mode.mode !== "remote") {
-          throw new Error("Canva signs in here, not through the cloud.");
-        }
-        return integrations.callCloud<{ intentId: string; url: string }>(
-          mode.cloudConnection,
-          REMOTE_PATHS.begin,
-          { method: "POST", body: { mode: signInMode } },
-        );
-      }),
+      .mutation(
+        async ({ input: { pluginId, mode: signInMode, returnTo }, ctx }) => {
+          const { context, mode } = await requireMode(pluginId, ctx);
+          if (mode.mode === "local") {
+            return createSignInIntent(serverPluginApi, {
+              organizationId: context.organizationId,
+              userId: context.userId,
+              mode: signInMode,
+              returnTo,
+            });
+          }
+          return integrations.callCloud<{ intentId: string; url: string }>(
+            mode.cloudConnection,
+            REMOTE_PATHS.begin,
+            { method: "POST", body: { mode: signInMode, returnTo } },
+          );
+        },
+      ),
 
-    /** Studio: where a sign-in started by canvaBeginSignIn has got to. */
     canvaSignInStatus: t.procedure
       .input(z.object({ pluginId: z.string(), intentId: z.string() }))
       .query(async ({ input: { pluginId, intentId }, ctx }) => {
-        const { mode } = await requireMode(pluginId, ctx);
-        if (mode.mode !== "remote") {
-          throw new Error("Canva signs in here, not through the cloud.");
+        const { context, mode } = await requireMode(pluginId, ctx);
+        if (mode.mode === "local") {
+          const status = await getSignInStatus(serverPluginApi, {
+            organizationId: context.organizationId,
+            userId: context.userId,
+            intentId,
+          });
+          if (!status) {
+            throw new Error(
+              "This link has expired. Start again from TheOpenPresenter.",
+            );
+          }
+          return status;
         }
-        return integrations.callCloud<{
-          status: "pending" | "done" | "failed";
-          result: CanvaSignInResult | null;
-          error: string | null;
-        }>(mode.cloudConnection, REMOTE_PATHS.intent, {
-          query: { id: intentId },
-        });
+        return integrations.callCloud<CanvaSignInStatus>(
+          mode.cloudConnection,
+          REMOTE_PATHS.intent,
+          { query: { id: intentId } },
+        );
       }),
 
     selectCanvaDesign: t.procedure

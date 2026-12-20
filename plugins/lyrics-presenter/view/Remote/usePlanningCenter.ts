@@ -1,4 +1,9 @@
-import { useCallback, useEffect, useState } from "react";
+import {
+  mobileAppReturnUrl,
+  onMobileAppBrowserClosed,
+  openInMobileAppBrowser,
+} from "@repo/base-plugin/client";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { usePluginAPI } from "../pluginApi";
 import { trpc } from "../trpc";
@@ -19,6 +24,10 @@ export const usePlanningCenter = () => {
     { enabled: !isPublicAccess },
   );
   const refetchStatus = statusQuery.refetch;
+  const beginConnectMutation =
+    trpc.lyricsPresenter.planningCenter.beginConnect.useMutation();
+  const beginConnect = beginConnectMutation.mutateAsync;
+  const stopWaitingRef = useRef<(() => void) | null>(null);
 
   const connections = statusQuery.data?.connections ?? [];
   const isConfigured = statusQuery.data?.configured ?? false;
@@ -33,6 +42,32 @@ export const usePlanningCenter = () => {
   const startConnect = useCallback(() => {
     setIsConnecting(true);
     setConnectError(null);
+
+    // Planning Center won't sign in inside the app
+    const returnTo = mobileAppReturnUrl();
+    if (returnTo) {
+      beginConnect({ pluginId, returnTo })
+        .then(({ url }) => {
+          // Else a cancelled sign-in waits out the timeout
+          stopWaitingRef.current?.();
+          stopWaitingRef.current = onMobileAppBrowserClosed(() => {
+            stopWaitingRef.current?.();
+            stopWaitingRef.current = null;
+            void finishConnect().then((connected) => {
+              if (!connected) setIsConnecting(false);
+            });
+          });
+          openInMobileAppBrowser(url);
+        })
+        .catch((err: any) => {
+          setIsConnecting(false);
+          setConnectError(
+            err?.message ?? "Could not connect to Planning Center.",
+          );
+        });
+      return;
+    }
+
     window.open(
       `/plugin/lyrics-presenter/pco/authorize?organizationId=${encodeURIComponent(
         organizationId,
@@ -40,7 +75,9 @@ export const usePlanningCenter = () => {
       "pco-oauth",
       "width=600,height=800",
     );
-  }, [organizationId]);
+  }, [organizationId, beginConnect, pluginId, finishConnect]);
+
+  useEffect(() => () => stopWaitingRef.current?.(), []);
 
   useEffect(() => {
     const handleResult = (data: any) => {

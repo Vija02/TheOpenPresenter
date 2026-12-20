@@ -2,8 +2,11 @@ import {
   CloudConnectionInfo,
   IntegrationMode,
   ServerPluginApi,
+  appReturnPageUrl,
+  parseAppReturnTo,
 } from "@repo/base-plugin/server";
 
+import { MAX_PICK_FILE_IDS, pluginName } from "../../consts";
 import { getGoogleOAuthConfig } from "./oauth";
 import {
   GoogleAccessToken,
@@ -45,9 +48,107 @@ export type RemotePickInput = {
   mode: RemotePickMode;
   connectionId?: string | null;
   fileIds?: string[] | null;
+  returnTo?: string | null;
 };
 
-export { MAX_PICK_FILE_IDS } from "../../consts";
+export { MAX_PICK_FILE_IDS };
+
+const PICK_MODES: RemotePickMode[] = ["pick", "connect", "once"];
+
+// Drive file ids: letters, digits, - and _. They end up in the picker page
+const DRIVE_ID = /^[\w-]{10,128}$/;
+
+export class InvalidPickInputError extends Error {}
+
+export const parsePickInput = (body: unknown): RemotePickInput => {
+  const {
+    mode = "pick",
+    connectionId = null,
+    fileIds = null,
+    returnTo = null,
+  } = (body ?? {}) as Partial<RemotePickInput>;
+  if (!PICK_MODES.includes(mode)) {
+    throw new InvalidPickInputError("Unknown pick mode.");
+  }
+  if (
+    fileIds !== null &&
+    (!Array.isArray(fileIds) ||
+      fileIds.length === 0 ||
+      fileIds.length > MAX_PICK_FILE_IDS ||
+      !fileIds.every((id) => typeof id === "string" && DRIVE_ID.test(id)))
+  ) {
+    throw new InvalidPickInputError("Invalid files to pick.");
+  }
+  return {
+    mode,
+    connectionId: typeof connectionId === "string" ? connectionId : null,
+    fileIds,
+    // Only a nicety, so another link (eg. Expo Go's) just isn't used
+    returnTo: parseAppReturnTo(returnTo),
+  };
+};
+
+const rootUrl = () => (process.env.ROOT_URL ?? "").replace(/\/$/, "");
+
+export const intentPath = (path: string, intentId: string) =>
+  `${rootUrl()}/plugin/${pluginName}/google/${path}?intent=${encodeURIComponent(intentId)}`;
+
+export const pickReturnUrl = (input: Partial<RemotePickInput> | null) =>
+  appReturnPageUrl(input?.returnTo);
+
+export const createPickIntent = async (
+  serverPluginApi: ServerPluginApi,
+  {
+    organizationId,
+    userId,
+    input,
+  }: { organizationId: string; userId: string; input: RemotePickInput },
+) => {
+  const intentId = await serverPluginApi.integrations.createIntent({
+    provider: GOOGLE_PROVIDER,
+    kind: "pick",
+    organizationId,
+    userId,
+    input,
+  });
+  // Signing in first goes straight to Google; the picker follows
+  return {
+    intentId,
+    url: intentPath(input.mode === "pick" ? "pick" : "authorize", intentId),
+  };
+};
+
+export type PickStatus = {
+  status: "pending" | "done" | "failed";
+  result: GooglePickResult | null;
+  error: string | null;
+};
+
+export const getPickStatus = async (
+  serverPluginApi: ServerPluginApi,
+  {
+    organizationId,
+    userId,
+    intentId,
+  }: { organizationId: string; userId: string; intentId: string },
+): Promise<PickStatus | null> => {
+  const intent = await serverPluginApi.integrations.getIntent<
+    unknown,
+    GooglePickResult
+  >(intentId, GOOGLE_PROVIDER);
+  if (
+    !intent ||
+    intent.userId !== userId ||
+    intent.organizationId !== organizationId
+  ) {
+    return null;
+  }
+  return {
+    status: intent.status,
+    result: intent.result,
+    error: intent.error,
+  };
+};
 
 /** A connected account, as the account chooser lists it. */
 export type GoogleAccountOption = {
@@ -142,11 +243,7 @@ export const getRemotePickStatus = async (
   organizationId: string,
   intentId: string,
 ) =>
-  serverPluginApi.integrations.callCloud<{
-    status: "pending" | "done" | "failed";
-    result: GooglePickResult | null;
-    error: string | null;
-  }>(
+  serverPluginApi.integrations.callCloud<PickStatus>(
     await requireRemote(serverPluginApi, organizationId),
     REMOTE_PATHS.intent,
     { query: { id: intentId } },

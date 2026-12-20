@@ -16,6 +16,7 @@ import type {
 } from "./ImportFile/SlidePicker";
 import {
   claimExternalWindow,
+  mobileAppReturnUrl,
   openExternally,
 } from "./integrations/externalWindow";
 
@@ -78,8 +79,8 @@ const DeckNotice = ({ deck }: { deck: GoogleSlidesImportData }) => {
   const downloading = videos.filter((video) => video.status === "downloading");
   const failed = videos.filter((video) => video.status === "failed");
 
-  // Remote: the picker runs on a cloud page in the system browser, and we
-  // poll for what was picked
+  // Remote and the mobile app: the picker runs on a cloud page in the system
+  // browser, and we poll for what was picked
   const beginMutation = trpc.slides.googleSlidesBeginPick.useMutation();
   const [pending, setPending] = useState<{
     intentId: string;
@@ -149,6 +150,7 @@ const DeckNotice = ({ deck }: { deck: GoogleSlidesImportData }) => {
           mode: connectionId ? "pick" : "once",
           connectionId,
           fileIds,
+          returnTo: mobileAppReturnUrl() ?? undefined,
         });
         await openExternally(claimed, url);
         setPending({ intentId, startedAt: Date.now() });
@@ -167,7 +169,10 @@ const DeckNotice = ({ deck }: { deck: GoogleSlidesImportData }) => {
 
   const open = useCallback(async () => {
     const status = statusQuery.data;
-    if (status?.mode === "remote") {
+    if (
+      status?.mode === "remote" ||
+      (status?.mode === "local" && mobileAppReturnUrl())
+    ) {
       // More than one pick allows: the rest get the next one
       await openRemote(
         toPick.slice(0, MAX_PICK_FILE_IDS).map((video) => video.fileId),
