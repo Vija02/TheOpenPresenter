@@ -122,7 +122,7 @@ export const ReplayPlayer = ({
   projectHref: string;
   outputId: string;
   onOutputChange: (outputId: string) => void;
-  /** Off with camera video: quiet on screen is when the camera matters */
+  /** Off with camera video or audio: quiet on screen is when they matter */
   canSkip?: boolean;
 }) => {
   const { frame, loaded, position, playing, error, send } = replay;

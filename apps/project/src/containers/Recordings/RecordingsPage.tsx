@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "wouter";
 
 import { ActivityPanel } from "./ActivityPanel";
+import { AudioView } from "./AudioView";
 import { CameraView } from "./CameraView";
 import { ReplayPlayer } from "./ReplayPlayer";
 import {
@@ -9,7 +10,7 @@ import {
   SessionList,
   sessionKey,
 } from "./SessionList";
-import { useRecordingCameras } from "./useRecordingCameras";
+import { useRecordingInputs } from "./useRecordingInputs";
 import { useReplay } from "./useReplay";
 
 /** The most the server replays in one go */
@@ -65,7 +66,7 @@ const Replay = ({
     outputId,
   );
   const seek = (at: number) => replay.send({ type: "replay:seek", at });
-  const cameras = useRecordingCameras(session.id, session.inProgress);
+  const { cameras, audio } = useRecordingInputs(session.id, session.inProgress);
 
   return (
     <>
@@ -77,7 +78,10 @@ const Replay = ({
             projectHref={`/app/${orgSlug}/${session.projectSlug}`}
             outputId={outputId}
             onOutputChange={onOutputChange}
-            canSkip={!cameras.some((c) => c.parts.length > 0)}
+            canSkip={
+              !cameras.some((c) => c.parts.length > 0) &&
+              !audio.some((d) => d.tracks.some((t) => t.parts.length > 0))
+            }
           />
         </div>
         <CameraView
@@ -85,6 +89,15 @@ const Replay = ({
           position={replay.position}
           playing={replay.playing}
           speed={replay.speed}
+        />
+        <AudioView
+          devices={audio}
+          position={replay.position}
+          playing={replay.playing}
+          speed={replay.speed}
+          from={new Date(session.startedAt).getTime()}
+          to={new Date(replayEnd(session)).getTime()}
+          onSeek={seek}
         />
         {replayEnd(session) !== session.endedAt && (
           <p className="text-xs text-secondary">
