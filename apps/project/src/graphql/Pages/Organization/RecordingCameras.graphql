@@ -9,6 +9,11 @@ query RecordingCameras($id: UUID!) {
         endedAt
         durationMs
         pieceCount
+        channels
+        label
+        groupId
+        sampleRate
+        frameCount
         source {
           id
           label
@@ -20,6 +25,10 @@ query RecordingCameras($id: UUID!) {
             isComplete
             createdAt
             media {
+              id
+              mediaName
+            }
+            peaksMedia {
               id
               mediaName
             }

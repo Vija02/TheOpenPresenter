@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { MdVideocam } from "react-icons/md";
 
 import { VolumeControl } from "./VolumeControl";
-import type { Camera } from "./useRecordingCameras";
+import type { Camera } from "./useRecordingInputs";
 import { useVolume } from "./useVolume";
 
 /** Further apart than this while playing, the video jumps to catch up */

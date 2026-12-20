@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-type VolumeKey = "camera" | "replay";
+type VolumeKey = "camera" | "replay" | "audio";
 
 const useVolumes = create<{
   levels: Partial<Record<VolumeKey, number>>;
