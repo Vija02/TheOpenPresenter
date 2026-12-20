@@ -1,5 +1,10 @@
-import { IntegrationMode, ServerPluginApi } from "@repo/base-plugin/server";
+import {
+  IntegrationMode,
+  ServerPluginApi,
+  parseAppReturnTo,
+} from "@repo/base-plugin/server";
 
+import { pluginName } from "../../consts";
 import { getCanvaOAuthConfig } from "./oauth";
 import type { CanvaConnectionSummary } from "./tokenStore";
 
@@ -29,6 +34,72 @@ export type CanvaSignInMode = "connect" | "once";
 
 /** What a sign-in started from a local install hands back. */
 export type CanvaSignInResult = { connectionId: string } | { grantId: string };
+
+export type CanvaSignInInput = {
+  returnTo?: string | null;
+};
+
+const SIGN_IN_MODES: CanvaSignInMode[] = ["connect", "once"];
+
+export const createSignInIntent = async (
+  serverPluginApi: ServerPluginApi,
+  {
+    organizationId,
+    userId,
+    mode,
+    returnTo,
+  }: {
+    organizationId: string;
+    userId: string;
+    mode: unknown;
+    returnTo: unknown;
+  },
+) => {
+  if (!SIGN_IN_MODES.includes(mode as CanvaSignInMode)) {
+    throw new Error("Unknown sign-in mode.");
+  }
+  const input: CanvaSignInInput = { returnTo: parseAppReturnTo(returnTo) };
+  const intentId = await serverPluginApi.integrations.createIntent({
+    provider: CANVA_PROVIDER,
+    kind: mode as CanvaSignInMode,
+    organizationId,
+    userId,
+    input,
+  });
+  const rootUrl = (process.env.ROOT_URL ?? "").replace(/\/$/, "");
+  return {
+    intentId,
+    url: `${rootUrl}/plugin/${pluginName}/canva/authorize?intent=${encodeURIComponent(intentId)}`,
+  };
+};
+
+export type CanvaSignInStatus = {
+  status: "pending" | "done" | "failed";
+  result: CanvaSignInResult | null;
+  error: string | null;
+};
+
+export const getSignInStatus = async (
+  serverPluginApi: ServerPluginApi,
+  {
+    organizationId,
+    userId,
+    intentId,
+  }: { organizationId: string; userId: string; intentId: string },
+): Promise<CanvaSignInStatus | null> => {
+  const intent = await serverPluginApi.integrations.getIntent<
+    unknown,
+    CanvaSignInResult
+  >(intentId, CANVA_PROVIDER);
+  if (
+    !intent ||
+    intent.userId !== userId ||
+    intent.organizationId !== organizationId
+  ) {
+    return null;
+  }
+  return { status: intent.status, result: intent.result, error: intent.error };
+};
 
 /** A connected account, as the account chooser lists it. */
 export type CanvaConnectionOption = {

@@ -41,19 +41,20 @@ export type PcoPendingAuth = {
   codeVerifier: string;
   organizationId: string;
   userId: string;
+  returnTo?: string | null;
 };
 
 export const savePendingAuth = async (
   api: Api,
   stateId: string,
-  { codeVerifier, organizationId, userId }: PcoPendingAuth,
+  { codeVerifier, organizationId, userId, returnTo = null }: PcoPendingAuth,
 ): Promise<void> => {
   const db = api.getDangerousRootPluginDb(pluginName);
   await db.query(
     `insert into pco_oauth_state
-        (state_id, code_verifier, organization_id, user_id)
-      values ($1, $2, $3, $4)`,
-    [stateId, codeVerifier, organizationId, userId],
+        (state_id, code_verifier, organization_id, user_id, return_to)
+      values ($1, $2, $3, $4, $5)`,
+    [stateId, codeVerifier, organizationId, userId, returnTo],
   );
 };
 
@@ -67,7 +68,8 @@ export const consumePendingAuth = async (
       where state_id = $1 and expires_at > now()
       returning code_verifier as "codeVerifier",
                 organization_id as "organizationId",
-                user_id as "userId"`,
+                user_id as "userId",
+                return_to as "returnTo"`,
     [stateId],
   );
 

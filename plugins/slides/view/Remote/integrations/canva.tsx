@@ -13,7 +13,11 @@ import {
 } from "../ImportFile/CanvaDesignPicker";
 import { IntegrationAccountChooser } from "./IntegrationAccountChooser";
 import { PublicLinkConfig } from "./PublicLinkForm";
-import { claimExternalWindow, openExternally } from "./externalWindow";
+import {
+  claimExternalWindow,
+  mobileAppReturnUrl,
+  openExternally,
+} from "./externalWindow";
 import {
   IntegrationControllerProps,
   IntegrationLaunchContext,
@@ -47,7 +51,7 @@ const CanvaController = ({ children }: IntegrationControllerProps) => {
       })
     | null
   >(null);
-  // Studio: a sign-in running in the system browser on the cloud
+  // Studio and the mobile app: a sign-in running in the system browser
   const [cloudSignIn, setCloudSignIn] = useState<{
     intentId: string;
     mode: "connect" | "once";
@@ -156,7 +160,8 @@ const CanvaController = ({ children }: IntegrationControllerProps) => {
     };
   }, [connecting, refetchStatus, openPicker, pluginApi]);
 
-  // Studio: the sign-in finishes on the cloud, and its intent says how
+  // Studio and the mobile app: the sign-in finishes in the browser, and its
+  // intent says how
   useEffect(() => {
     if (!cloudSignIn) return;
 
@@ -195,7 +200,7 @@ const CanvaController = ({ children }: IntegrationControllerProps) => {
     pluginApi,
   ]);
 
-  /** Studio: signs in on the cloud, in the system browser. */
+  /** Signs in in the system browser, for Studio and the mobile app. */
   const startCloudSignIn = useCallback(
     async (mode: "connect" | "once") => {
       setIsChooserOpen(false);
@@ -204,6 +209,7 @@ const CanvaController = ({ children }: IntegrationControllerProps) => {
         const { intentId, url } = await beginSignInMutation.mutateAsync({
           pluginId,
           mode,
+          returnTo: mobileAppReturnUrl() ?? undefined,
         });
         await openExternally(claimed, url);
         setCloudSignIn({ intentId, mode, startedAt: Date.now() });
@@ -222,7 +228,7 @@ const CanvaController = ({ children }: IntegrationControllerProps) => {
 
   const startConnect = useCallback(
     (mode: "connect" | "once") => {
-      if (status?.mode === "remote") {
+      if (status?.mode === "remote" || mobileAppReturnUrl()) {
         void startCloudSignIn(mode);
         return;
       }

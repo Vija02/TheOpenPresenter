@@ -1,3 +1,4 @@
+import { appReturnPageUrl, parseAppReturnTo } from "@repo/base-plugin/server";
 import { logger } from "@repo/observability";
 import { RequestHandler } from "express";
 
@@ -38,10 +39,12 @@ const renderPopupResult = ({
   nonce,
   origin,
   payload,
+  returnUrl = null,
 }: {
   nonce: string;
   origin: string;
   payload: Record<string, unknown>;
+  returnUrl?: string | null;
 }) => `<!DOCTYPE html>
 <html>
   <head><meta charset="utf-8" /><title>Planning Center</title></head>
@@ -55,7 +58,12 @@ const renderPopupResult = ({
                 "Planning Center connection failed. You can close this window.",
             ),
           )
-    }</p>
+    }</p>${
+      returnUrl
+        ? `
+    <p><a href="${escapeHtml(returnUrl)}">Back to TheOpenPresenter</a></p>`
+        : ""
+    }
     <script nonce="${nonce}">
       (function () {
         var message = ${JSON.stringify({
@@ -95,6 +103,29 @@ const renderPopupResult = ({
     </script>
   </body>
 </html>`;
+
+export const startPlanningCenterSignIn = async (
+  api: Api,
+  {
+    organizationId,
+    userId,
+    returnTo = null,
+  }: { organizationId: string; userId: string; returnTo?: string | null },
+) => {
+  const config = getPcoOAuthConfig();
+  if (!config)
+    throw new Error("Planning Center integration is not configured.");
+
+  const { codeVerifier, codeChallenge } = createPkcePair();
+  const state = createStateToken();
+  await savePendingAuth(api, state, {
+    codeVerifier,
+    organizationId,
+    userId,
+    returnTo: parseAppReturnTo(returnTo),
+  });
+  return buildAuthorizeUrl({ config, codeChallenge, state });
+};
 
 export const registerPlanningCenterRoutes = (api: Api) => {
   const appOrigin = (() => {
@@ -147,12 +178,9 @@ export const registerPlanningCenterRoutes = (api: Api) => {
       return;
     }
 
-    const { codeVerifier, codeChallenge } = createPkcePair();
-    const state = createStateToken();
-
+    let redirectTo: string;
     try {
-      await savePendingAuth(api, state, {
-        codeVerifier,
+      redirectTo = await startPlanningCenterSignIn(api, {
         organizationId,
         userId,
       });
@@ -162,7 +190,7 @@ export const registerPlanningCenterRoutes = (api: Api) => {
       return;
     }
 
-    res.redirect(buildAuthorizeUrl({ config, codeChallenge, state }));
+    res.redirect(redirectTo);
   };
 
   const callback: RequestHandler = async (rawReq, res) => {
@@ -177,6 +205,12 @@ export const registerPlanningCenterRoutes = (api: Api) => {
 
     const nonce = res.locals.nonce ?? "";
 
+    const code = typeof req.query.code === "string" ? req.query.code : null;
+    const state = typeof req.query.state === "string" ? req.query.state : null;
+
+    // Looked up first, so even an error can link back to the mobile app
+    const pending = state ? await consumePendingAuth(api, state) : null;
+
     const fail = (reason: string, err?: unknown) => {
       log.error({ err, reason }, `callback: FAILED - ${reason}`);
       res.status(400).send(
@@ -184,6 +218,7 @@ export const registerPlanningCenterRoutes = (api: Api) => {
           nonce,
           origin: appOrigin,
           payload: { ok: false, error: reason },
+          returnUrl: appReturnPageUrl(pending?.returnTo),
         }),
       );
     };
@@ -193,15 +228,11 @@ export const registerPlanningCenterRoutes = (api: Api) => {
       return;
     }
 
-    const code = typeof req.query.code === "string" ? req.query.code : null;
-    const state = typeof req.query.state === "string" ? req.query.state : null;
-
     if (!code || !state) {
       fail("The Planning Center connection expired. Please try again.");
       return;
     }
 
-    const pending = await consumePendingAuth(api, state);
     if (!pending) {
       log.warn(
         "callback: no pending auth for this state (expired or replayed)",
@@ -239,6 +270,12 @@ export const registerPlanningCenterRoutes = (api: Api) => {
         { organizationId: pending.organizationId, connectionId },
         "callback: connection saved, Planning Center is now connected",
       );
+
+      const returnPage = appReturnPageUrl(pending.returnTo);
+      if (returnPage) {
+        res.redirect(returnPage);
+        return;
+      }
 
       res.send(
         renderPopupResult({

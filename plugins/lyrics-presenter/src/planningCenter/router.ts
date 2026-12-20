@@ -12,6 +12,7 @@ import {
 } from "./api";
 import { PcoNoServicesAccessError } from "./client";
 import { getPcoOAuthConfig } from "./oauth";
+import { startPlanningCenterSignIn } from "./routes";
 import {
   assertConnectionInOrg,
   deleteConnection,
@@ -108,6 +109,19 @@ export const createPlanningCenterRouter = (t: TRPCObject, api: Api) => {
             connectedByName: c.connectedByName,
           })),
         };
+      }),
+
+    // The mobile app signs in in the system browser, which has no session
+    beginConnect: t.procedure
+      .input(z.object({ pluginId: z.string(), returnTo: z.string().max(512) }))
+      .mutation(async ({ input: { pluginId, returnTo }, ctx }) => {
+        const context = await requireOrgAccess(pluginId, ctx);
+        const url = await startPlanningCenterSignIn(api, {
+          organizationId: context.organizationId,
+          userId: ctx.userId!,
+          returnTo,
+        });
+        return { url };
       }),
 
     disconnect: t.procedure

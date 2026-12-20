@@ -17,9 +17,13 @@ import { renderMessagePage, renderPickPage, renderPopupResult } from "./pages";
 import {
   GOOGLE_PROVIDER,
   GooglePickResult,
-  MAX_PICK_FILE_IDS,
+  InvalidPickInputError,
   RemotePickInput,
-  RemotePickMode,
+  createPickIntent,
+  getPickStatus,
+  intentPath,
+  parsePickInput,
+  pickReturnUrl,
   toAccountOption,
 } from "./provider";
 import {
@@ -56,16 +60,8 @@ const SIGN_IN_EXPIRED =
 
 const rootUrl = () => (process.env.ROOT_URL ?? "").replace(/\/$/, "");
 
-const intentPath = (path: string, intentId: string) =>
-  `${rootUrl()}/plugin/${pluginName}/google/${path}?intent=${encodeURIComponent(intentId)}`;
-
 const queryString = (value: unknown) =>
   typeof value === "string" && value ? value : null;
-
-const PICK_MODES: RemotePickMode[] = ["pick", "connect", "once"];
-
-// Drive file ids: letters, digits, - and _. They end up in the picker page
-const DRIVE_ID = /^[\w-]{10,128}$/;
 
 /** "Import once": signed in for this pick only, nothing stored. */
 const isOnce = (intent: { input: unknown }) =>
@@ -266,6 +262,7 @@ export const registerGoogleSlidesRoutes = (
               switchAccountUrl: intentPath("authorize", intent.id),
               submitUrl: intentPath("pick", intent.id),
               fileIds: intent.input?.fileIds ?? null,
+              returnUrl: pickReturnUrl(intent.input),
             },
           }),
         );
@@ -457,6 +454,7 @@ export const registerGoogleSlidesRoutes = (
           switchAccountUrl: intentPath("authorize", intent.id),
           submitUrl: intentPath("pick", intent.id),
           fileIds: intent.input?.fileIds ?? null,
+          returnUrl: pickReturnUrl(intent.input),
         },
       }),
     );
@@ -505,42 +503,21 @@ export const registerGoogleSlidesRoutes = (
       res.sendStatus(405);
       return;
     }
-    const {
-      mode = "pick",
-      connectionId = null,
-      fileIds = null,
-    } = (req.body ?? {}) as Partial<RemotePickInput>;
-    if (!PICK_MODES.includes(mode)) {
-      res.status(400).json({ error: "Unknown pick mode." });
+    let input: RemotePickInput;
+    try {
+      input = parsePickInput(req.body);
+    } catch (err) {
+      if (!(err instanceof InvalidPickInputError)) throw err;
+      res.status(400).json({ error: err.message });
       return;
     }
-    if (
-      fileIds !== null &&
-      (!Array.isArray(fileIds) ||
-        fileIds.length === 0 ||
-        fileIds.length > MAX_PICK_FILE_IDS ||
-        !fileIds.every((id) => typeof id === "string" && DRIVE_ID.test(id)))
-    ) {
-      res.status(400).json({ error: "Invalid files to pick." });
-      return;
-    }
-    const input: RemotePickInput = {
-      mode,
-      connectionId: typeof connectionId === "string" ? connectionId : null,
-      fileIds,
-    };
-    const intentId = await integrations.createIntent({
-      provider: GOOGLE_PROVIDER,
-      kind: "pick",
-      organizationId,
-      userId,
-      input,
-    });
-    // Signing in first goes straight to Google; the picker follows
-    res.json({
-      intentId,
-      url: intentPath(mode === "pick" ? "pick" : "authorize", intentId),
-    });
+    res.json(
+      await createPickIntent(serverPluginApi, {
+        organizationId,
+        userId,
+        input,
+      }),
+    );
   });
 
   const remoteDisconnect = remote(
@@ -570,23 +547,16 @@ export const registerGoogleSlidesRoutes = (
   );
 
   const remoteIntent = remote(async ({ userId, organizationId }, req, res) => {
-    const intent = await integrations.getIntent<unknown, GooglePickResult>(
-      queryString(req.query.id) ?? "",
-      GOOGLE_PROVIDER,
-    );
-    if (
-      !intent ||
-      intent.userId !== userId ||
-      intent.organizationId !== organizationId
-    ) {
+    const status = await getPickStatus(serverPluginApi, {
+      organizationId,
+      userId,
+      intentId: queryString(req.query.id) ?? "",
+    });
+    if (!status) {
       res.status(404).json({ error: SIGN_IN_EXPIRED });
       return;
     }
-    res.json({
-      status: intent.status,
-      result: intent.result,
-      error: intent.error,
-    });
+    res.json(status);
   });
 
   const remoteToken = remote(async ({ userId, organizationId }, req, res) => {

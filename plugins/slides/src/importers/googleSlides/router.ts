@@ -13,10 +13,13 @@ import { getGoogleAppId, getGoogleClientId } from "./oauth";
 import {
   MAX_PICK_FILE_IDS,
   beginRemotePick,
+  createPickIntent,
   disconnectRemote,
   getGoogleAccessToken,
+  getPickStatus,
   getRemoteAccounts,
   getRemotePickStatus,
+  parsePickInput,
   resolveGoogleMode,
   toAccountOption,
 } from "./provider";
@@ -150,7 +153,7 @@ export const createGoogleSlidesRouter = (
         await deleteConnection(serverPluginApi, connection.id);
       }),
 
-    /** Remote mode: starts a pick on the cloud. Open `url` externally. */
+    /** For Studio and the mobile app. Open `url` externally. */
     googleSlidesBeginPick: t.procedure
       .input(
         z.object({
@@ -158,25 +161,59 @@ export const createGoogleSlidesRouter = (
           mode: z.enum(["pick", "connect", "once"]),
           connectionId: z.string().optional(),
           fileIds: z.array(z.string()).min(1).max(MAX_PICK_FILE_IDS).optional(),
+          returnTo: z.string().max(512).optional(),
         }),
       )
       .mutation(
-        async ({ input: { pluginId, mode, connectionId, fileIds }, ctx }) => {
-          const { organizationId } = await requireMember(pluginId, ctx);
-          return beginRemotePick(serverPluginApi, organizationId, {
+        async ({
+          input: { pluginId, mode, connectionId, fileIds, returnTo },
+          ctx,
+        }) => {
+          const { organizationId, userId } = await requireMember(pluginId, ctx);
+          const input = parsePickInput({
             mode,
             connectionId: connectionId ?? null,
             fileIds: fileIds ?? null,
+            returnTo: returnTo ?? null,
           });
+
+          const resolved = await resolveGoogleMode(
+            serverPluginApi,
+            organizationId,
+          );
+          if (resolved.mode === "local") {
+            return createPickIntent(serverPluginApi, {
+              organizationId,
+              userId,
+              input,
+            });
+          }
+          return beginRemotePick(serverPluginApi, organizationId, input);
         },
       ),
 
-    /** Remote mode: polled until the pick is done or failed. */
     googleSlidesPickStatus: t.procedure
       .input(z.object({ pluginId: z.string(), intentId: z.string() }))
       .query(async ({ input: { pluginId, intentId }, ctx }) => {
-        const { organizationId } = await requireMember(pluginId, ctx);
-        return getRemotePickStatus(serverPluginApi, organizationId, intentId);
+        const { organizationId, userId } = await requireMember(pluginId, ctx);
+        const resolved = await resolveGoogleMode(
+          serverPluginApi,
+          organizationId,
+        );
+        if (resolved.mode !== "local") {
+          return getRemotePickStatus(serverPluginApi, organizationId, intentId);
+        }
+        const status = await getPickStatus(serverPluginApi, {
+          organizationId,
+          userId,
+          intentId,
+        });
+        if (!status) {
+          throw new Error(
+            "This link has expired. Start again from TheOpenPresenter.",
+          );
+        }
+        return status;
       }),
 
     /**
