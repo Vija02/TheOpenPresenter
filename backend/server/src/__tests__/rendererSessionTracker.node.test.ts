@@ -29,6 +29,7 @@ const rendererParams = (
   isPreview: false,
   rendererId: "1",
   instanceId: "instance-a",
+  screenId: null,
   ...overrides,
 });
 
@@ -209,7 +210,22 @@ describe("rendererSessionTracker", () => {
         rendererId: "2",
         isPreview: true,
         instanceId: "abc",
+        screenId: null,
       });
+    });
+
+    it("keeps only a well-formed screen id", () => {
+      const id = "0b5b6f53-8d7e-4c1e-9a43-3f1c2d4e5a6b";
+      expect(
+        tracker.parseRendererSessionParams(
+          new URLSearchParams(`client=renderer&screenId=${id}`),
+        ).screenId,
+      ).toBe(id);
+      expect(
+        tracker.parseRendererSessionParams(
+          new URLSearchParams("client=renderer&screenId=nope"),
+        ).screenId,
+      ).toBeNull();
     });
 
     it("treats a stringified undefined instance id as absent", () => {

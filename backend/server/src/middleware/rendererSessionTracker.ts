@@ -15,6 +15,7 @@ export type RendererSessionParams = {
   rendererId: string;
   /** Stable per-provider id */
   instanceId: string | null;
+  screenId: string | null;
 };
 
 type OpenSession = {
@@ -53,11 +54,15 @@ const offlineSeconds = (open: OpenSession) =>
 const sessionKey = (instanceKey: string, projectId: string) =>
   `${instanceKey}:${projectId}`;
 
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const parseRendererSessionParams = (
   searchParams: URLSearchParams,
 ): RendererSessionParams => {
   const client = searchParams.get("client");
   const instanceId = searchParams.get("instanceId");
+  const screenId = searchParams.get("screenId");
 
   return {
     client:
@@ -70,6 +75,7 @@ export const parseRendererSessionParams = (
       instanceId && instanceId !== "undefined" && instanceId !== "null"
         ? instanceId
         : null,
+    screenId: screenId && UUID_RE.test(screenId) ? screenId : null,
   };
 };
 
@@ -79,7 +85,8 @@ const INSERT_SESSION_SQL = `
   select
     p.organization_id,
     p.id,
-    $2::uuid,
+    (select s.id from app_public.screens s
+      where s.id = $2::uuid and s.organization_id = p.organization_id),
     (select s.user_id from app_private.sessions s where s.uuid = $3::uuid),
     $4::text,
     $5::boolean
@@ -152,7 +159,7 @@ export const startRendererSession = async ({
       rows: [row],
     } = await rootPgPool.query(INSERT_SESSION_SQL, [
       projectId,
-      screenId,
+      screenId ?? params.screenId,
       sessionId,
       params.rendererId,
       params.isPreview,
