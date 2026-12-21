@@ -1,7 +1,8 @@
-import { getTasks, run, Runner, TaskList } from "graphile-worker";
+import { Runner, TaskList, getTasks, run } from "graphile-worker";
 import path from "node:path";
 
 import preset from "./graphile.config";
+import { poolSizes } from "./metrics";
 import { concurrencyOf, isSlowTask } from "./pools";
 
 const pick = (tasks: TaskList, slow: boolean) =>
@@ -16,6 +17,7 @@ const main = async () => {
   );
   const fast = concurrencyOf(process.env.WORKER_CONCURRENCY);
   const slow = concurrencyOf(process.env.SLOW_WORKER_CONCURRENCY);
+  poolSizes.set("fast", fast).set("slow", slow);
   const runners: Runner[] = [];
   const stop = () =>
     Promise.allSettled(runners.map((runner) => runner.stop())).then(release);
