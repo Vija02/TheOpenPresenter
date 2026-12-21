@@ -15,9 +15,10 @@ import { useMediaUpload } from "./useMediaUpload";
 
 type LandingProps = {
   onCustomSlideEdit: (target: EditorTarget) => void;
+  onUploadingChange: (isUploading: boolean) => void;
 };
 
-const Landing = ({ onCustomSlideEdit }: LandingProps) => {
+const Landing = ({ onCustomSlideEdit, onUploadingChange }: LandingProps) => {
   const pluginApi = usePluginAPI();
   const pluginContext = pluginApi.pluginContext;
   const isPublicAccess = pluginApi.isPublicAccess;
@@ -59,6 +60,7 @@ const Landing = ({ onCustomSlideEdit }: LandingProps) => {
             multiple={true}
             className="w-full"
             beforeUpload={beforeUpload}
+            onUploadingChange={onUploadingChange}
           >
             <SlideDropArea title="Upload your slides" />
           </Dropzone>
