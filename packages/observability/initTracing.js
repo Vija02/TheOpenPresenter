@@ -1,20 +1,29 @@
-const { BatchLogRecordProcessor } = require("@opentelemetry/sdk-logs");
-const { Resource } = require("@opentelemetry/resources");
-const { ATTR_SERVICE_NAME } = require("@opentelemetry/semantic-conventions");
-const {
-  ATTR_DEPLOYMENT_ENVIRONMENT_NAME,
-} = require("@opentelemetry/semantic-conventions/incubating");
-const opentelemetry = require("@opentelemetry/sdk-node");
-const {
-  getNodeAutoInstrumentations,
-} = require("@opentelemetry/auto-instrumentations-node");
-const { diag, DiagConsoleLogger, DiagLogLevel } = require("@opentelemetry/api");
-const {
-  OTLPTraceExporter,
-} = require("@opentelemetry/exporter-trace-otlp-proto");
-const { OTLPLogExporter } = require("@opentelemetry/exporter-logs-otlp-proto");
+const { isMainThread } = require("node:worker_threads");
 
-if (process.env.OTLP_HOST) {
+// Worker threads get this preload too
+if (isMainThread && process.env.OTLP_HOST) {
+  const { BatchLogRecordProcessor } = require("@opentelemetry/sdk-logs");
+  const { Resource } = require("@opentelemetry/resources");
+  const { ATTR_SERVICE_NAME } = require("@opentelemetry/semantic-conventions");
+  const {
+    ATTR_DEPLOYMENT_ENVIRONMENT_NAME,
+  } = require("@opentelemetry/semantic-conventions/incubating");
+  const opentelemetry = require("@opentelemetry/sdk-node");
+  const {
+    getNodeAutoInstrumentations,
+  } = require("@opentelemetry/auto-instrumentations-node");
+  const {
+    diag,
+    DiagConsoleLogger,
+    DiagLogLevel,
+  } = require("@opentelemetry/api");
+  const {
+    OTLPTraceExporter,
+  } = require("@opentelemetry/exporter-trace-otlp-proto");
+  const {
+    OTLPLogExporter,
+  } = require("@opentelemetry/exporter-logs-otlp-proto");
+
   try {
     diag.setLogger(new DiagConsoleLogger(), DiagLogLevel.ERROR);
     const resource = new Resource({
@@ -42,6 +51,6 @@ if (process.env.OTLP_HOST) {
   } catch (e) {
     console.error("Failed to setup observability");
   }
-} else {
+} else if (isMainThread) {
   console.log("The 'OTLP_HOST' env was not set, skipping observability");
 }
