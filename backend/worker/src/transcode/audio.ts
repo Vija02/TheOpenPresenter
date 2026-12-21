@@ -1,6 +1,8 @@
 import { execFile } from "child_process";
 import ffmpegPath from "ffmpeg-static";
 
+import { lowPriority } from "../lowPriority";
+
 /** Streaming services' level, so library music sits alongside YouTube tracks */
 const LOUDNESS_TARGET = { I: -14, TP: -1, LRA: 11 };
 
@@ -24,13 +26,14 @@ export interface LoudnessMeasurement {
 
 const runFfmpeg = (args: string[]) =>
   new Promise<string>((resolve) => {
-    execFile(
+    const child = execFile(
       ffmpegPath!,
       args,
       { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
       // Probing exits with an error since there's no output, so stderr is all we need
       (_err, _stdout, stderr) => resolve(stderr),
     );
+    lowPriority(child);
   });
 
 /** Reads `ffmpeg -i` output */

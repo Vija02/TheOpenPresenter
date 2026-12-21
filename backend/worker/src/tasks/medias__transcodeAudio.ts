@@ -11,6 +11,7 @@ import fs, { createReadStream } from "node:fs";
 import path from "path";
 import { typeidUnboxed } from "typeid-js";
 
+import { lowPriorityOnStart } from "../lowPriority";
 import {
   TranscodeStatus,
   downloadSourceFile,
@@ -187,6 +188,7 @@ const task: Task = async (inPayload, { withPgClient }) => {
             "-movflags +faststart",
           ])
           .output(playbackPath)
+          .on("start", () => lowPriorityOnStart(command))
           .on("progress", (progress) => {
             const percent = progress.percent ?? 0;
             setProgress(

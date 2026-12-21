@@ -10,6 +10,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
 import { queuePeaks } from "../capture/peaks";
+import { lowPriority } from "../lowPriority";
 
 interface Payload {
   trackId: string;
@@ -31,7 +32,7 @@ const extensionOf = (mimeType: string): Extension =>
 /** Recorder output has no duration or seek index until it's remuxed */
 const remux = (input: string, output: string, extension: Extension) =>
   new Promise<void>((resolve, reject) => {
-    execFile(
+    const child = execFile(
       ffmpegPath!,
       [
         "-y",
@@ -55,6 +56,7 @@ const remux = (input: string, output: string, extension: Extension) =>
         resolve();
       },
     );
+    lowPriority(child);
   });
 
 /** Eg. `01 Vocals` or `17+18` */

@@ -7,6 +7,7 @@ import fs, { createReadStream } from "node:fs";
 import path from "path";
 import { typeidUnboxed } from "typeid-js";
 
+import { lowPriorityOnStart } from "../lowPriority";
 import {
   downloadMediaFile,
   getMediaInfo,
@@ -184,6 +185,9 @@ const task: Task = async (inPayload, { withPgClient }) => {
           `-level:v 4.0`,
         ])
         .output(transcodedFilePath)
+        .on("start", function (this: ffmpeg.FfmpegCommand) {
+          lowPriorityOnStart(this);
+        })
         .on("progress", (progress) => {
           const ffmpegPercent = progress.percent ?? 0;
           const overallProgress = (ffmpegPercent / 100) * 80;
