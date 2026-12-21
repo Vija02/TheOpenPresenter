@@ -161,7 +161,11 @@ function RendererRoot({
     >
       <ErrorProvider>
         <AudioCheckProvider>
-          <PluginDataProvider type="renderer" rendererId={rendererId}>
+          <PluginDataProvider
+            type="renderer"
+            rendererId={rendererId}
+            screenId={screenId}
+          >
             <AwarenessProvider>
               <AppInner virtualScreen={{ id: screenId, name: screenName }} />
             </AwarenessProvider>

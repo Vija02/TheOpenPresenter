@@ -157,11 +157,12 @@ type HocuspocusClientInfo = {
   isPreview: boolean;
   /** Identifies this client across reconnects */
   instanceId: string;
+  screenId?: string | null;
 };
 
 const initializeHocuspocusProvider = (
   projectId: string,
-  { type, rendererId, isPreview, instanceId }: HocuspocusClientInfo,
+  { type, rendererId, isPreview, instanceId, screenId }: HocuspocusClientInfo,
 ) => {
   return new Promise<HocuspocusProvider>((resolve, reject) => {
     let provider: HocuspocusProvider | null = null;
@@ -195,6 +196,9 @@ const initializeHocuspocusProvider = (
     wsUrl.searchParams.set("instanceId", instanceId);
     if (isPreview) {
       wsUrl.searchParams.set("preview", "1");
+    }
+    if (screenId) {
+      wsUrl.searchParams.set("screenId", screenId);
     }
 
     provider = new HocuspocusProvider({
@@ -241,11 +245,13 @@ export const PluginDataProvider = ({
   type,
   rendererId = "1",
   isPreview = false,
+  screenId = null,
 }: {
   children: React.ReactNode;
   type: "remote" | "renderer";
   rendererId?: string;
   isPreview?: boolean;
+  screenId?: string | null;
 }) => {
   const projectId = usePluginMetaData().projectId;
   const [currentUserId] = useState(v4());
@@ -265,6 +271,7 @@ export const PluginDataProvider = ({
         rendererId,
         isPreview,
         instanceId: currentUserId,
+        screenId,
       }),
     retry: (failureCount, err) =>
       failureCount < 3 &&
