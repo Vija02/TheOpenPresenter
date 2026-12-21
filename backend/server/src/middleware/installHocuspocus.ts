@@ -203,6 +203,7 @@ export default async function installHocuspocus(app: Express) {
         projectId: data.documentName,
         screenId: data.context.screen_id ?? null,
         sessionId: data.context.session_id ?? null,
+        userAgent: data.requestHeaders.get("user-agent"),
         params: parseRendererSessionParams(data.requestParameters),
       });
     },

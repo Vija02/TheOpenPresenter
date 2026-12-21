@@ -1,9 +1,11 @@
 import { Ionicons } from "@expo/vector-icons"
+import Constants from "expo-constants"
 import { router } from "expo-router"
 import { useCallback, useEffect, useRef, useState } from "react"
 import {
 	BackHandler,
 	Dimensions,
+	Platform,
 	Pressable,
 	StyleSheet,
 	Text,
@@ -17,6 +19,8 @@ import { fetchScreenCode } from "../utils/fetchScreenCode"
 import { logout } from "../utils/logout"
 import { getRootUrl } from "../utils/rootUrl"
 import { getScreen } from "../utils/screen"
+
+const USER_AGENT = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/77.0.3865.90 Safari/537.36 TheOpenPresenterTV/${Constants.expoConfig?.version ?? "1"} (${Platform.OS})`
 
 type Variant = "primary" | "warning" | "danger"
 
@@ -108,7 +112,7 @@ export default function Screen() {
 				mediaPlaybackRequiresUserAction={false}
 				webviewDebuggingEnabled
 				sharedCookiesEnabled
-				userAgent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/77.0.3865.90 Safari/537.36"
+				userAgent={USER_AGENT}
 				mixedContentMode="always"
 				androidLayerType="hardware"
 				domStorageEnabled={true}
