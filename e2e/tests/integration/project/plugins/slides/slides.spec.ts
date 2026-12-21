@@ -73,6 +73,44 @@ test.describe("Slides Plugin", () => {
     await expect(presentedPage).toHaveScreenshot();
   });
 
+  test("keeps uploading when switching to another scene", async ({
+    page,
+    projectPage,
+    loginAndGoToProject,
+    uppyUploadFile,
+  }) => {
+    await loginAndGoToProject();
+    await projectPage.createPlugin("Slides");
+    await expect(page.getByRole("heading")).toContainText("Upload your slides");
+    const slidesUrl = page.url();
+
+    // Hold the upload until we've left the scene
+    let release = () => {};
+    const released = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/media/upload/tus**", async (route) => {
+      await released;
+      await route.continue();
+    });
+
+    await uppyUploadFile("./dummyFiles/dummySlide.pdf");
+    await expect(page.getByText(/^Uploading\.\.\./)).toBeVisible();
+
+    await projectPage.createPlugin("Timer");
+    await expect(page).not.toHaveURL(slidesUrl);
+    await expect(page).not.toHaveURL(/\/new/);
+
+    const imported = page.waitForRequest((req) =>
+      req.url().includes("slides.selectPdf"),
+    );
+    release();
+    await imported;
+
+    await page.goBack();
+    await page.goBack();
+    await expect(page).toHaveURL(slidesUrl);
+    await expect(page.getByText("Slide 2", { exact: true })).toBeVisible();
+  });
+
   test("can upload image and it is shown", async ({
     page,
     projectPage,

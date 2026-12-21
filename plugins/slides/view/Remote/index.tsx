@@ -34,10 +34,10 @@ import Landing from "./Landing";
 import { useLinkedFileSync } from "./LinkedFiles/useLinkedFileSync";
 import PresenterView from "./PresenterView";
 import SettingsModal from "./SettingsModal";
+import { SlideImageLoading } from "./SlideImageLoading";
 import { StepBadge, StepControls } from "./SlideSteps";
 import { UploadLinksDialog } from "./UploadLinks/UploadLinksDialog";
 import "./index.css";
-import { SlideImageLoading } from "./SlideImageLoading";
 import { useSlideMediaPicker } from "./integrations";
 
 export type EditorTarget = { importId: string; slideIndex: number };
@@ -45,11 +45,28 @@ export type EditorTarget = { importId: string; slideIndex: number };
 const Remote = () => {
   const pluginApi = usePluginAPI();
   const inView = pluginApi.remote.usePluginInView();
+  const [isUploading, setIsUploading] = useState(false);
+
   useLinkedFileSync();
-  return inView ? <SlidesRemote /> : null;
+
+  // Stays mounted (hidden) while uploading so switching scenes doesn't lose it
+  return inView || isUploading ? (
+    <SlidesRemote
+      isUploading={isUploading}
+      onUploadingChange={setIsUploading}
+    />
+  ) : null;
 };
 
-const SlidesRemote = () => {
+type SlidesRemoteProps = {
+  isUploading: boolean;
+  onUploadingChange: (isUploading: boolean) => void;
+};
+
+const SlidesRemote = ({
+  isUploading,
+  onUploadingChange,
+}: SlidesRemoteProps) => {
   const pluginApi = usePluginAPI();
 
   const sceneId = pluginApi.pluginContext.sceneId;
@@ -67,7 +84,7 @@ const SlidesRemote = () => {
   const [isUploadLinksOpen, setIsUploadLinksOpen] = useState(false);
   const [isSpeakerViewOpen, setIsSpeakerViewOpen] = useState(false);
 
-  const showLanding = !hasSlides && !isAnyImportFetching;
+  const showLanding = isUploading || (!hasSlides && !isAnyImportFetching);
   const gridRef = useRef<HTMLDivElement>(null);
 
   const scrollUntilRef = useRef(0);
@@ -79,7 +96,10 @@ const SlidesRemote = () => {
   return (
     <>
       {showLanding ? (
-        <Landing onCustomSlideEdit={setEditorTarget} />
+        <Landing
+          onCustomSlideEdit={setEditorTarget}
+          onUploadingChange={onUploadingChange}
+        />
       ) : (
         <PluginScaffold
           title="Slides"
@@ -469,7 +489,8 @@ const RemoteHandler = ({
             {() => (
               <div className="relative h-full w-full">
                 <Skeleton className="h-full w-full" />
-                <div className={`absolute inset-0 flex flex-col items-center justify-center gap-2 ${isUnknownCount ? "text-secondary" : "text-tertiary"}`}
+                <div
+                  className={`absolute inset-0 flex flex-col items-center justify-center gap-2 ${isUnknownCount ? "text-secondary" : "text-tertiary"}`}
                 >
                   {isUnknownCount && <LoadingInline className="size-6" />}
                   <span className="text-sm font-medium">
