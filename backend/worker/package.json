@@ -8,13 +8,13 @@
     }
   },
   "scripts": {
-    "gw": "cd dist && OTEL_SERVICE_NAME=\"${OTEL_SERVICE_NAME:-theopenpresenter-worker}\" NODE_OPTIONS=\"${NODE_OPTIONS:-} -r @repo/config/env -r @repo/observability/initTracing\" graphile-worker --crontab ../crontab ${WORKER_CONCURRENCY:+--jobs $WORKER_CONCURRENCY}",
+    "gw": "cd dist && OTEL_SERVICE_NAME=\"${OTEL_SERVICE_NAME:-theopenpresenter-worker}\" NODE_OPTIONS=\"${NODE_OPTIONS:-} -r @repo/config/env -r @repo/observability/initTracing\" node index.js",
     "dev": "concurrently --kill-others --names \"TS Watch,Worker\" --prefix \"({name})\" --prefix-colors \"orangeBright.bold,blueBright.bold\" \"yarn build:watch\" \"yarn run:watch\"",
     "build": "pkgroll --export-condition=node --conditions=node",
     "build:watch": "pkgroll --export-condition=node --conditions=node --watch",
     "run:watch": "nodemon --signal SIGINT --watch './dist/**/*.js' --watch './crontab' -x \"yarn gw\"",
     "start": "yarn gw",
-    "install-db-schema": "mkdirp dist && yarn gw --schema-only"
+    "install-db-schema": "mkdirp dist && cd dist && NODE_OPTIONS=\"${NODE_OPTIONS:-} -r @repo/config/env\" graphile-worker --schema-only"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.0",

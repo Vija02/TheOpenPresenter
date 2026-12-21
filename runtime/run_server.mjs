@@ -17,6 +17,9 @@ const PORT = Number(process.env.TOP_PG_PORT ?? 7949);
 const WORKER_JOBS =
   Number(process.env.TOP_WORKER_JOBS) ||
   Math.min(8, Math.max(2, Math.floor(os.availableParallelism() / 2)));
+const SLOW_WORKER_JOBS =
+  Number(process.env.TOP_SLOW_WORKER_JOBS) ||
+  Math.max(1, Math.floor(WORKER_JOBS / 2));
 
 const childProcesses = new Set();
 
@@ -158,13 +161,10 @@ const installShutdownHandlers = (pg) => {
 };
 
 async function main() {
-  const { EmbeddedPostgresManager, getAppDataPaths, getGraphilePaths } =
+  const { EmbeddedPostgresManager, getAppDataPaths } =
     await import("./theopenpresenter/packages/embedded-postgres/dist/index.js");
 
   const { uploadsPath, envPath } = getAppDataPaths(appDataFolderName);
-  const { graphileWorkerJsPath } = getGraphilePaths(
-    path.resolve(import.meta.dirname, "./theopenpresenter"),
-  );
 
   const pg = new EmbeddedPostgresManager({
     appDataFolderName,
@@ -281,20 +281,18 @@ async function main() {
     [
       "-r",
       "@repo/config/extra",
-      graphileWorkerJsPath,
-      "--crontab",
-      "../crontab",
-      "--jobs",
-      String(WORKER_JOBS),
-      "--max-pool-size",
-      String(Math.max(10, WORKER_JOBS * 2)),
+      "index.js",
     ],
     {
       cwd: path.resolve(
         import.meta.dirname,
         "theopenpresenter/backend/worker/dist",
       ),
-      env: finalEnv,
+      env: {
+        ...finalEnv,
+        WORKER_CONCURRENCY: String(WORKER_JOBS),
+        SLOW_WORKER_CONCURRENCY: String(SLOW_WORKER_JOBS),
+      },
     },
   );
 

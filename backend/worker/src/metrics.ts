@@ -30,11 +30,7 @@ const QUEUE_SQL = (schema: string) => `
   where run_at <= now() and attempts < max_attempts
   group by task_identifier`;
 
-const setupMeter = (
-  connectionString: string | undefined,
-  schema: string,
-  concurrency: number,
-) => {
+const setupMeter = (connectionString: string | undefined, schema: string) => {
   const provider = new MeterProvider({
     resource: new Resource({
       [ATTR_SERVICE_NAME]:
@@ -113,6 +109,9 @@ const setupMeter = (
   };
 };
 
+let meter: ReturnType<typeof setupMeter> | undefined;
+let concurrency = 0;
+
 export const MetricsPlugin: GraphileConfig.Plugin = {
   name: "TOPWorkerMetricsPlugin",
   version: "0.0.0",
@@ -120,11 +119,12 @@ export const MetricsPlugin: GraphileConfig.Plugin = {
     hooks: {
       init(ctx) {
         if (!process.env.OTLP_HOST) return;
-        const { wait, duration } = setupMeter(
+        meter ??= setupMeter(
           ctx.resolvedPreset.worker.connectionString,
           ctx.escapedWorkerSchema,
-          ctx.resolvedPreset.worker.concurrentJobs ?? 1,
         );
+        concurrency += ctx.resolvedPreset.worker.concurrentJobs ?? 1;
+        const { wait, duration } = meter;
         const startedAt = new Map<string, number>();
 
         ctx.events.on("job:start", ({ job }) => {
