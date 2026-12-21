@@ -13,6 +13,8 @@ import "graphile-worker";
 import os from "node:os";
 import pg from "pg";
 
+import { isSlowTask } from "./pools";
+
 const WAIT_BUCKETS = [
   0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200,
 ];
@@ -67,7 +69,9 @@ const setupMeter = (connectionString: string | undefined, schema: string) => {
     .createObservableGauge("worker.concurrency", {
       description: "How many jobs this worker runs at once",
     })
-    .addCallback((result) => result.observe(concurrency));
+    .addCallback((result) => {
+      for (const [pool, size] of poolSizes) result.observe(size, { pool });
+    });
 
   const seenTasks = new Set<string>();
   meter.addBatchObservableCallback(
@@ -83,7 +87,7 @@ const setupMeter = (connectionString: string | undefined, schema: string) => {
         for (const task of byTask.keys()) seenTasks.add(task);
         for (const task of seenTasks) {
           const row = byTask.get(task);
-          const attrs = { task_identifier: task };
+          const attrs = { task_identifier: task, pool: poolOf(task) };
           result.observe(waiting, row?.waiting ?? 0, attrs);
           result.observe(running, row?.running ?? 0, attrs);
           result.observe(oldestWait, row?.oldest_wait ?? 0, attrs);
@@ -109,8 +113,12 @@ const setupMeter = (connectionString: string | undefined, schema: string) => {
   };
 };
 
+const poolOf = (task: string) => (isSlowTask(task) ? "slow" : "fast");
+
+/** Slots per pool, set by the entry point that starts them */
+export const poolSizes = new Map<string, number>();
+
 let meter: ReturnType<typeof setupMeter> | undefined;
-let concurrency = 0;
 
 export const MetricsPlugin: GraphileConfig.Plugin = {
   name: "TOPWorkerMetricsPlugin",
@@ -123,7 +131,6 @@ export const MetricsPlugin: GraphileConfig.Plugin = {
           ctx.resolvedPreset.worker.connectionString,
           ctx.escapedWorkerSchema,
         );
-        concurrency += ctx.resolvedPreset.worker.concurrentJobs ?? 1;
         const { wait, duration } = meter;
         const startedAt = new Map<string, number>();
 
@@ -132,7 +139,10 @@ export const MetricsPlugin: GraphileConfig.Plugin = {
           startedAt.set(job.id, now);
           // From when it was due, not when it was added
           const waited = Math.max(0, now - new Date(job.run_at).getTime());
-          wait.record(waited / 1000, { task_identifier: job.task_identifier });
+          wait.record(waited / 1000, {
+            task_identifier: job.task_identifier,
+            pool: poolOf(job.task_identifier),
+          });
         });
         ctx.events.on("job:complete", ({ job, error }) => {
           const start = startedAt.get(job.id);
@@ -140,6 +150,7 @@ export const MetricsPlugin: GraphileConfig.Plugin = {
           if (start === undefined) return;
           duration.record((Date.now() - start) / 1000, {
             task_identifier: job.task_identifier,
+            pool: poolOf(job.task_identifier),
             outcome: error ? "error" : "success",
           });
         });
