@@ -1,6 +1,6 @@
 import { RecordingCamerasQuery, useRecordingCamerasQuery } from "@repo/graphql";
 import { mediaDataPath } from "@repo/lib";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 
 type Track = NonNullable<
   RecordingCamerasQuery["captureTake"]
@@ -38,7 +38,17 @@ export type AudioDevice = {
 
 type Version = Track["captureTrackVersionsByTrackId"]["nodes"][number];
 
-const toPart = (track: Track, version: Version): Part => {
+let opusPlays: boolean | undefined;
+/** Opus in WebM, which older Safari can't play */
+const playsOpus = () =>
+  (opusPlays ??=
+    typeof document !== "undefined" &&
+    document.createElement("audio").canPlayType('audio/webm; codecs="opus"') !==
+      "");
+
+type Choose = { opus: boolean; kept?: Map<string, string> };
+
+const toPart = (track: Track, version: Version, choose: Choose): Part => {
   const start = new Date(track.startedAt).getTime();
   const ended = track.endedAt ? new Date(track.endedAt).getTime() : null;
   const end = track.durationMs
@@ -55,7 +65,7 @@ const toPart = (track: Track, version: Version): Part => {
   return {
     start,
     end,
-    url: mediaDataPath(version.media!.mediaName),
+    url: urlOf(version, choose),
     peaksUrl: version.peaksMedia
       ? mediaDataPath(version.peaksMedia.mediaName)
       : undefined,
@@ -67,8 +77,16 @@ const toPart = (track: Track, version: Version): Part => {
   };
 };
 
+const urlOf = (version: Version, { opus, kept }: Choose) => {
+  const media = opus && version.opusMedia ? version.opusMedia : version.media!;
+  // Switching a playing channel's file would interrupt it
+  const url = kept?.get(version.id) ?? mediaDataPath(media.mediaName);
+  kept?.set(version.id, url);
+  return url;
+};
+
 /** Adds the track's file, if it has one, to the camera or channel it's part of */
-const add = (into: Camera, track: Track) => {
+const add = (into: Camera, track: Track, choose: Choose) => {
   // Stopped before recording anything: there's nothing to wait for
   if (track.pieceCount === 0) return;
   const versions = track.captureTrackVersionsByTrackId.nodes;
@@ -76,7 +94,7 @@ const add = (into: Camera, track: Track) => {
     versions.find((v) => v.isComplete) ??
     [...versions].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
   if (!version?.isComplete) into.waiting = true;
-  if (version?.media) into.parts.push(toPart(track, version));
+  if (version?.media) into.parts.push(toPart(track, version, choose));
 };
 
 const finish = <T extends { label: string; parts: Part[] }>(items: T[]) => {
@@ -94,7 +112,10 @@ const finish = <T extends { label: string; parts: Part[] }>(items: T[]) => {
 const channelKey = (channels: (number | null)[] | null | undefined) =>
   (channels ?? []).join("+");
 
-export const toInputs = (tracks: Track[]) => {
+export const toInputs = (
+  tracks: Track[],
+  choose: Choose = { opus: playsOpus() },
+) => {
   const cameras = new Map<string, Camera>();
   const devices = new Map<string, AudioDevice>();
   const channels = new Map<string, AudioTrack>();
@@ -119,7 +140,7 @@ export const toInputs = (tracks: Track[]) => {
         channels.set(id, channel);
         device.tracks.push(channel);
       }
-      add(channel, track);
+      add(channel, track, choose);
     } else {
       const camera = cameras.get(track.sourceId) ?? {
         id: track.sourceId,
@@ -128,7 +149,7 @@ export const toInputs = (tracks: Track[]) => {
         waiting: false,
       };
       cameras.set(track.sourceId, camera);
-      add(camera, track);
+      add(camera, track, choose);
     }
   }
   const firstChannel = (t: AudioTrack) =>
@@ -155,8 +176,13 @@ export const useRecordingInputs = (
   const [{ data }, refetch] = useRecordingCamerasQuery({
     variables: { id: recordingId },
   });
+  const kept = useRef(new Map<string, string>());
   const inputs = useMemo(
-    () => toInputs(data?.captureTake?.captureTracksByTakeId.nodes ?? []),
+    () =>
+      toInputs(data?.captureTake?.captureTracksByTakeId.nodes ?? [], {
+        opus: playsOpus(),
+        kept: kept.current,
+      }),
     [data],
   );
   const waiting =

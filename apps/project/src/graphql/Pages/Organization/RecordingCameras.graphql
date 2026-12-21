@@ -32,6 +32,10 @@ query RecordingCameras($id: UUID!) {
               id
               mediaName
             }
+            opusMedia {
+              id
+              mediaName
+            }
           }
         }
       }

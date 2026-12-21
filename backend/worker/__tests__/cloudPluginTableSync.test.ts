@@ -1271,8 +1271,8 @@ describe("cameras", () => {
     );
     expect(find(VERSIONS)).toMatchObject({
       conflict: "cloudWins",
-      // The waveform travels as a dependency of the recording's file
-      mediaColumns: ["media_id", "peaks_media_id"],
+      // The waveform and Opus copy travel as dependencies of the recording
+      mediaColumns: ["media_id", "opus_media_id", "peaks_media_id"],
     });
     // Takes and cameras before the tracks that point at them
     const order = tables.map((t) => t.table);

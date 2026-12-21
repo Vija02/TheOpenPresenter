@@ -21,7 +21,7 @@ const task: Task = async (inPayload, { withPgClient }) => {
       media_name: string;
       media_id: string;
       organization_id: string;
-      channels: number[];
+      channels: number[] | null;
       sample_rate: number | null;
       peaks_media_id: string | null;
     }>(
@@ -42,15 +42,16 @@ const task: Task = async (inPayload, { withPgClient }) => {
   const mediaHandler = new media[
     process.env.STORAGE_TYPE as "file" | "s3"
   ].mediaHandler(withPgClient);
-  const channels = Math.max(1, version.channels.length);
+  const channels = Math.max(1, (version.channels ?? []).length);
   const sampleRate = version.sample_rate ?? 48000;
 
+  const input = await mediaHandler.getReadable(version.media_name);
   const ffmpeg = spawn(
     ffmpegPath!,
     ["-nostats", "-loglevel", "error", "-i", "pipe:0"]
       .concat(["-f", "s16le", "-ac", String(channels)])
       .concat(["-ar", String(sampleRate), "pipe:1"]),
-    { stdio: ["pipe", "pipe", "pipe"] },
+    { stdio: ["pipe", "pipe", "pipe"], timeout: 30 * 60_000 },
   );
   lowPriority(ffmpeg);
   let stderr = "";
@@ -63,7 +64,6 @@ const task: Task = async (inPayload, { withPgClient }) => {
         : reject(new Error(`ffmpeg peaks failed: ${stderr}`)),
     );
   });
-  const input = await mediaHandler.getReadable(version.media_name);
   const feeding = pipeline(input as Readable, ffmpeg.stdin).catch((err) => {
     // ffmpeg exiting early closes its input; that error is reported below
     if (err.code !== "EPIPE") throw err;

@@ -102,7 +102,9 @@ const { default: sweep } = await import("../src/tasks/capture_tracks__sweep");
 const { default: peaksTask } = await import(
   "../src/tasks/capture_track_versions__peaks"
 );
+const { default: opusTask } = await import("../src/tasks/capture_tracks__opus");
 const { extractMetadata } = await import("../src/transcode/ffmpeg");
+const { queueOpus } = await import("../src/capture/opus");
 
 const ORG_PREFIX = "testcapturejoin";
 
@@ -270,7 +272,8 @@ afterEach(async () => {
   ]);
   await query(
     `select graphile_worker.remove_job(key) from graphile_worker.jobs
-      where key like 'capture_peaks:%'`,
+      where key like 'capture_peaks:%' or key like 'capture_opus:%'
+         or key like 'capture_join:%'`,
   );
 });
 
@@ -506,6 +509,79 @@ describe("capture_tracks__join", () => {
         [version.id],
       );
       expect(saved.parent_media_id).toBe(version.media_id);
+    });
+
+    const opusJob = async (trackId: string) =>
+      (
+        await query(
+          `select queue_name, priority, extract(epoch from run_at - now()) as wait
+             from graphile_worker.jobs where key = $1`,
+          [`capture_opus:${trackId}`],
+        )
+      )[0];
+
+    it("gets a smaller Opus copy to play, kept with the recording", async () => {
+      const { data } = recordFlac();
+      const trackId = await createAudioTrack([1]);
+      await addPieces(trackId, [data]);
+      await setProgress(trackId, { contiguous: 1, pieceCount: 1 });
+      await run(trackId);
+      const job = await opusJob(trackId);
+      expect(job.queue_name).toBe(`capture_opus:${trackId}`);
+      expect(Number(job.wait)).toBeLessThan(5);
+
+      await (opusTask as any)({ trackId }, { withPgClient });
+      const opus = stored.uploads.find((u) => u.extension === "webm")!;
+      expect(opus.data.length).toBeLessThan(data.length / 4);
+      const file = path.join(env.uploadsDir, "opus-check.webm");
+      fs.writeFileSync(file, opus.data);
+      // Mono, 3 bytes a sample
+      expect(pcm(file).length / 3 / 48000).toBeCloseTo(3, 2);
+      const [saved] = await query(
+        `select v.media_id, d.parent_media_id
+           from app_public.capture_track_versions v
+           join app_public.media_dependencies d on d.child_media_id = v.opus_media_id
+          where v.track_id = $1`,
+        [trackId],
+      );
+      expect(saved.parent_media_id).toBe(saved.media_id);
+    });
+
+    it("gets its own queue a track, behind other slow work", async () => {
+      const trackId = await createAudioTrack([1]);
+      await withPgClient((client: any) =>
+        capture.queueCaptureJoin(client, trackId),
+      );
+      await withPgClient((client: any) => queueOpus(client, trackId, 0));
+      const jobs = await query(
+        `select task_identifier, queue_name, priority from graphile_worker.jobs
+          where key = any($1)`,
+        [[`capture_join:${trackId}`, `capture_opus:${trackId}`]],
+      );
+      const byTask = Object.fromEntries(
+        jobs.map((j) => [j.task_identifier, j]),
+      );
+      expect(byTask.capture_tracks__opus.queue_name).toBe(
+        `capture_opus:${trackId}`,
+      );
+      expect(byTask.capture_tracks__opus.priority).toBeGreaterThan(
+        byTask.capture_tracks__join.priority,
+      );
+    });
+
+    it("encodes a track still recording only once it settles", async () => {
+      const { data } = recordFlac();
+      const pieces = split(data, 2);
+      const trackId = await createAudioTrack([1]);
+      await addPieces(trackId, [pieces[0]!]);
+      await setProgress(trackId, { contiguous: 1 });
+      await run(trackId);
+      expect(Number((await opusJob(trackId)).wait)).toBeGreaterThan(9 * 60);
+
+      await addPieces(trackId, [pieces[1]!], 1);
+      await setProgress(trackId, { contiguous: 2, pieceCount: 2 });
+      await run(trackId);
+      expect(Number((await opusJob(trackId)).wait)).toBeLessThan(5);
     });
 
     it("keeps what can be played of one that stopped partway", async () => {

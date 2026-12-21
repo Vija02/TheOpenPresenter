@@ -18,6 +18,7 @@ const track = ({
   versions = [{ complete: true, peaks: true }] as {
     complete: boolean;
     peaks?: boolean;
+    opus?: boolean;
     createdAt?: string;
   }[],
 } = {}) => {
@@ -42,13 +43,21 @@ const track = ({
         createdAt: v.createdAt ?? new Date().toISOString(),
         media: { id: "m", mediaName: `${id}-${i}.flac` },
         peaksMedia: v.peaks ? { id: "p", mediaName: `${id}-${i}.bin` } : null,
+        opusMedia: v.opus ? { id: "o", mediaName: `${id}-${i}.webm` } : null,
       })),
     },
   };
 };
 
-const inputs = (tracks: ReturnType<typeof track>[]) =>
-  toInputs(tracks as unknown as Parameters<typeof toInputs>[0]);
+const inputs = (
+  tracks: ReturnType<typeof track>[],
+  opus = false,
+  kept?: Map<string, string>,
+) =>
+  toInputs(tracks as unknown as Parameters<typeof toInputs>[0], {
+    opus,
+    kept,
+  });
 
 describe("toInputs", () => {
   it("groups audio by device, then channel or pair, in channel order", () => {
@@ -112,5 +121,37 @@ describe("toInputs", () => {
       [false, false],
       [false, true],
     ]);
+  });
+
+  it("plays the Opus copy where the browser can, else the FLAC", () => {
+    const tracks = [
+      track({ versions: [{ complete: true, opus: true }] }),
+      track({ channels: [2] }),
+    ];
+    const urls = (opus: boolean) =>
+      inputs(tracks, opus).audio[0]!.tracks.map((t) =>
+        t.parts[0]!.url.split(".").pop(),
+      );
+    expect(urls(true)).toEqual(["webm", "flac"]);
+    expect(urls(false)).toEqual(["flac", "flac"]);
+  });
+
+  it("keeps a channel's file once chosen, so playback isn't interrupted", () => {
+    const kept = new Map<string, string>();
+    const before = track();
+    const after = {
+      ...before,
+      captureTrackVersionsByTrackId: {
+        nodes: before.captureTrackVersionsByTrackId.nodes.map((v) => ({
+          ...v,
+          opusMedia: { id: "o", mediaName: "later.webm" },
+        })),
+      },
+    };
+    const url = (t: typeof before, k?: Map<string, string>) =>
+      inputs([t], true, k).audio[0]!.tracks[0]!.parts[0]!.url;
+    expect(url(before, kept)).toMatch(/\.flac$/);
+    expect(url(after, kept)).toMatch(/\.flac$/);
+    expect(url(after)).toBe("/media/data/later.webm");
   });
 });
