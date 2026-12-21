@@ -9,6 +9,8 @@ import path from "node:path";
 import pLimit from "p-limit";
 import { typeidUnboxed } from "typeid-js";
 
+import { renderPdfPages } from "../pdf";
+
 /**
  * Worker task that converts a PDF to images (JPEG).
  * Uses mupdf to render each page as an image, then uploads them.
@@ -64,30 +66,8 @@ const task: Task = async (inPayload, { withPgClient }) => {
 
     log.info({ size: pdfBuffer.length }, "PDF downloaded");
 
-    // Convert PDF to images using mupdf
-    const mupdf = await import("mupdf");
-    const doc = mupdf.Document.openDocument(pdfBuffer, "application/pdf");
-    const totalPages = doc.countPages();
-
-    log.info({ totalPages }, "PDF loaded");
-
-    let scale = -1;
-    const imageBuffers: Uint8Array[] = [];
-
-    for (let i = 0; i < totalPages; i++) {
-      const page = doc.loadPage(i);
-      if (scale === -1) {
-        const bounds = page.getBounds();
-        const pageWidth = bounds[2] - bounds[0];
-        const targetWidth = 1920;
-        scale = targetWidth / pageWidth;
-      }
-      const pixmap = page.toPixmap(
-        mupdf.Matrix.scale(scale, scale),
-        mupdf.ColorSpace.DeviceRGB,
-      );
-      imageBuffers.push(pixmap.asJPEG(80, false));
-    }
+    const imageBuffers = await renderPdfPages(pdfBuffer);
+    const totalPages = imageBuffers.length;
 
     // Validate pre-generated media IDs if provided
     if (preGeneratedMediaIds && preGeneratedMediaIds.length !== totalPages) {

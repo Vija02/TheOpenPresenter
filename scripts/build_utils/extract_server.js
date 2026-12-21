@@ -7,6 +7,8 @@ const workerTasks = fs.readdirSync("./backend/worker/dist/tasks");
 const files = [
   "./backend/server/dist/index.js",
   "./backend/worker/dist/index.js",
+  // Loaded as a worker thread, which tracing can't follow
+  "./backend/worker/dist/pdf/renderThread.js",
   ...workerTasks.map((x) => path.join("./backend/worker/dist/tasks", x)),
   "./node_modules/graphile-worker/dist/cli.js",
   "./node_modules/graphile-migrate/dist/cli.js",
