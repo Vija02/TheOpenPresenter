@@ -8,6 +8,7 @@ import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 import { PEAKS_PER_SECOND, peaksOf } from "../capture/peaks";
+import { lowPriority } from "../lowPriority";
 
 interface Payload {
   versionId: string;
@@ -51,6 +52,7 @@ const task: Task = async (inPayload, { withPgClient }) => {
       .concat(["-ar", String(sampleRate), "pipe:1"]),
     { stdio: ["pipe", "pipe", "pipe"] },
   );
+  lowPriority(ffmpeg);
   let stderr = "";
   ffmpeg.stderr.on("data", (d) => (stderr = (stderr + d).slice(-2000)));
   const exited = new Promise<void>((resolve, reject) => {

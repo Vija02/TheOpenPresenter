@@ -8,6 +8,7 @@ import fs, { createReadStream, mkdirSync, rmdirSync } from "node:fs";
 import path from "path";
 import { typeidUnboxed } from "typeid-js";
 
+import { lowPriorityOnStart } from "../lowPriority";
 import {
   prepareMediaForTranscode,
   processAndUploadThumbnail,
@@ -235,6 +236,9 @@ const task: Task = async (inPayload, { withPgClient }) => {
             `-hls_segment_filename ${resolutionDir}/%d.ts`,
           ])
           .output(`${resolutionDir}/index.m3u8`)
+          .on("start", function (this: ffmpeg.FfmpegCommand) {
+            lowPriorityOnStart(this);
+          })
           .on("progress", (progress) => {
             const ffmpegPercent = progress.percent ?? 0;
             const transcodeWeight = perResolutionWeight * 0.8;
