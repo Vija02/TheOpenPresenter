@@ -4,6 +4,7 @@
  */
 export const SLOW_TASKS = [
   "capture_tracks__join",
+  "capture_tracks__opus",
   "capture_track_versions__peaks",
   "cloud_connection__sync_media",
   "medias__pdf_to_images",

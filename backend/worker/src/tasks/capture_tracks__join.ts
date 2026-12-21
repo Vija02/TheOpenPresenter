@@ -9,6 +9,7 @@ import os from "node:os";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
 
+import { OPUS_SETTLE_MS, queueOpus } from "../capture/opus";
 import { queuePeaks } from "../capture/peaks";
 import { lowPriority } from "../lowPriority";
 
@@ -203,7 +204,10 @@ const task: Task = async (inPayload, { withPgClient, job }) => {
           isComplete,
         ],
       );
-      if (track.kind === "audio") await queuePeaks(client, rows[0]!.id);
+      if (track.kind === "audio") {
+        await queuePeaks(client, rows[0]!.id);
+        await queueOpus(client, trackId, isComplete ? 0 : OPUS_SETTLE_MS);
+      }
     });
 
     if (isComplete) {
