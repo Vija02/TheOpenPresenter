@@ -269,11 +269,16 @@ describe("GraphQL", () => {
       endedAt: "2026-01-04T11:30:00Z",
       endReason: "disconnect",
       offlineSeconds: 5400,
+      client: "web",
+      browser: "Chrome",
+      browserVersion: "131",
+      os: "Windows",
+      deviceType: "desktop",
     };
     const stored = () =>
       query(
         `select project_id, source, duration_seconds, offline_seconds,
-           user_id is not null as has_user
+           user_id is not null as has_user, client, browser, os
          from app_private.renderer_session_durations
          where organization_id = $1`,
         [orgId],
@@ -288,6 +293,9 @@ describe("GraphQL", () => {
         duration_seconds: 5400,
         offline_seconds: 5400,
         has_user: true,
+        client: "web",
+        browser: "Chrome",
+        os: "Windows",
       };
 
       await push();
@@ -301,6 +309,33 @@ describe("GraphQL", () => {
       await push();
       await push();
       expect(await stored()).toEqual([{ ...row, project_id: projectId }]);
+    });
+
+    it("keeps only known clients, and short details", async () => {
+      await call("cloudRendererSessionsPush", PUSH, {
+        s: orgSlug,
+        r: [{ ...session, client: "toaster", os: "x".repeat(500) }],
+      });
+
+      const [row] = await stored();
+      expect(row.client).toBeNull();
+      expect(row.os).toHaveLength(100);
+    });
+
+    it("stores one from a Studio that doesn't send client details", async () => {
+      const {
+        client: _c,
+        browser: _b,
+        browserVersion: _v,
+        os: _o,
+        deviceType: _d,
+        ...older
+      } = session;
+      await call("cloudRendererSessionsPush", PUSH, { s: orgSlug, r: [older] });
+
+      expect(await stored()).toEqual([
+        expect.objectContaining({ source: "studio", client: null, os: null }),
+      ]);
     });
 
     it("refuses a public organization the user is not a member of", async () => {

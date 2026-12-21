@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 1feylsOwGvDDEcu2zOMtIcBZAjPhUwkqdfaZdpeZQD0yHI9cgOiYlcVq0UdeKTh
+\restrict zyxSwd6FIFizQOeAq6y9jCcz2H7dNKxWmu9iOnPoBSTNpTlJv3pDxOZh7mQfHs6
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6416,8 +6416,22 @@ CREATE TABLE app_private.renderer_sessions (
     offline_seconds integer,
     synced_at timestamp with time zone,
     synced_with_project boolean DEFAULT false NOT NULL,
+    client text,
+    app_version text,
+    browser text,
+    browser_version text,
+    os text,
+    device_type text,
+    CONSTRAINT renderer_sessions_client_check CHECK ((client = ANY (ARRAY['web'::text, 'studio'::text, 'mobile'::text, 'tv'::text, 'screen_app'::text]))),
     CONSTRAINT renderer_sessions_source_check CHECK ((source = ANY (ARRAY['cloud'::text, 'studio'::text])))
 );
+
+
+--
+-- Name: COLUMN renderer_sessions.source; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.renderer_sessions.source IS 'Where the project was served from: the cloud, or Studio in local mode.';
 
 
 --
@@ -6439,7 +6453,13 @@ CREATE VIEW app_private.renderer_session_durations AS
     (o.slug OPERATOR(public.=) 'demo'::public.citext) AS is_demo,
     (EXTRACT(epoch FROM (COALESCE(rs.ended_at, rs.last_seen_at) - rs.started_at)))::integer AS duration_seconds,
     rs.source,
-    rs.offline_seconds
+    rs.offline_seconds,
+    rs.client,
+    rs.app_version,
+    rs.browser,
+    rs.browser_version,
+    rs.os,
+    rs.device_type
    FROM (app_private.renderer_sessions rs
      JOIN app_public.organizations o ON ((o.id = rs.organization_id)));
 
@@ -11218,14 +11238,14 @@ ALTER TABLE app_public.users ENABLE ROW LEVEL SECURITY;
 -- Name: SCHEMA app_hidden; Type: ACL; Schema: -; Owner: -
 --
 
-GRANT USAGE ON SCHEMA app_hidden TO theopenpresenter_visitor;
+GRANT USAGE ON SCHEMA app_hidden TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: SCHEMA app_public; Type: ACL; Schema: -; Owner: -
 --
 
-GRANT USAGE ON SCHEMA app_public TO theopenpresenter_visitor;
+GRANT USAGE ON SCHEMA app_public TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11233,77 +11253,77 @@ GRANT USAGE ON SCHEMA app_public TO theopenpresenter_visitor;
 --
 
 REVOKE USAGE ON SCHEMA public FROM PUBLIC;
-GRANT USAGE ON SCHEMA public TO theopenpresenter_visitor;
+GRANT USAGE ON SCHEMA public TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE projects; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(id) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.organization_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(organization_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(organization_id) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.creator_user_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(creator_user_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(creator_user_id) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.slug; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(slug),UPDATE(slug) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(slug),UPDATE(slug) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.name; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(name),UPDATE(name) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(name),UPDATE(name) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.target_date; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(target_date),UPDATE(target_date) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(target_date),UPDATE(target_date) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.category_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(category_id),UPDATE(category_id) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(category_id),UPDATE(category_id) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.is_public; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(is_public),UPDATE(is_public) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(is_public),UPDATE(is_public) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN projects.target_time; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(target_time),UPDATE(target_time) ON TABLE app_public.projects TO theopenpresenter_visitor;
+GRANT INSERT(target_time),UPDATE(target_time) ON TABLE app_public.projects TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11311,7 +11331,7 @@ GRANT INSERT(target_time),UPDATE(target_time) ON TABLE app_public.projects TO th
 --
 
 REVOKE ALL ON FUNCTION app_hidden.auto_capture_take_id(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.auto_capture_take_id(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.auto_capture_take_id(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11319,7 +11339,7 @@ GRANT ALL ON FUNCTION app_hidden.auto_capture_take_id(project app_public.project
 --
 
 REVOKE ALL ON FUNCTION app_hidden.auto_capture_window(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.auto_capture_window(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.auto_capture_window(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11327,7 +11347,7 @@ GRANT ALL ON FUNCTION app_hidden.auto_capture_window(project app_public.projects
 --
 
 REVOKE ALL ON FUNCTION app_hidden.capture_window(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.capture_window(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.capture_window(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11335,7 +11355,7 @@ GRANT ALL ON FUNCTION app_hidden.capture_window(project app_public.projects) TO 
 --
 
 REVOKE ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11343,7 +11363,7 @@ GRANT ALL ON FUNCTION app_hidden.check_capture_times(project_id uuid, except_tak
 --
 
 REVOKE ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text, kind text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text, kind text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, project_id uuid, device_key text, label text, kind text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11351,7 +11371,7 @@ GRANT ALL ON FUNCTION app_hidden.claim_capture_source(organization_id uuid, proj
 --
 
 REVOKE ALL ON FUNCTION app_hidden.copy_project_content(p_from uuid, p_to uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.copy_project_content(p_from uuid, p_to uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.copy_project_content(p_from uuid, p_to uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11359,7 +11379,7 @@ GRANT ALL ON FUNCTION app_hidden.copy_project_content(p_from uuid, p_to uuid) TO
 --
 
 REVOKE ALL ON FUNCTION app_hidden.is_font_of_organization(media_id uuid, organization_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.is_font_of_organization(media_id uuid, organization_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.is_font_of_organization(media_id uuid, organization_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11367,14 +11387,14 @@ GRANT ALL ON FUNCTION app_hidden.is_font_of_organization(media_id uuid, organiza
 --
 
 REVOKE ALL ON FUNCTION app_hidden.lock_project_for_capture(project_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.lock_project_for_capture(project_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.lock_project_for_capture(project_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE capture_takes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_takes TO theopenpresenter_visitor;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_takes TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11382,7 +11402,7 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_takes TO theopenpr
 --
 
 REVOKE ALL ON FUNCTION app_hidden.lock_take_for_capture(take_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.lock_take_for_capture(take_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.lock_take_for_capture(take_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11390,7 +11410,7 @@ GRANT ALL ON FUNCTION app_hidden.lock_take_for_capture(take_id uuid) TO theopenp
 --
 
 REVOKE ALL ON FUNCTION app_hidden.organization_id_by_slug(p_slug text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.organization_id_by_slug(p_slug text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.organization_id_by_slug(p_slug text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11398,7 +11418,7 @@ GRANT ALL ON FUNCTION app_hidden.organization_id_by_slug(p_slug text) TO theopen
 --
 
 REVOKE ALL ON FUNCTION app_hidden.project_window(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_hidden.project_window(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_hidden.project_window(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11426,7 +11446,7 @@ REVOKE ALL ON FUNCTION app_private.attach_cloud_sync_hints() FROM PUBLIC;
 -- Name: TABLE screen_guest_sessions; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.screen_guest_sessions TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.screen_guest_sessions TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11468,49 +11488,49 @@ REVOKE ALL ON FUNCTION app_private.end_sponsorship(org_slug public.citext, note 
 -- Name: TABLE organizations; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.organizations TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.organizations TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organizations.slug; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(slug) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+GRANT UPDATE(slug) ON TABLE app_public.organizations TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organizations.name; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(name) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+GRANT UPDATE(name) ON TABLE app_public.organizations TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organizations.is_public; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(is_public) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+GRANT UPDATE(is_public) ON TABLE app_public.organizations TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organizations.organization_type; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(organization_type) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+GRANT UPDATE(organization_type) ON TABLE app_public.organizations TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organizations.experimental_features_enabled; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(experimental_features_enabled) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+GRANT UPDATE(experimental_features_enabled) ON TABLE app_public.organizations TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organizations.time_zone; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(time_zone) ON TABLE app_public.organizations TO theopenpresenter_visitor;
+GRANT UPDATE(time_zone) ON TABLE app_public.organizations TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11545,35 +11565,35 @@ REVOKE ALL ON FUNCTION app_private.grant_sponsorship(org_slug public.citext, rev
 -- Name: TABLE users; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.users TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.users TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN users.username; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(username) ON TABLE app_public.users TO theopenpresenter_visitor;
+GRANT UPDATE(username) ON TABLE app_public.users TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN users.name; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(name) ON TABLE app_public.users TO theopenpresenter_visitor;
+GRANT UPDATE(name) ON TABLE app_public.users TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN users.avatar_url; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(avatar_url) ON TABLE app_public.users TO theopenpresenter_visitor;
+GRANT UPDATE(avatar_url) ON TABLE app_public.users TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN users.onboarding_data; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(onboarding_data) ON TABLE app_public.users TO theopenpresenter_visitor;
+GRANT UPDATE(onboarding_data) ON TABLE app_public.users TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11847,7 +11867,7 @@ REVOKE ALL ON FUNCTION app_private.user_wants_email(p_user_id uuid, p_category a
 --
 
 REVOKE ALL ON FUNCTION app_public.accept_invitation_to_organization(invitation_id uuid, code text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.accept_invitation_to_organization(invitation_id uuid, code text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.accept_invitation_to_organization(invitation_id uuid, code text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11855,7 +11875,7 @@ GRANT ALL ON FUNCTION app_public.accept_invitation_to_organization(invitation_id
 --
 
 REVOKE ALL ON FUNCTION app_public.accept_join_request_to_organization(request_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.accept_join_request_to_organization(request_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.accept_join_request_to_organization(request_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11863,14 +11883,14 @@ GRANT ALL ON FUNCTION app_public.accept_join_request_to_organization(request_id 
 --
 
 REVOKE ALL ON FUNCTION app_public.apply_for_sponsorship(organization_id uuid, weekly_attendance integer, about_church text, intended_use text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.apply_for_sponsorship(organization_id uuid, weekly_attendance integer, about_church text, intended_use text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.apply_for_sponsorship(organization_id uuid, weekly_attendance integer, about_church text, intended_use text) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE capture_sources; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_sources TO theopenpresenter_visitor;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_sources TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11878,14 +11898,14 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_sources TO theopen
 --
 
 REVOKE ALL ON FUNCTION app_public.capture_sources_last_seen_at(source app_public.capture_sources) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.capture_sources_last_seen_at(source app_public.capture_sources) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.capture_sources_last_seen_at(source app_public.capture_sources) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE capture_tracks; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_tracks TO theopenpresenter_visitor;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_tracks TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11893,7 +11913,7 @@ GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_tracks TO theopenp
 --
 
 REVOKE ALL ON FUNCTION app_public.capture_sources_latest_track(source app_public.capture_sources) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.capture_sources_latest_track(source app_public.capture_sources) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.capture_sources_latest_track(source app_public.capture_sources) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11901,7 +11921,7 @@ GRANT ALL ON FUNCTION app_public.capture_sources_latest_track(source app_public.
 --
 
 REVOKE ALL ON FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public.capture_tracks) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public.capture_tracks) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public.capture_tracks) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11909,7 +11929,7 @@ GRANT ALL ON FUNCTION app_public.capture_tracks_bytes_to_upload(track app_public
 --
 
 REVOKE ALL ON FUNCTION app_public.capture_tracks_upload_status(track app_public.capture_tracks) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.capture_tracks_upload_status(track app_public.capture_tracks) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.capture_tracks_upload_status(track app_public.capture_tracks) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11917,7 +11937,7 @@ GRANT ALL ON FUNCTION app_public.capture_tracks_upload_status(track app_public.c
 --
 
 REVOKE ALL ON FUNCTION app_public.change_password(old_password text, new_password text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.change_password(old_password text, new_password text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.change_password(old_password text, new_password text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11925,7 +11945,7 @@ GRANT ALL ON FUNCTION app_public.change_password(old_password text, new_password
 --
 
 REVOKE ALL ON FUNCTION app_public.confirm_account_deletion(token text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.confirm_account_deletion(token text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.confirm_account_deletion(token text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11933,7 +11953,7 @@ GRANT ALL ON FUNCTION app_public.confirm_account_deletion(token text) TO theopen
 --
 
 REVOKE ALL ON FUNCTION app_public.create_capture_invite(project_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.create_capture_invite(project_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.create_capture_invite(project_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11941,7 +11961,7 @@ GRANT ALL ON FUNCTION app_public.create_capture_invite(project_id uuid) TO theop
 --
 
 REVOKE ALL ON FUNCTION app_public.create_full_project(p_organization_id uuid, name text, slug text, tags uuid[], category_id uuid, target_date timestamp with time zone, template_project_id uuid, target_time time without time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.create_full_project(p_organization_id uuid, name text, slug text, tags uuid[], category_id uuid, target_date timestamp with time zone, template_project_id uuid, target_time time without time zone) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.create_full_project(p_organization_id uuid, name text, slug text, tags uuid[], category_id uuid, target_date timestamp with time zone, template_project_id uuid, target_time time without time zone) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11949,14 +11969,14 @@ GRANT ALL ON FUNCTION app_public.create_full_project(p_organization_id uuid, nam
 --
 
 REVOKE ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean, time_zone text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean, time_zone text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.create_organization(slug public.citext, name text, organization_type app_public.organization_type, is_public boolean, with_default_categories boolean, time_zone text) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE screen_guests; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.screen_guests TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.screen_guests TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11964,7 +11984,7 @@ GRANT SELECT ON TABLE app_public.screen_guests TO theopenpresenter_visitor;
 --
 
 REVOKE ALL ON FUNCTION app_public.create_screen_guest(organization_id uuid, display_name text, passcode text, email text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.create_screen_guest(organization_id uuid, display_name text, passcode text, email text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.create_screen_guest(organization_id uuid, display_name text, passcode text, email text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11972,7 +11992,7 @@ GRANT ALL ON FUNCTION app_public.create_screen_guest(organization_id uuid, displ
 --
 
 REVOKE ALL ON FUNCTION app_public.create_temporary_project(screen_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.create_temporary_project(screen_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.create_temporary_project(screen_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11980,7 +12000,7 @@ GRANT ALL ON FUNCTION app_public.create_temporary_project(screen_id uuid) TO the
 --
 
 REVOKE ALL ON FUNCTION app_public.current_capture_takes() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_capture_takes() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_capture_takes() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11988,7 +12008,7 @@ GRANT ALL ON FUNCTION app_public.current_capture_takes() TO theopenpresenter_vis
 --
 
 REVOKE ALL ON FUNCTION app_public.current_screen_guest_session() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_screen_guest_session() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_screen_guest_session() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -11996,7 +12016,7 @@ GRANT ALL ON FUNCTION app_public.current_screen_guest_session() TO theopenpresen
 --
 
 REVOKE ALL ON FUNCTION app_public.current_screen_guest_session_id() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_screen_guest_session_id() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_screen_guest_session_id() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12004,7 +12024,7 @@ GRANT ALL ON FUNCTION app_public.current_screen_guest_session_id() TO theopenpre
 --
 
 REVOKE ALL ON FUNCTION app_public.current_session_id() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_session_id() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_session_id() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12012,7 +12032,7 @@ GRANT ALL ON FUNCTION app_public.current_session_id() TO theopenpresenter_visito
 --
 
 REVOKE ALL ON FUNCTION app_public."current_user"() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public."current_user"() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public."current_user"() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12020,7 +12040,7 @@ GRANT ALL ON FUNCTION app_public."current_user"() TO theopenpresenter_visitor;
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_can_access_category(category_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_can_access_category(category_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_can_access_category(category_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12028,7 +12048,7 @@ GRANT ALL ON FUNCTION app_public.current_user_can_access_category(category_id uu
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_can_access_cloud_connection(cloud_connection_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_can_access_cloud_connection(cloud_connection_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_can_access_cloud_connection(cloud_connection_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12036,7 +12056,7 @@ GRANT ALL ON FUNCTION app_public.current_user_can_access_cloud_connection(cloud_
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_can_access_media(media_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_can_access_media(media_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_can_access_media(media_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12044,7 +12064,7 @@ GRANT ALL ON FUNCTION app_public.current_user_can_access_media(media_id uuid) TO
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_can_access_project(project_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_can_access_project(project_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_can_access_project(project_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12052,7 +12072,7 @@ GRANT ALL ON FUNCTION app_public.current_user_can_access_project(project_id uuid
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_can_access_screen(screen_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_can_access_screen(screen_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_can_access_screen(screen_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12060,7 +12080,7 @@ GRANT ALL ON FUNCTION app_public.current_user_can_access_screen(screen_id uuid) 
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_can_access_tag(tag_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_can_access_tag(tag_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_can_access_tag(tag_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12068,7 +12088,7 @@ GRANT ALL ON FUNCTION app_public.current_user_can_access_tag(tag_id uuid) TO the
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_id() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_id() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_id() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12076,7 +12096,7 @@ GRANT ALL ON FUNCTION app_public.current_user_id() TO theopenpresenter_visitor;
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_invited_organization_ids() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_invited_organization_ids() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_invited_organization_ids() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12084,7 +12104,7 @@ GRANT ALL ON FUNCTION app_public.current_user_invited_organization_ids() TO theo
 --
 
 REVOKE ALL ON FUNCTION app_public.current_user_member_organization_ids() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.current_user_member_organization_ids() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.current_user_member_organization_ids() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12092,7 +12112,7 @@ GRANT ALL ON FUNCTION app_public.current_user_member_organization_ids() TO theop
 --
 
 REVOKE ALL ON FUNCTION app_public.delete_organization(organization_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.delete_organization(organization_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.delete_organization(organization_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12100,7 +12120,7 @@ GRANT ALL ON FUNCTION app_public.delete_organization(organization_id uuid) TO th
 --
 
 REVOKE ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, key text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12108,7 +12128,7 @@ GRANT ALL ON FUNCTION app_public.delete_organization_look(organization_id uuid, 
 --
 
 REVOKE ALL ON FUNCTION app_public.delete_organization_output(organization_id uuid, key text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.delete_organization_output(organization_id uuid, key text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.delete_organization_output(organization_id uuid, key text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12116,7 +12136,7 @@ GRANT ALL ON FUNCTION app_public.delete_organization_output(organization_id uuid
 --
 
 REVOKE ALL ON FUNCTION app_public.delete_screen_guest(id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.delete_screen_guest(id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.delete_screen_guest(id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12124,7 +12144,7 @@ GRANT ALL ON FUNCTION app_public.delete_screen_guest(id uuid) TO theopenpresente
 --
 
 REVOKE ALL ON FUNCTION app_public.duplicate_project(project_id uuid, name text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.duplicate_project(project_id uuid, name text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.duplicate_project(project_id uuid, name text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12132,7 +12152,7 @@ GRANT ALL ON FUNCTION app_public.duplicate_project(project_id uuid, name text) T
 --
 
 REVOKE ALL ON FUNCTION app_public.ensure_practice_organization() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.ensure_practice_organization() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.ensure_practice_organization() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12140,7 +12160,7 @@ GRANT ALL ON FUNCTION app_public.ensure_practice_organization() TO theopenpresen
 --
 
 REVOKE ALL ON FUNCTION app_public.forgot_password(email public.citext) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.forgot_password(email public.citext) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.forgot_password(email public.citext) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12148,7 +12168,7 @@ GRANT ALL ON FUNCTION app_public.forgot_password(email public.citext) TO theopen
 --
 
 REVOKE ALL ON FUNCTION app_public.invitation_preview(invitation_id uuid, code text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.invitation_preview(invitation_id uuid, code text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.invitation_preview(invitation_id uuid, code text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12156,7 +12176,7 @@ GRANT ALL ON FUNCTION app_public.invitation_preview(invitation_id uuid, code tex
 --
 
 REVOKE ALL ON FUNCTION app_public.invite_to_organization(organization_id uuid, username public.citext, email public.citext) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.invite_to_organization(organization_id uuid, username public.citext, email public.citext) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.invite_to_organization(organization_id uuid, username public.citext, email public.citext) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12164,21 +12184,21 @@ GRANT ALL ON FUNCTION app_public.invite_to_organization(organization_id uuid, us
 --
 
 REVOKE ALL ON FUNCTION app_public.logout() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.logout() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.logout() TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE user_emails; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.user_emails TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.user_emails TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN user_emails.email; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(email) ON TABLE app_public.user_emails TO theopenpresenter_visitor;
+GRANT INSERT(email) ON TABLE app_public.user_emails TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12186,14 +12206,14 @@ GRANT INSERT(email) ON TABLE app_public.user_emails TO theopenpresenter_visitor;
 --
 
 REVOKE ALL ON FUNCTION app_public.make_email_primary(email_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.make_email_primary(email_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.make_email_primary(email_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE media_font_metadata; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.media_font_metadata TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.media_font_metadata TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12201,7 +12221,7 @@ GRANT SELECT ON TABLE app_public.media_font_metadata TO theopenpresenter_visitor
 --
 
 REVOKE ALL ON FUNCTION app_public.media_font_metadata_css_url(f app_public.media_font_metadata) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.media_font_metadata_css_url(f app_public.media_font_metadata) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.media_font_metadata_css_url(f app_public.media_font_metadata) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12209,14 +12229,14 @@ GRANT ALL ON FUNCTION app_public.media_font_metadata_css_url(f app_public.media_
 --
 
 REVOKE ALL ON FUNCTION public.uuid_generate_v7() FROM PUBLIC;
-GRANT ALL ON FUNCTION public.uuid_generate_v7() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION public.uuid_generate_v7() TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE medias; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.medias TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.medias TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12224,7 +12244,7 @@ GRANT SELECT ON TABLE app_public.medias TO theopenpresenter_visitor;
 --
 
 REVOKE ALL ON FUNCTION app_public.medias_is_font_stylesheet(m app_public.medias) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.medias_is_font_stylesheet(m app_public.medias) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.medias_is_font_stylesheet(m app_public.medias) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12232,7 +12252,7 @@ GRANT ALL ON FUNCTION app_public.medias_is_font_stylesheet(m app_public.medias) 
 --
 
 REVOKE ALL ON FUNCTION app_public.merge_onboarding_data(patch jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.merge_onboarding_data(patch jsonb) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.merge_onboarding_data(patch jsonb) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12240,7 +12260,7 @@ GRANT ALL ON FUNCTION app_public.merge_onboarding_data(patch jsonb) TO theopenpr
 --
 
 REVOKE ALL ON FUNCTION app_public.organization_fonts(organization_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.organization_fonts(organization_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.organization_fonts(organization_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12248,7 +12268,7 @@ GRANT ALL ON FUNCTION app_public.organization_fonts(organization_id uuid) TO the
 --
 
 REVOKE ALL ON FUNCTION app_public.organization_for_invitation(invitation_id uuid, code text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.organization_for_invitation(invitation_id uuid, code text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.organization_for_invitation(invitation_id uuid, code text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12256,7 +12276,7 @@ GRANT ALL ON FUNCTION app_public.organization_for_invitation(invitation_id uuid,
 --
 
 REVOKE ALL ON FUNCTION app_public.organizations_billing_info(org app_public.organizations) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.organizations_billing_info(org app_public.organizations) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.organizations_billing_info(org app_public.organizations) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12264,7 +12284,7 @@ GRANT ALL ON FUNCTION app_public.organizations_billing_info(org app_public.organ
 --
 
 REVOKE ALL ON FUNCTION app_public.organizations_current_user_is_billing_contact(org app_public.organizations) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.organizations_current_user_is_billing_contact(org app_public.organizations) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.organizations_current_user_is_billing_contact(org app_public.organizations) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12272,7 +12292,7 @@ GRANT ALL ON FUNCTION app_public.organizations_current_user_is_billing_contact(o
 --
 
 REVOKE ALL ON FUNCTION app_public.organizations_current_user_is_owner(org app_public.organizations) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.organizations_current_user_is_owner(org app_public.organizations) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.organizations_current_user_is_owner(org app_public.organizations) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12280,7 +12300,7 @@ GRANT ALL ON FUNCTION app_public.organizations_current_user_is_owner(org app_pub
 --
 
 REVOKE ALL ON FUNCTION app_public.organizations_public_search(search_string text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.organizations_public_search(search_string text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.organizations_public_search(search_string text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12288,7 +12308,7 @@ GRANT ALL ON FUNCTION app_public.organizations_public_search(search_string text)
 --
 
 REVOKE ALL ON FUNCTION app_public.organizations_sponsorship_application(org app_public.organizations) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.organizations_sponsorship_application(org app_public.organizations) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.organizations_sponsorship_application(org app_public.organizations) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12296,7 +12316,7 @@ GRANT ALL ON FUNCTION app_public.organizations_sponsorship_application(org app_p
 --
 
 REVOKE ALL ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_project_slug text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_project_slug text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_project_slug text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12304,7 +12324,7 @@ GRANT ALL ON FUNCTION app_public.project_by_org_and_slug(p_org_slug text, p_proj
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_audio_sources(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_audio_sources(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_audio_sources(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12312,7 +12332,7 @@ GRANT ALL ON FUNCTION app_public.projects_audio_sources(project app_public.proje
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_auto_capture_skipped(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_auto_capture_skipped(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_auto_capture_skipped(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12320,7 +12340,7 @@ GRANT ALL ON FUNCTION app_public.projects_auto_capture_skipped(project app_publi
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_auto_capture_starts_at(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_auto_capture_starts_at(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_auto_capture_starts_at(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12328,7 +12348,7 @@ GRANT ALL ON FUNCTION app_public.projects_auto_capture_starts_at(project app_pub
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_auto_capture_stops_at(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_auto_capture_stops_at(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_auto_capture_stops_at(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12336,7 +12356,7 @@ GRANT ALL ON FUNCTION app_public.projects_auto_capture_stops_at(project app_publ
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_cameras(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_cameras(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_cameras(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12344,7 +12364,7 @@ GRANT ALL ON FUNCTION app_public.projects_cameras(project app_public.projects) T
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_current_capture_take(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_current_capture_take(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_current_capture_take(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12352,7 +12372,7 @@ GRANT ALL ON FUNCTION app_public.projects_current_capture_take(project app_publi
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_planned_capture_takes(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_planned_capture_takes(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_planned_capture_takes(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12360,7 +12380,7 @@ GRANT ALL ON FUNCTION app_public.projects_planned_capture_takes(project app_publ
 --
 
 REVOKE ALL ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.projects_started_capture_takes(project app_public.projects) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12368,7 +12388,7 @@ GRANT ALL ON FUNCTION app_public.projects_started_capture_takes(project app_publ
 --
 
 REVOKE ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device_key text, label text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12376,140 +12396,140 @@ GRANT ALL ON FUNCTION app_public.register_capture_camera(project_id uuid, device
 --
 
 REVOKE ALL ON FUNCTION app_public.register_capture_source(project_id uuid, device_key text, label text, kind text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.register_capture_source(project_id uuid, device_key text, label text, kind text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.register_capture_source(project_id uuid, device_key text, label text, kind text) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE screens; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.organization_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(organization_id) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(organization_id) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.name; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(name),UPDATE(name) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(name),UPDATE(name) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.slug; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(slug),UPDATE(slug) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(slug),UPDATE(slug) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.current_project_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(current_project_id),UPDATE(current_project_id) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(current_project_id),UPDATE(current_project_id) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.current_renderer_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(current_renderer_id),UPDATE(current_renderer_id) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(current_renderer_id),UPDATE(current_renderer_id) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.registered_guest_enabled; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(registered_guest_enabled),UPDATE(registered_guest_enabled) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(registered_guest_enabled),UPDATE(registered_guest_enabled) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.registered_guest_on_empty_policy; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(registered_guest_on_empty_policy),UPDATE(registered_guest_on_empty_policy) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(registered_guest_on_empty_policy),UPDATE(registered_guest_on_empty_policy) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.registered_guest_on_takeover_policy; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(registered_guest_on_takeover_policy),UPDATE(registered_guest_on_takeover_policy) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(registered_guest_on_takeover_policy),UPDATE(registered_guest_on_takeover_policy) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.registered_guest_on_takeover_after_seconds; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(registered_guest_on_takeover_after_seconds),UPDATE(registered_guest_on_takeover_after_seconds) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(registered_guest_on_takeover_after_seconds),UPDATE(registered_guest_on_takeover_after_seconds) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.anon_guest_enabled; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(anon_guest_enabled),UPDATE(anon_guest_enabled) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(anon_guest_enabled),UPDATE(anon_guest_enabled) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.anon_guest_on_empty_policy; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(anon_guest_on_empty_policy),UPDATE(anon_guest_on_empty_policy) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(anon_guest_on_empty_policy),UPDATE(anon_guest_on_empty_policy) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.anon_guest_on_takeover_policy; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(anon_guest_on_takeover_policy),UPDATE(anon_guest_on_takeover_policy) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(anon_guest_on_takeover_policy),UPDATE(anon_guest_on_takeover_policy) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.anon_guest_on_takeover_after_seconds; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(anon_guest_on_takeover_after_seconds),UPDATE(anon_guest_on_takeover_after_seconds) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(anon_guest_on_takeover_after_seconds),UPDATE(anon_guest_on_takeover_after_seconds) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.idle_policy; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(idle_policy),UPDATE(idle_policy) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(idle_policy),UPDATE(idle_policy) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.idle_after_seconds; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(idle_after_seconds),UPDATE(idle_after_seconds) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(idle_after_seconds),UPDATE(idle_after_seconds) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.unassign_after_idle_seconds; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(unassign_after_idle_seconds),UPDATE(unassign_after_idle_seconds) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(unassign_after_idle_seconds),UPDATE(unassign_after_idle_seconds) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.show_bar_on_idle; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(show_bar_on_idle),UPDATE(show_bar_on_idle) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(show_bar_on_idle),UPDATE(show_bar_on_idle) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN screens.code; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(code) ON TABLE app_public.screens TO theopenpresenter_visitor;
+GRANT INSERT(code) ON TABLE app_public.screens TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12517,7 +12537,7 @@ GRANT INSERT(code) ON TABLE app_public.screens TO theopenpresenter_visitor;
 --
 
 REVOKE ALL ON FUNCTION app_public.release_screen_control(screen_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.release_screen_control(screen_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.release_screen_control(screen_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12525,7 +12545,7 @@ GRANT ALL ON FUNCTION app_public.release_screen_control(screen_id uuid) TO theop
 --
 
 REVOKE ALL ON FUNCTION app_public.remove_capture_source(source_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.remove_capture_source(source_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.remove_capture_source(source_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12533,7 +12553,7 @@ GRANT ALL ON FUNCTION app_public.remove_capture_source(source_id uuid) TO theope
 --
 
 REVOKE ALL ON FUNCTION app_public.remove_from_organization(organization_id uuid, user_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.remove_from_organization(organization_id uuid, user_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.remove_from_organization(organization_id uuid, user_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12541,133 +12561,133 @@ GRANT ALL ON FUNCTION app_public.remove_from_organization(organization_id uuid, 
 --
 
 REVOKE ALL ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.rename_capture_source(source_id uuid, label text) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE categories; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.name; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(name),UPDATE(name) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(name),UPDATE(name) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.organization_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(organization_id) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(organization_id) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.recurrence; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(recurrence),UPDATE(recurrence) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(recurrence),UPDATE(recurrence) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.recurrence_anchor; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(recurrence_anchor),UPDATE(recurrence_anchor) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(recurrence_anchor),UPDATE(recurrence_anchor) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.start_time; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(start_time),UPDATE(start_time) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(start_time),UPDATE(start_time) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.duration_minutes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(duration_minutes),UPDATE(duration_minutes) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(duration_minutes),UPDATE(duration_minutes) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.template_project_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(template_project_id),UPDATE(template_project_id) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(template_project_id),UPDATE(template_project_id) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.sort_order; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(sort_order),UPDATE(sort_order) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(sort_order),UPDATE(sort_order) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.show_in_filter; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(show_in_filter),UPDATE(show_in_filter) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(show_in_filter),UPDATE(show_in_filter) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.is_default; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(is_default),UPDATE(is_default) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(is_default),UPDATE(is_default) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.auto_create_projects; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(auto_create_projects),UPDATE(auto_create_projects) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(auto_create_projects),UPDATE(auto_create_projects) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.auto_present; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(auto_present),UPDATE(auto_present) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(auto_present),UPDATE(auto_present) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.auto_present_screen_ids; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(auto_present_screen_ids),UPDATE(auto_present_screen_ids) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(auto_present_screen_ids),UPDATE(auto_present_screen_ids) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.auto_present_lead_minutes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(auto_present_lead_minutes),UPDATE(auto_present_lead_minutes) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(auto_present_lead_minutes),UPDATE(auto_present_lead_minutes) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.capture_auto_record; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(capture_auto_record),UPDATE(capture_auto_record) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(capture_auto_record),UPDATE(capture_auto_record) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.capture_lead_minutes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(capture_lead_minutes),UPDATE(capture_lead_minutes) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(capture_lead_minutes),UPDATE(capture_lead_minutes) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN categories.capture_trail_minutes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(capture_trail_minutes),UPDATE(capture_trail_minutes) ON TABLE app_public.categories TO theopenpresenter_visitor;
+GRANT INSERT(capture_trail_minutes),UPDATE(capture_trail_minutes) ON TABLE app_public.categories TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12675,7 +12695,7 @@ GRANT INSERT(capture_trail_minutes),UPDATE(capture_trail_minutes) ON TABLE app_p
 --
 
 REVOKE ALL ON FUNCTION app_public.reorder_categories(category_ids uuid[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.reorder_categories(category_ids uuid[]) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.reorder_categories(category_ids uuid[]) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12683,7 +12703,7 @@ GRANT ALL ON FUNCTION app_public.reorder_categories(category_ids uuid[]) TO theo
 --
 
 REVOKE ALL ON FUNCTION app_public.request_account_deletion() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.request_account_deletion() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.request_account_deletion() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12691,7 +12711,7 @@ GRANT ALL ON FUNCTION app_public.request_account_deletion() TO theopenpresenter_
 --
 
 REVOKE ALL ON FUNCTION app_public.request_join_to_organization(organization_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.request_join_to_organization(organization_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.request_join_to_organization(organization_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12699,7 +12719,7 @@ GRANT ALL ON FUNCTION app_public.request_join_to_organization(organization_id uu
 --
 
 REVOKE ALL ON FUNCTION app_public.reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.reschedule_capture(take_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12707,7 +12727,7 @@ GRANT ALL ON FUNCTION app_public.reschedule_capture(take_id uuid, starts_at time
 --
 
 REVOKE ALL ON FUNCTION app_public.resend_email_verification_code(email_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.resend_email_verification_code(email_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.resend_email_verification_code(email_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12715,7 +12735,7 @@ GRANT ALL ON FUNCTION app_public.resend_email_verification_code(email_id uuid) T
 --
 
 REVOKE ALL ON FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.save_organization_look(organization_id uuid, key text, look jsonb, project_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12723,7 +12743,7 @@ GRANT ALL ON FUNCTION app_public.save_organization_look(organization_id uuid, ke
 --
 
 REVOKE ALL ON FUNCTION app_public.save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.save_organization_output(organization_id uuid, key text, output jsonb, project_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12731,7 +12751,7 @@ GRANT ALL ON FUNCTION app_public.save_organization_output(organization_id uuid, 
 --
 
 REVOKE ALL ON FUNCTION app_public.schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.schedule_capture(project_id uuid, starts_at timestamp with time zone, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12739,7 +12759,7 @@ GRANT ALL ON FUNCTION app_public.schedule_capture(project_id uuid, starts_at tim
 --
 
 REVOKE ALL ON FUNCTION app_public.screen_by_code(p_code text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.screen_by_code(p_code text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.screen_by_code(p_code text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12747,7 +12767,7 @@ GRANT ALL ON FUNCTION app_public.screen_by_code(p_code text) TO theopenpresenter
 --
 
 REVOKE ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12755,7 +12775,7 @@ GRANT ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen
 --
 
 REVOKE ALL ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_enabled boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12763,7 +12783,7 @@ GRANT ALL ON FUNCTION app_public.set_capture_source_enabled(source_id uuid, is_e
 --
 
 REVOKE ALL ON FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timestamp with time zone) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timestamp with time zone) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timestamp with time zone) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12771,7 +12791,7 @@ GRANT ALL ON FUNCTION app_public.set_capture_stop(take_id uuid, stops_at timesta
 --
 
 REVOKE ALL ON FUNCTION app_public.set_email_subscription_by_token(token text, category app_public.email_category, subscribed boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.set_email_subscription_by_token(token text, category app_public.email_category, subscribed boolean) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.set_email_subscription_by_token(token text, category app_public.email_category, subscribed boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12779,14 +12799,14 @@ GRANT ALL ON FUNCTION app_public.set_email_subscription_by_token(token text, cat
 --
 
 REVOKE ALL ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.set_existing_project_to_screen(screen_id uuid, project_id uuid, renderer_id text) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE user_email_preferences; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.user_email_preferences TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.user_email_preferences TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12794,7 +12814,7 @@ GRANT SELECT ON TABLE app_public.user_email_preferences TO theopenpresenter_visi
 --
 
 REVOKE ALL ON FUNCTION app_public.set_my_email_subscription(category app_public.email_category, subscribed boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.set_my_email_subscription(category app_public.email_category, subscribed boolean) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.set_my_email_subscription(category app_public.email_category, subscribed boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12802,7 +12822,7 @@ GRANT ALL ON FUNCTION app_public.set_my_email_subscription(category app_public.e
 --
 
 REVOKE ALL ON FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12810,7 +12830,7 @@ GRANT ALL ON FUNCTION app_public.skip_auto_capture(project_id uuid, skip boolean
 --
 
 REVOKE ALL ON FUNCTION app_public.start_capture(project_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.start_capture(project_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.start_capture(project_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12818,7 +12838,7 @@ GRANT ALL ON FUNCTION app_public.start_capture(project_id uuid) TO theopenpresen
 --
 
 REVOKE ALL ON FUNCTION app_public.stop_capture(take_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.stop_capture(take_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.stop_capture(take_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12826,7 +12846,7 @@ GRANT ALL ON FUNCTION app_public.stop_capture(take_id uuid) TO theopenpresenter_
 --
 
 REVOKE ALL ON FUNCTION app_public.tg__graphql_subscription() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.tg__graphql_subscription() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.tg__graphql_subscription() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12834,7 +12854,7 @@ GRANT ALL ON FUNCTION app_public.tg__graphql_subscription() TO theopenpresenter_
 --
 
 REVOKE ALL ON FUNCTION app_public.tg_user_emails__forbid_if_verified() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.tg_user_emails__forbid_if_verified() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.tg_user_emails__forbid_if_verified() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12842,7 +12862,7 @@ GRANT ALL ON FUNCTION app_public.tg_user_emails__forbid_if_verified() TO theopen
 --
 
 REVOKE ALL ON FUNCTION app_public.tg_user_emails__prevent_delete_last_email() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.tg_user_emails__prevent_delete_last_email() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.tg_user_emails__prevent_delete_last_email() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12850,7 +12870,7 @@ GRANT ALL ON FUNCTION app_public.tg_user_emails__prevent_delete_last_email() TO 
 --
 
 REVOKE ALL ON FUNCTION app_public.tg_user_emails__verify_account_on_verified() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.tg_user_emails__verify_account_on_verified() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.tg_user_emails__verify_account_on_verified() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12858,7 +12878,7 @@ GRANT ALL ON FUNCTION app_public.tg_user_emails__verify_account_on_verified() TO
 --
 
 REVOKE ALL ON FUNCTION app_public.tg_users__deletion_organization_checks_and_actions() FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.tg_users__deletion_organization_checks_and_actions() TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.tg_users__deletion_organization_checks_and_actions() TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12866,7 +12886,7 @@ GRANT ALL ON FUNCTION app_public.tg_users__deletion_organization_checks_and_acti
 --
 
 REVOKE ALL ON FUNCTION app_public.transfer_organization_billing_contact(organization_id uuid, user_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.transfer_organization_billing_contact(organization_id uuid, user_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.transfer_organization_billing_contact(organization_id uuid, user_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12874,7 +12894,7 @@ GRANT ALL ON FUNCTION app_public.transfer_organization_billing_contact(organizat
 --
 
 REVOKE ALL ON FUNCTION app_public.transfer_organization_ownership(organization_id uuid, user_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.transfer_organization_ownership(organization_id uuid, user_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.transfer_organization_ownership(organization_id uuid, user_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12882,7 +12902,7 @@ GRANT ALL ON FUNCTION app_public.transfer_organization_ownership(organization_id
 --
 
 REVOKE ALL ON FUNCTION app_public.unschedule_capture(take_id uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.unschedule_capture(take_id uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.unschedule_capture(take_id uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12890,35 +12910,35 @@ GRANT ALL ON FUNCTION app_public.unschedule_capture(take_id uuid) TO theopenpres
 --
 
 REVOKE ALL ON FUNCTION app_public.update_screen_guest(id uuid, display_name text, passcode text, email text, is_active boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.update_screen_guest(id uuid, display_name text, passcode text, email text, is_active boolean) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.update_screen_guest(id uuid, display_name text, passcode text, email text, is_active boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE client_plugin_drafts; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.client_plugin_drafts TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.client_plugin_drafts TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugin_drafts.client_plugin_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(client_plugin_id) ON TABLE app_public.client_plugin_drafts TO theopenpresenter_visitor;
+GRANT INSERT(client_plugin_id) ON TABLE app_public.client_plugin_drafts TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugin_drafts.source; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(source),UPDATE(source) ON TABLE app_public.client_plugin_drafts TO theopenpresenter_visitor;
+GRANT INSERT(source),UPDATE(source) ON TABLE app_public.client_plugin_drafts TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugin_drafts.manifest; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(manifest),UPDATE(manifest) ON TABLE app_public.client_plugin_drafts TO theopenpresenter_visitor;
+GRANT INSERT(manifest),UPDATE(manifest) ON TABLE app_public.client_plugin_drafts TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12926,7 +12946,7 @@ GRANT INSERT(manifest),UPDATE(manifest) ON TABLE app_public.client_plugin_drafts
 --
 
 REVOKE ALL ON FUNCTION app_public.upsert_client_plugin_draft(client_plugin_id uuid, source jsonb, manifest jsonb) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.upsert_client_plugin_draft(client_plugin_id uuid, source jsonb, manifest jsonb) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.upsert_client_plugin_draft(client_plugin_id uuid, source jsonb, manifest jsonb) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12934,7 +12954,7 @@ GRANT ALL ON FUNCTION app_public.upsert_client_plugin_draft(client_plugin_id uui
 --
 
 REVOKE ALL ON FUNCTION app_public.users_has_password(u app_public.users) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.users_has_password(u app_public.users) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.users_has_password(u app_public.users) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12942,7 +12962,7 @@ GRANT ALL ON FUNCTION app_public.users_has_password(u app_public.users) TO theop
 --
 
 REVOKE ALL ON FUNCTION app_public.users_primary_email(users app_public.users) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.users_primary_email(users app_public.users) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.users_primary_email(users app_public.users) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12950,7 +12970,7 @@ GRANT ALL ON FUNCTION app_public.users_primary_email(users app_public.users) TO 
 --
 
 REVOKE ALL ON FUNCTION app_public.verify_email(user_email_id uuid, token text) FROM PUBLIC;
-GRANT ALL ON FUNCTION app_public.verify_email(user_email_id uuid, token text) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION app_public.verify_email(user_email_id uuid, token text) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12958,7 +12978,7 @@ GRANT ALL ON FUNCTION app_public.verify_email(user_email_id uuid, token text) TO
 --
 
 REVOKE ALL ON FUNCTION public.uuid_timestamp_to_v7(timestamp without time zone, zero boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.uuid_timestamp_to_v7(timestamp without time zone, zero boolean) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION public.uuid_timestamp_to_v7(timestamp without time zone, zero boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12966,7 +12986,7 @@ GRANT ALL ON FUNCTION public.uuid_timestamp_to_v7(timestamp without time zone, z
 --
 
 REVOKE ALL ON FUNCTION public.uuid_timestamptz_to_v7(timestamp with time zone, zero boolean) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.uuid_timestamptz_to_v7(timestamp with time zone, zero boolean) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION public.uuid_timestamptz_to_v7(timestamp with time zone, zero boolean) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12974,7 +12994,7 @@ GRANT ALL ON FUNCTION public.uuid_timestamptz_to_v7(timestamp with time zone, ze
 --
 
 REVOKE ALL ON FUNCTION public.uuid_v7_to_timestamp(uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.uuid_v7_to_timestamp(uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION public.uuid_v7_to_timestamp(uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
@@ -12982,453 +13002,453 @@ GRANT ALL ON FUNCTION public.uuid_v7_to_timestamp(uuid) TO theopenpresenter_visi
 --
 
 REVOKE ALL ON FUNCTION public.uuid_v7_to_timestamptz(uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION public.uuid_v7_to_timestamptz(uuid) TO theopenpresenter_visitor;
+GRANT ALL ON FUNCTION public.uuid_v7_to_timestamptz(uuid) TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE organization_memberships; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.organization_memberships TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.organization_memberships TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE capture_track_versions; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_track_versions TO theopenpresenter_visitor;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_track_versions TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE client_plugin_versions; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.client_plugin_versions TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.client_plugin_versions TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugin_versions.client_plugin_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(client_plugin_id) ON TABLE app_public.client_plugin_versions TO theopenpresenter_visitor;
+GRANT INSERT(client_plugin_id) ON TABLE app_public.client_plugin_versions TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugin_versions.version; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(version) ON TABLE app_public.client_plugin_versions TO theopenpresenter_visitor;
+GRANT INSERT(version) ON TABLE app_public.client_plugin_versions TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugin_versions.manifest; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(manifest) ON TABLE app_public.client_plugin_versions TO theopenpresenter_visitor;
+GRANT INSERT(manifest) ON TABLE app_public.client_plugin_versions TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugin_versions.source; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(source) ON TABLE app_public.client_plugin_versions TO theopenpresenter_visitor;
+GRANT INSERT(source) ON TABLE app_public.client_plugin_versions TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE client_plugins; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.client_plugins TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugins.owner_organization_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(owner_organization_id) ON TABLE app_public.client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(owner_organization_id) ON TABLE app_public.client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugins.handle; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(handle) ON TABLE app_public.client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(handle) ON TABLE app_public.client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugins.title; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(title),UPDATE(title) ON TABLE app_public.client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(title),UPDATE(title) ON TABLE app_public.client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugins.description; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(description),UPDATE(description) ON TABLE app_public.client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(description),UPDATE(description) ON TABLE app_public.client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN client_plugins.visibility; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(visibility),UPDATE(visibility) ON TABLE app_public.client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(visibility),UPDATE(visibility) ON TABLE app_public.client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE cloud_connections; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.cloud_connections TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.cloud_connections TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN cloud_connections.target_organization_slug; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT UPDATE(target_organization_slug) ON TABLE app_public.cloud_connections TO theopenpresenter_visitor;
+GRANT UPDATE(target_organization_slug) ON TABLE app_public.cloud_connections TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE cloud_sync_runs; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.cloud_sync_runs TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.cloud_sync_runs TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE media_audio_metadata; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.media_audio_metadata TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.media_audio_metadata TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE media_dependencies; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.media_dependencies TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.media_dependencies TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN media_dependencies.parent_media_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(parent_media_id) ON TABLE app_public.media_dependencies TO theopenpresenter_visitor;
+GRANT INSERT(parent_media_id) ON TABLE app_public.media_dependencies TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN media_dependencies.child_media_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(child_media_id) ON TABLE app_public.media_dependencies TO theopenpresenter_visitor;
+GRANT INSERT(child_media_id) ON TABLE app_public.media_dependencies TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE media_image_metadata; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.media_image_metadata TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.media_image_metadata TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE media_image_sizes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.media_image_sizes TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.media_image_sizes TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE media_video_metadata; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.media_video_metadata TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.media_video_metadata TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE organization_active_devices; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.organization_active_devices TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.organization_active_devices TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_active_devices.organization_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(organization_id) ON TABLE app_public.organization_active_devices TO theopenpresenter_visitor;
+GRANT INSERT(organization_id) ON TABLE app_public.organization_active_devices TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_active_devices.iroh_endpoint_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(iroh_endpoint_id) ON TABLE app_public.organization_active_devices TO theopenpresenter_visitor;
+GRANT INSERT(iroh_endpoint_id) ON TABLE app_public.organization_active_devices TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_active_devices.iroh_ticket; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(iroh_ticket),UPDATE(iroh_ticket) ON TABLE app_public.organization_active_devices TO theopenpresenter_visitor;
+GRANT INSERT(iroh_ticket),UPDATE(iroh_ticket) ON TABLE app_public.organization_active_devices TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_active_devices.active_project_ids; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(active_project_ids),UPDATE(active_project_ids) ON TABLE app_public.organization_active_devices TO theopenpresenter_visitor;
+GRANT INSERT(active_project_ids),UPDATE(active_project_ids) ON TABLE app_public.organization_active_devices TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_active_devices.updated_at; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(updated_at),UPDATE(updated_at) ON TABLE app_public.organization_active_devices TO theopenpresenter_visitor;
+GRANT INSERT(updated_at),UPDATE(updated_at) ON TABLE app_public.organization_active_devices TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_active_devices.host_session_cookie; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(host_session_cookie),UPDATE(host_session_cookie) ON TABLE app_public.organization_active_devices TO theopenpresenter_visitor;
+GRANT INSERT(host_session_cookie),UPDATE(host_session_cookie) ON TABLE app_public.organization_active_devices TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE organization_client_plugins; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.organization_client_plugins TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.organization_client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_client_plugins.organization_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(organization_id) ON TABLE app_public.organization_client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(organization_id) ON TABLE app_public.organization_client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_client_plugins.client_plugin_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(client_plugin_id) ON TABLE app_public.organization_client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(client_plugin_id) ON TABLE app_public.organization_client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_client_plugins.pinned_version_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(pinned_version_id),UPDATE(pinned_version_id) ON TABLE app_public.organization_client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(pinned_version_id),UPDATE(pinned_version_id) ON TABLE app_public.organization_client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN organization_client_plugins.enabled; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(enabled),UPDATE(enabled) ON TABLE app_public.organization_client_plugins TO theopenpresenter_visitor;
+GRANT INSERT(enabled),UPDATE(enabled) ON TABLE app_public.organization_client_plugins TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE organization_join_requests; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.organization_join_requests TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.organization_join_requests TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE organization_looks; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.organization_looks TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.organization_looks TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE organization_outputs; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.organization_outputs TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.organization_outputs TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE project_medias; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.project_medias TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.project_medias TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN project_medias.project_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(project_id) ON TABLE app_public.project_medias TO theopenpresenter_visitor;
+GRANT INSERT(project_id) ON TABLE app_public.project_medias TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN project_medias.media_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(media_id) ON TABLE app_public.project_medias TO theopenpresenter_visitor;
+GRANT INSERT(media_id) ON TABLE app_public.project_medias TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN project_medias.plugin_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(plugin_id) ON TABLE app_public.project_medias TO theopenpresenter_visitor;
+GRANT INSERT(plugin_id) ON TABLE app_public.project_medias TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE project_tags; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.project_tags TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.project_tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN project_tags.project_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(project_id) ON TABLE app_public.project_tags TO theopenpresenter_visitor;
+GRANT INSERT(project_id) ON TABLE app_public.project_tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN project_tags.tag_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(tag_id) ON TABLE app_public.project_tags TO theopenpresenter_visitor;
+GRANT INSERT(tag_id) ON TABLE app_public.project_tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE screen_active_controllers; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.screen_active_controllers TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.screen_active_controllers TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE screen_control_requests; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.screen_control_requests TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.screen_control_requests TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE screen_heartbeats; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT ON TABLE app_public.screen_heartbeats TO theopenpresenter_visitor;
+GRANT SELECT ON TABLE app_public.screen_heartbeats TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE tags; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.tags TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN tags.name; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(name),UPDATE(name) ON TABLE app_public.tags TO theopenpresenter_visitor;
+GRANT INSERT(name),UPDATE(name) ON TABLE app_public.tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN tags.description; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(description),UPDATE(description) ON TABLE app_public.tags TO theopenpresenter_visitor;
+GRANT INSERT(description),UPDATE(description) ON TABLE app_public.tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN tags.background_color; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(background_color),UPDATE(background_color) ON TABLE app_public.tags TO theopenpresenter_visitor;
+GRANT INSERT(background_color),UPDATE(background_color) ON TABLE app_public.tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN tags.foreground_color; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(foreground_color),UPDATE(foreground_color) ON TABLE app_public.tags TO theopenpresenter_visitor;
+GRANT INSERT(foreground_color),UPDATE(foreground_color) ON TABLE app_public.tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN tags.variant; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(variant),UPDATE(variant) ON TABLE app_public.tags TO theopenpresenter_visitor;
+GRANT INSERT(variant),UPDATE(variant) ON TABLE app_public.tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: COLUMN tags.organization_id; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT INSERT(organization_id) ON TABLE app_public.tags TO theopenpresenter_visitor;
+GRANT INSERT(organization_id) ON TABLE app_public.tags TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: TABLE user_authentications; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,DELETE ON TABLE app_public.user_authentications TO theopenpresenter_visitor;
+GRANT SELECT,DELETE ON TABLE app_public.user_authentications TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: app_hidden; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_hidden GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_hidden GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: app_hidden; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_hidden GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_hidden GRANT ALL ON FUNCTIONS TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: app_public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: app_public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA app_public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA app_public GRANT ALL ON FUNCTIONS TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR SEQUENCES; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA public GRANT SELECT,USAGE ON SEQUENCES TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: public; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter IN SCHEMA public GRANT ALL ON FUNCTIONS TO theopenpresenter_visitor;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 IN SCHEMA public GRANT ALL ON FUNCTIONS TO theopenpresenter_alt4_visitor;
 
 
 --
 -- Name: DEFAULT PRIVILEGES FOR FUNCTIONS; Type: DEFAULT ACL; Schema: -; Owner: -
 --
 
-ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS FROM PUBLIC;
 
 
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 1feylsOwGvDDEcu2zOMtIcBZAjPhUwkqdfaZdpeZQD0yHI9cgOiYlcVq0UdeKTh
+\unrestrict zyxSwd6FIFizQOeAq6y9jCcz2H7dNKxWmu9iOnPoBSTNpTlJv3pDxOZh7mQfHs6
 

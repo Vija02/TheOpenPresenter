@@ -94,6 +94,28 @@ describe("rendererSessionTracker", () => {
     expect(insertCalls()).toHaveLength(0);
   });
 
+  it("records what the screen runs in", async () => {
+    await tracker.startRendererSession({
+      app,
+      socketId: "socket-1",
+      projectId: "project-1",
+      screenId: null,
+      sessionId: null,
+      userAgent:
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+      params: rendererParams(),
+    });
+
+    expect(insertCalls()[0]![1]!.slice(5)).toEqual([
+      "web",
+      null,
+      "Chrome",
+      "131",
+      "Windows",
+      "desktop",
+    ]);
+  });
+
   it("opens one session per renderer instance", async () => {
     await start("socket-1", "project-1", rendererParams());
     await start("socket-2", "project-1", rendererParams({ instanceId: "b" }));

@@ -14,6 +14,12 @@ export type SyncedRendererSession = {
   endedAt: string;
   endReason: string | null;
   offlineSeconds: number | null;
+  client?: string | null;
+  appVersion?: string | null;
+  browser?: string | null;
+  browserVersion?: string | null;
+  os?: string | null;
+  deviceType?: string | null;
 };
 
 type Queryable = {
@@ -39,14 +45,20 @@ export const storePushedRendererSessions = async (
       insert into app_private.renderer_sessions as rs
         (id, organization_id, project_id, user_id, renderer_id, is_preview,
          started_at, last_seen_at, ended_at, end_reason, offline_seconds,
-         source)
+         source, client, app_version, browser, browser_version, os, device_type)
       select s.id, $1, p.id, $2, s."rendererId", s."isPreview",
         s."startedAt", s."endedAt", s."endedAt", s."endReason",
-        s."offlineSeconds", 'studio'
+        s."offlineSeconds", 'studio',
+        case when s.client in ('web', 'studio', 'mobile', 'tv', 'screen_app')
+          then s.client end,
+        left(s."appVersion", 100), left(s.browser, 100),
+        left(s."browserVersion", 100), left(s.os, 100),
+        left(s."deviceType", 100)
       from jsonb_to_recordset($3::jsonb) as s(
         id uuid, "projectId" uuid, "rendererId" text, "isPreview" boolean,
         "startedAt" timestamptz, "endedAt" timestamptz, "endReason" text,
-        "offlineSeconds" integer
+        "offlineSeconds" integer, client text, "appVersion" text,
+        browser text, "browserVersion" text, os text, "deviceType" text
       )
       left join app_public.projects p
         on p.id = s."projectId" and p.organization_id = $1
@@ -105,7 +117,13 @@ export const pushRendererSessions = async (
             'startedAt', rs.started_at,
             'endedAt', rs.ended_at,
             'endReason', rs.end_reason,
-            'offlineSeconds', rs.offline_seconds
+            'offlineSeconds', rs.offline_seconds,
+            'client', rs.client,
+            'appVersion', rs.app_version,
+            'browser', rs.browser,
+            'browserVersion', rs.browser_version,
+            'os', rs.os,
+            'deviceType', rs.device_type
           ) as session
         from app_private.renderer_sessions rs
         left join app_public.projects p

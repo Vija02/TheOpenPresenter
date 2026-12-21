@@ -200,9 +200,10 @@ describe("cloud_connection__sync", () => {
       (
         await query(
           `insert into app_private.renderer_sessions
-             (organization_id, project_id, started_at, ended_at, offline_seconds)
+             (organization_id, project_id, started_at, ended_at, offline_seconds,
+              client, browser, os)
            values ($1, $2, now() - interval '1 hour',
-             case when $3 then now() end, 120)
+             case when $3 then now() end, 120, 'web', 'Chrome', 'Windows')
            returning id`,
           [orgId, projectId, ended],
         )
@@ -217,7 +218,16 @@ describe("cloud_connection__sync", () => {
       await runTask();
 
       expect(fake.rendererSessionPushes).toEqual([
-        [expect.objectContaining({ id, projectId, offlineSeconds: 120 })],
+        [
+          expect.objectContaining({
+            id,
+            projectId,
+            offlineSeconds: 120,
+            client: "web",
+            browser: "Chrome",
+            os: "Windows",
+          }),
+        ],
       ]);
     });
 

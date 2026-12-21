@@ -17,6 +17,10 @@ import {useCookie} from '../api/useCookie';
 import {logout} from '../utils/logout';
 import type {RootStackParamList} from '../utils/navigation';
 import {getRootUrl} from '../utils/rootUrl';
+
+// Keep in step with manifest.toml
+const APP_VERSION = '0.1.0';
+const USER_AGENT = `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/77.0.3865.90 Safari/537.36 TheOpenPresenterTV/${APP_VERSION} (vega)`;
 import {getScreen} from '../utils/screen';
 
 type Variant = 'primary' | 'warning' | 'danger';
@@ -101,7 +105,7 @@ export const PlayerScreen: React.FC<Props> = ({navigation}) => {
         }}
         javaScriptEnabled
         mediaPlaybackRequiresUserAction={false}
-        userAgent="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_14_6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/77.0.3865.90 Safari/537.36"
+        userAgent={USER_AGENT}
         mixedContentMode="always"
         domStorageEnabled
         thirdPartyCookiesEnabled

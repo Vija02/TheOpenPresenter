@@ -2,6 +2,7 @@ import { logger } from "@repo/observability";
 import { Express } from "express";
 import { Pool } from "pg";
 
+import { clientInfoFromUserAgent } from "../utils/clientInfo";
 import { isCloudReachable } from "./cloudReachability";
 import { getRootPgPool } from "./installDatabasePools";
 
@@ -81,7 +82,8 @@ export const parseRendererSessionParams = (
 
 const INSERT_SESSION_SQL = `
   insert into app_private.renderer_sessions
-    (organization_id, project_id, screen_id, user_id, renderer_id, is_preview)
+    (organization_id, project_id, screen_id, user_id, renderer_id, is_preview,
+     client, app_version, browser, browser_version, os, device_type)
   select
     p.organization_id,
     p.id,
@@ -89,7 +91,13 @@ const INSERT_SESSION_SQL = `
       where s.id = $2::uuid and s.organization_id = p.organization_id),
     (select s.user_id from app_private.sessions s where s.uuid = $3::uuid),
     $4::text,
-    $5::boolean
+    $5::boolean,
+    $6::text,
+    $7::text,
+    $8::text,
+    $9::text,
+    $10::text,
+    $11::text
   from app_public.projects p
   where p.id = $1::uuid
   returning id, organization_id
@@ -125,6 +133,7 @@ export const startRendererSession = async ({
   projectId,
   screenId,
   sessionId,
+  userAgent = null,
   params,
 }: {
   app: Express;
@@ -132,6 +141,7 @@ export const startRendererSession = async ({
   projectId: string;
   screenId: string | null;
   sessionId: string | null;
+  userAgent?: string | null;
   params: RendererSessionParams;
 }) => {
   if (params.client !== "renderer") {
@@ -153,6 +163,7 @@ export const startRendererSession = async ({
   }
 
   const rootPgPool = getRootPgPool(app);
+  const clientInfo = clientInfoFromUserAgent(userAgent);
 
   try {
     const {
@@ -163,6 +174,12 @@ export const startRendererSession = async ({
       sessionId,
       params.rendererId,
       params.isPreview,
+      clientInfo?.client ?? null,
+      clientInfo?.appVersion ?? null,
+      clientInfo?.browser ?? null,
+      clientInfo?.browserVersion ?? null,
+      clientInfo?.os ?? null,
+      clientInfo?.deviceType ?? null,
     ]);
 
     if (!row) return;
