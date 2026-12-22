@@ -168,6 +168,50 @@ test.describe("Recordings", () => {
     await expect(activity(page, "Black screen")).toBeVisible();
   });
 
+  test("shares a link that opens at a chosen moment", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await page.addInitScript(() => {
+      navigator.clipboard.writeText = async (text: string) => {
+        (window as unknown as { copied: string }).copied = text;
+      };
+    });
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await page.getByRole("button", { name: "Share" }).click();
+    const panel = page.getByRole("dialog", { name: "Share" });
+    const field = panel.getByLabel("Start time");
+    const link = panel.getByLabel("Link");
+    const copy = panel.getByRole("button", { name: "Copy" });
+
+    await expect(field).toHaveValue("00:00");
+    // Past the end, there's nothing to share
+    await field.fill("59:00");
+    await expect(panel).toContainText("Pick a time up to");
+    await expect(copy).toBeDisabled();
+
+    // Unticked, it opens from the start
+    await panel.getByRole("checkbox").click();
+    await expect(link).not.toHaveValue(/[?&]t=/);
+    await panel.getByRole("checkbox").click();
+
+    await field.fill("0:02");
+    await expect(link).toHaveValue(/recording=[0-9a-f-]{36}.*&t=\d+/);
+
+    await copy.click();
+    await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
+    const copied = await page.evaluate(
+      () => (window as unknown as { copied: string }).copied,
+    );
+    expect(copied).toBe(await link.inputValue());
+
+    await page.goto(copied);
+    await expect(page.getByText(/^00:02 \/ /)).toBeVisible();
+  });
+
   test("switches which screen is shown", async ({ page, e2eCommand }) => {
     await login(e2eCommand);
     await recordBlackScreen(page);
