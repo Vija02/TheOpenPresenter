@@ -1,3 +1,4 @@
+import { formatDuration } from "@repo/lib";
 import {
   Button,
   Checkbox,
@@ -32,7 +33,6 @@ import {
 } from "../../src/youtubeMatch";
 import { usePluginAPI } from "../pluginApi";
 import { trpc } from "../trpc";
-import { formatDuration } from "./formatDuration";
 
 /** Small batches, so matches show up as they're found */
 const MATCH_BATCH_SIZE = 5;
@@ -255,7 +255,9 @@ const ImportRow = ({
         aria-label={`Add ${row.track.title}`}
         checked={row.isSelected}
         disabled={video === undefined}
-        onCheckedChange={(checked) => onChange({ isSelected: checked === true })}
+        onCheckedChange={(checked) =>
+          onChange({ isSelected: checked === true })
+        }
       />
       <div className="min-w-0">
         <p className="truncate font-medium">
@@ -265,7 +267,9 @@ const ImportRow = ({
         <p className="truncate text-xs text-secondary">
           {[
             row.track.artist,
-            row.track.duration ? formatDuration(row.track.duration) : null,
+            row.track.duration
+              ? formatDuration(row.track.duration * 1000)
+              : null,
           ]
             .filter(Boolean)
             .join(" • ")}
@@ -318,7 +322,7 @@ const VideoSummary = ({
         <span className="truncate">
           {[
             video.author,
-            video.duration ? formatDuration(video.duration) : null,
+            video.duration ? formatDuration(video.duration * 1000) : null,
           ]
             .filter(Boolean)
             .join(" • ")}

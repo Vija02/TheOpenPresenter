@@ -1,3 +1,4 @@
+import { formatDuration } from "@repo/lib";
 import { Button } from "@repo/ui";
 import {
   SequenceRepeat,
@@ -17,7 +18,6 @@ import { TbPlayerTrackNext } from "react-icons/tb";
 import { Scrubber } from "react-scrubber";
 
 import { SpeedButton } from "./SpeedButton";
-import { formatDuration } from "./formatDuration";
 import { VideoPlayerControls } from "./useVideoPlayerControls";
 
 const nextRepeatMode: Record<SequenceRepeat, SequenceRepeat> = {
@@ -113,7 +113,7 @@ export const NowPlaying = ({
         </div>
         <div className="stack-row basis-full order-1 @lg:order-none @lg:basis-auto @lg:flex-1 min-w-0">
           <span className="text-xs tabular-nums text-secondary">
-            {formatDuration(currentTimeSeconds)}
+            {formatDuration(currentTimeSeconds * 1000)}
           </span>
           <div className="flex-1 flex items-center">
             <Scrubber
@@ -126,7 +126,7 @@ export const NowPlaying = ({
             />
           </div>
           <span className="text-xs tabular-nums text-secondary">
-            {duration > 0 ? formatDuration(duration) : "--:--"}
+            {duration > 0 ? formatDuration(duration * 1000) : "--:--"}
           </span>
         </div>
         <div className="stack-row order-3 ml-auto @lg:order-none @lg:ml-0">

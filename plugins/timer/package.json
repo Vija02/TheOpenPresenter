@@ -16,6 +16,7 @@
     "@r2wc/react-to-web-component": "^2.0.3",
     "@react-hook/size": "^2.1.2",
     "@repo/base-plugin": "*",
+    "@repo/lib": "*",
     "@repo/ui": "*",
     "@tanstack/react-query": "^5.62.3",
     "@trpc/client": "^11.1.2",

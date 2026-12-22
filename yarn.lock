@@ -10381,6 +10381,7 @@ __metadata:
     "@react-hook/size": "npm:^2.1.2"
     "@repo/base-plugin": "npm:*"
     "@repo/eslint-config": "npm:*"
+    "@repo/lib": "npm:*"
     "@repo/prettier-config": "npm:*"
     "@repo/shared-modules": "npm:*"
     "@repo/tailwind-config": "npm:*"

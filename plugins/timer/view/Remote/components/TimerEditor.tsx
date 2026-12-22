@@ -1,3 +1,4 @@
+import { formatDuration } from "@repo/lib";
 import {
   Button,
   Dialog,
@@ -12,7 +13,7 @@ import {
 } from "@repo/ui";
 import { useEffect, useState } from "react";
 
-import { formatDurationForInput, parseDuration } from "../../../src/timerUtils";
+import { parseDuration } from "../../../src/timerUtils";
 import {
   OVERTIME_BEHAVIOR_LABELS,
   OvertimeBehavior,
@@ -66,7 +67,7 @@ export const TimerEditor = ({
   useEffect(() => {
     if (timer) {
       setTitle(timer.title);
-      setDurationInput(formatDurationForInput(timer.duration));
+      setDurationInput(formatDuration(timer.duration));
       setMode(timer.mode);
       setOvertimeBehavior(timer.overtimeBehavior);
       setWrapUpYellow(timer.wrapUpYellow);

@@ -14,6 +14,7 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { formatDuration } from "@repo/lib";
 import { Button, Input, cn, useDisclosure } from "@repo/ui";
 import getYouTubeID from "get-youtube-id";
 import { useEffect, useRef, useState } from "react";
@@ -33,7 +34,6 @@ import { SavedPlaylistBar } from "./SavedPlaylistBar";
 import { SpotifyImportModal, SpotifyImportResult } from "./SpotifyImportModal";
 import { TrackThumbnail } from "./TrackThumbnail";
 import YoutubeSearchModal, { YoutubeSearchResult } from "./YoutubeSearchModal";
-import { formatDuration } from "./formatDuration";
 import { PlayerControls } from "./usePlayerControls";
 import { SavedPlaylists } from "./useSavedPlaylists";
 import { getYoutubePlaylistId } from "./youtubePlaylistId";
@@ -401,7 +401,7 @@ const TrackRow = ({
             ? [
                 track.metadata.author,
                 track.metadata.duration
-                  ? formatDuration(track.metadata.duration)
+                  ? formatDuration(track.metadata.duration * 1000)
                   : null,
               ]
                 .filter(Boolean)

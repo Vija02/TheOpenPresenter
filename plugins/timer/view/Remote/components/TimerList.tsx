@@ -1,3 +1,4 @@
+import { formatDuration } from "@repo/lib";
 import { Badge, Button, PopConfirm } from "@repo/ui";
 import { useEffect, useState } from "react";
 import {
@@ -9,10 +10,7 @@ import {
   VscTrash,
 } from "react-icons/vsc";
 
-import {
-  calculateEffectiveTimerState,
-  formatDurationForInput,
-} from "../../../src/timerUtils";
+import { calculateEffectiveTimerState } from "../../../src/timerUtils";
 import { TimerItem } from "../../../src/types";
 
 type TimerListProps = {
@@ -137,7 +135,7 @@ export const TimerList = ({
 
             {/* Duration */}
             <span className="text-sm font-mono text-muted-foreground">
-              {formatDurationForInput(timer.duration)}
+              {formatDuration(timer.duration)}
             </span>
 
             {/* Action buttons */}

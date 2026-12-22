@@ -1,5 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import { formatDuration } from "@repo/lib";
 import { Button, cn } from "@repo/ui";
 import { InternalVideo, UniversalVideo } from "@repo/video";
 import { FaPause, FaPlay } from "react-icons/fa6";
@@ -7,7 +8,6 @@ import { IoMdClose } from "react-icons/io";
 import { VscGripper } from "react-icons/vsc";
 
 import { VideoThumbnail } from "./VideoThumbnail";
-import { formatDuration } from "./formatDuration";
 import { VideoPlayerControls } from "./useVideoPlayerControls";
 
 export const VideoRow = ({
@@ -38,7 +38,7 @@ export const VideoRow = ({
   const details = [
     video.isInternalVideo ? "Uploaded" : "YouTube",
     (video.metadata.duration ?? 0) > 0
-      ? formatDuration(video.metadata.duration!)
+      ? formatDuration(video.metadata.duration! * 1000)
       : null,
   ]
     .filter(Boolean)

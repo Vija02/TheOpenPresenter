@@ -1,18 +1,7 @@
+import { formatDuration } from "@repo/lib";
 import { Button } from "@repo/ui";
 import { useEffect, useRef, useState } from "react";
 import { MdPause, MdPlayArrow, MdRestartAlt } from "react-icons/md";
-
-const pad = (value: number) => String(value).padStart(2, "0");
-
-const formatElapsed = (elapsedMs: number) => {
-  const totalSeconds = Math.floor(elapsedMs / 1000);
-  const hours = Math.floor(totalSeconds / 3600);
-  const minutes = Math.floor((totalSeconds % 3600) / 60);
-  const seconds = totalSeconds % 60;
-  return hours > 0
-    ? `${hours}:${pad(minutes)}:${pad(seconds)}`
-    : `${pad(minutes)}:${pad(seconds)}`;
-};
 
 export const TimerPanel = () => {
   const [running, setRunning] = useState(true);
@@ -50,7 +39,7 @@ export const TimerPanel = () => {
   return (
     <div className="flex shrink-0 items-center justify-between gap-3 border-t border-stroke px-4 py-3">
       <span className="font-mono text-3xl tabular-nums tracking-tight text-primary sm:text-4xl">
-        {formatElapsed(elapsedMs)}
+        {formatDuration(elapsedMs)}
       </span>
       <div className="flex items-center gap-2">
         <Button

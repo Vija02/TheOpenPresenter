@@ -1,3 +1,4 @@
+import { parseDurationText } from "@repo/lib";
 import type { Innertube } from "youtubei.js";
 
 /** Keeps a huge playlist from flooding the shared data */
@@ -9,15 +10,6 @@ export type PlaylistVideo = {
   author?: string;
   duration?: number;
   thumbnailUrl?: string;
-};
-
-/** "1:02:03" → 3723 */
-export const parseDurationText = (text: string | undefined) => {
-  if (!text || !/^\d+(:\d{1,2})*$/.test(text.trim())) return undefined;
-  return text
-    .trim()
-    .split(":")
-    .reduce((total, part) => total * 60 + Number(part), 0);
 };
 
 /**
