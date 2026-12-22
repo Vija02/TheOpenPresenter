@@ -1,3 +1,4 @@
+import { formatDuration } from "@repo/lib";
 import { Button } from "@repo/ui";
 import { useComputedPlaybackState } from "@repo/video/client";
 import {
@@ -15,7 +16,6 @@ import { trackTitle } from "../trackHelpers";
 import { usePlaylistPosition } from "../usePlaylistPosition";
 import { CrossfadeButton } from "./CrossfadeButton";
 import { TrackThumbnail } from "./TrackThumbnail";
-import { formatDuration } from "./formatDuration";
 import { PlayerControls } from "./usePlayerControls";
 
 const nextRepeatMode: Record<RepeatMode, RepeatMode> = {
@@ -100,7 +100,7 @@ export const NowPlaying = ({ controls }: { controls: PlayerControls }) => {
         </div>
         <div className="stack-row basis-full order-1 @lg:order-none @lg:basis-auto @lg:flex-1 min-w-0">
           <span className="text-xs tabular-nums text-secondary">
-            {formatDuration(currentTimeSeconds)}
+            {formatDuration(currentTimeSeconds * 1000)}
           </span>
           <div className="flex-1 flex items-center">
             <Scrubber
@@ -113,7 +113,7 @@ export const NowPlaying = ({ controls }: { controls: PlayerControls }) => {
             />
           </div>
           <span className="text-xs tabular-nums text-secondary">
-            {duration ? formatDuration(duration) : "--:--"}
+            {duration ? formatDuration(duration * 1000) : "--:--"}
           </span>
         </div>
         <div className="stack-row order-3 ml-auto @lg:order-none @lg:ml-0">

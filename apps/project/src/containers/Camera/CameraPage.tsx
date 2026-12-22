@@ -2,6 +2,7 @@ import {
   useCameraCurrentUserQuery,
   useRegisterCaptureCameraMutation,
 } from "@repo/graphql";
+import { formatDuration } from "@repo/lib";
 import {
   Alert,
   Button,
@@ -39,7 +40,7 @@ import {
   checkSupport,
   useCaptureState,
 } from "./engine/engine";
-import { formatBytes, formatDuration } from "./engine/format";
+import { formatBytes } from "./engine/format";
 import { journal } from "./engine/journal";
 import {
   CaptureQuality,

@@ -1,3 +1,4 @@
+import { formatDuration } from "@repo/lib";
 import {
   Button,
   Dialog,
@@ -25,7 +26,6 @@ import { SavedPlaylist } from "../../src/types";
 import { trackTitle } from "../trackHelpers";
 import { PlaylistCover } from "./PlaylistCover";
 import { TrackThumbnail } from "./TrackThumbnail";
-import { formatDuration } from "./formatDuration";
 import { SavedPlaylists, tracksSummary } from "./useSavedPlaylists";
 
 export const SavedPlaylistsModal = ({
@@ -341,7 +341,7 @@ const PlaylistDetail = ({
             </div>
             {!!track.metadata.duration && (
               <span className="shrink-0 text-sm tabular-nums text-secondary">
-                {formatDuration(track.metadata.duration)}
+                {formatDuration(track.metadata.duration * 1000)}
               </span>
             )}
           </li>

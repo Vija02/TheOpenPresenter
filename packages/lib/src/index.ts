@@ -4,6 +4,7 @@ export * from "./captureProtocol";
 export * from "./categorySchedule";
 export * from "./clientPluginNaming";
 export * from "./constants";
+export * from "./duration";
 export * from "./errors";
 export * from "./globalState";
 export * from "./imageSupport";

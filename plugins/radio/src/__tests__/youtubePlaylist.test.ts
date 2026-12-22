@@ -1,18 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseDurationText, toPlaylistVideo } from "../youtubePlaylist";
-
-describe("parseDurationText", () => {
-  it("reads minutes and hours", () => {
-    expect(parseDurationText("3:55")).toBe(235);
-    expect(parseDurationText("1:02:03")).toBe(3723);
-  });
-
-  it("ignores badges that aren't a duration", () => {
-    expect(parseDurationText("LIVE")).toBeUndefined();
-    expect(parseDurationText(undefined)).toBeUndefined();
-  });
-});
+import { toPlaylistVideo } from "../youtubePlaylist";
 
 describe("toPlaylistVideo", () => {
   it("reads the newer LockupView", () => {

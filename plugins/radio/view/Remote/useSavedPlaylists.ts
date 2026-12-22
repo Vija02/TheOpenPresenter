@@ -1,9 +1,9 @@
+import { formatDuration } from "@repo/lib";
 import { typeidUnboxed } from "typeid-js";
 
 import { SavedPlaylist, Track } from "../../src/types";
 import { usePluginAPI } from "../pluginApi";
 import { trpc } from "../trpc";
-import { formatDuration } from "./formatDuration";
 import { PlayerControls } from "./usePlayerControls";
 
 // What makes a track the same song, since ids are regenerated on every load
@@ -27,7 +27,7 @@ export const tracksSummary = (tracks: Track[]) => {
   const duration = totalDurationSeconds(tracks);
   return [
     `${tracks.length} ${tracks.length === 1 ? "track" : "tracks"}`,
-    duration > 0 ? formatDuration(duration) : null,
+    duration > 0 ? formatDuration(duration * 1000) : null,
   ]
     .filter(Boolean)
     .join(" • ");

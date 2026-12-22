@@ -1,8 +1,9 @@
+import { formatDuration } from "@repo/lib";
 import { Input, Skeleton } from "@repo/ui";
 import { formatDistanceToNow } from "date-fns";
 import { useMemo, useState } from "react";
 
-import { formatDuration, initials } from "./format";
+import { initials } from "./format";
 
 export type OrganizationSession = {
   id: string;

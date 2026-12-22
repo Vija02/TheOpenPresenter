@@ -1,3 +1,4 @@
+import { formatDuration } from "@repo/lib";
 import { Button, Switch } from "@repo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -15,7 +16,7 @@ import {
 import { PiPauseFill, PiPlayFill } from "react-icons/pi";
 
 import { VolumeControl } from "./VolumeControl";
-import { KINDS, formatDateTime, formatDuration } from "./format";
+import { KINDS, formatDateTime } from "./format";
 import type { useReplay } from "./useReplay";
 import { useVolume } from "./useVolume";
 
