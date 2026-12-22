@@ -422,6 +422,51 @@ export class E2ECommandAPI {
   }
 
   /**
+   * Adds an audio device's channels to the project's latest recording.
+   * `earlierMs` starts the recording that much sooner, to leave time to listen.
+   */
+  async seedRecordingAudio(payload: {
+    orgSlug: string;
+    projectSlug: string;
+    deviceLabel: string;
+    sampleRate: number;
+    durationMs: number;
+    earlierMs?: number;
+    tracks: {
+      channels: number[];
+      label: string;
+      flacPath: string;
+      opusPath?: string;
+    }[];
+  }): Promise<{
+    success: true;
+    takeId: string;
+    /** By label: the file the page plays */
+    mediaNames: Record<string, string>;
+  }> {
+    const res = await this.request.post(
+      "/E2EServerCommand?command=seedRecordingAudio",
+      {
+        headers: { "x-top-csrf-protection": "1" },
+        data: {
+          ...payload,
+          tracks: payload.tracks.map(({ flacPath, opusPath, ...track }) => ({
+            ...track,
+            flac: readFixture(flacPath).toString("base64"),
+            opus: opusPath && readFixture(opusPath).toString("base64"),
+          })),
+        },
+      },
+    );
+    if (!res.ok()) {
+      throw new Error(
+        `seedRecordingAudio failed: ${res.status()} ${await res.text()}`,
+      );
+    }
+    return res.json();
+  }
+
+  /**
    * Replaces an existing project's scenes.
    *
    * Unlike `login`, this does not create the organization, so it can be called

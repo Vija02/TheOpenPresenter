@@ -50,6 +50,8 @@ export default async function installHelmet(app: Express) {
           // Nonce for general usage
           `'nonce-${nonce}'`,
           "blob:",
+          // Recording playback's pitch corrector
+          "'wasm-unsafe-eval'",
         ],
         "frame-src": ["'self'", "https://challenges.cloudflare.com"],
         "media-src": ["*"],
