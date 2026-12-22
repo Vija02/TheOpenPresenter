@@ -2,11 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { MdVideocam } from "react-icons/md";
 
 import { VolumeControl } from "./VolumeControl";
+import { steer } from "./steer";
 import type { Camera } from "./useRecordingInputs";
 import { useVolume } from "./useVolume";
 
-/** Further apart than this while playing, the video jumps to catch up */
-const DRIFT_S = 0.75;
 const LEAD_MS = 10_000;
 
 /** The camera, kept in step with the replay */
@@ -53,11 +52,12 @@ export const CameraView = ({
       return;
     }
     const expected = (position - part.start) / 1000;
-    el.playbackRate = speed;
     if (playing) {
-      if (Math.abs(el.currentTime - expected) > DRIFT_S * speed) {
-        el.currentTime = expected;
-      }
+      // Mid-seek, where it is says nothing yet
+      if (el.seeking) return;
+      const { seek, rate } = steer(el.currentTime - expected, speed);
+      if (seek) el.currentTime = expected;
+      if (el.playbackRate !== rate) el.playbackRate = rate;
       if (el.paused) {
         el.play().catch((err: unknown) => {
           // Interrupted by a pause or seek: nothing to do
@@ -69,6 +69,7 @@ export const CameraView = ({
         });
       }
     } else {
+      el.playbackRate = speed;
       if (!el.paused) el.pause();
       if (Math.abs(el.currentTime - expected) > 0.05) el.currentTime = expected;
     }
