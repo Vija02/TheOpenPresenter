@@ -33,6 +33,7 @@ const MAX_RECORDING_MS = 4 * 60 * 60 * 1000;
 const MIN_FREE_BYTES = 300 * 1024 * 1024;
 const HEARTBEAT_MS = 10_000;
 const CHUNK_MS = 1000;
+const KEYFRAME_MS = 2000;
 const recorderLockName = (trackId: string) => `top-capture-recorder:${trackId}`;
 
 // WebM first: joining its chunks back together is well proven. Safari only
@@ -456,7 +457,8 @@ class CaptureEngine {
         mimeType,
         videoBitsPerSecond: preset.videoBitsPerSecond,
         audioBitsPerSecond: preset.audioBitsPerSecond,
-      });
+        videoKeyFrameIntervalDuration: KEYFRAME_MS,
+      } as MediaRecorderOptions);
     } catch (err) {
       await this.abandonTrack(trackId);
       throw err;
