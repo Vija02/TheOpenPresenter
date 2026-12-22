@@ -960,6 +960,110 @@ async function runCommand(
       thumbnailMediaId,
       thumbnailMediaName,
     };
+  } else if (command === "seedRecordingAudio") {
+    // Audio on the project's latest recording, as Studio would upload it
+    const {
+      orgSlug,
+      projectSlug,
+      deviceLabel = "Desk",
+      tracks = [],
+      sampleRate,
+      durationMs,
+      earlierMs = 0,
+    } = payload || {};
+    if (!orgSlug || !String(orgSlug).startsWith("test")) {
+      throw new Error("seedRecordingAudio orgSlug must start with 'test'");
+    }
+    const {
+      rows: [take],
+    } = await rootPgPool.query(
+      `select t.id, t.organization_id, t.project_id
+         from app_public.capture_takes t
+         join app_public.projects p on p.id = t.project_id
+         join app_public.organizations o on o.id = t.organization_id
+        where o.slug = $1 and p.slug = $2
+        order by t.started_at desc
+        limit 1`,
+      [orgSlug, projectSlug],
+    );
+    if (!take) throw new Error(`No recording of ${orgSlug}/${projectSlug}`);
+    // Room to play before the recording's changes
+    await rootPgPool.query(
+      `update app_public.capture_takes
+          set started_at = started_at - make_interval(secs => $2::float8 / 1000)
+        where id = $1`,
+      [take.id, earlierMs],
+    );
+    const {
+      rows: [source],
+    } = await rootPgPool.query(
+      `insert into app_public.capture_sources
+         (organization_id, project_id, device_key, label, kind)
+       values ($1, $2, $3, $4, 'audio') returning id`,
+      [
+        take.organization_id,
+        take.project_id,
+        `e2e-${crypto.randomUUID()}`,
+        deviceLabel,
+      ],
+    );
+    const mediaHandler = getMediaHandler(req.app as Express);
+    const upload = async (base64: string, extension: string) => {
+      const buffer = Buffer.from(base64, "base64");
+      const { mediaId, fileName } = await mediaHandler.uploadMedia({
+        file: Readable.from(buffer),
+        fileSize: buffer.byteLength,
+        fileExtension: extension,
+        originalFileName: `seededAudio.${extension}`,
+        userId: null,
+        organizationId: take.organization_id,
+        isUserUploaded: false,
+        skipProcessing: true,
+      });
+      return { id: uuidFromMediaId(mediaId), name: fileName };
+    };
+    const mediaNames: Record<string, string> = {};
+    for (const track of tracks as {
+      channels: number[];
+      label: string;
+      flac: string;
+      opus?: string;
+    }[]) {
+      const flac = await upload(track.flac, "flac");
+      const opus = track.opus ? await upload(track.opus, "webm") : null;
+      const {
+        rows: [row],
+      } = await rootPgPool.query(
+        `insert into app_public.capture_tracks
+           (id, organization_id, project_id, take_id, source_id, mime_type,
+            started_at, ended_at, ended_reason, piece_count, duration_ms,
+            channels, label, sample_rate, frame_count)
+         select gen_random_uuid(), t.organization_id, t.project_id, t.id, $2,
+                'audio/flac', t.started_at,
+                t.started_at + make_interval(secs => $3::float8 / 1000),
+                'stopped', 1, $3::bigint, $4::int[], $5, $6::int,
+                round($3::float8 / 1000 * $6::int)
+           from app_public.capture_takes t where t.id = $1
+         returning id`,
+        [
+          take.id,
+          source.id,
+          durationMs,
+          track.channels,
+          track.label,
+          sampleRate,
+        ],
+      );
+      await rootPgPool.query(
+        `insert into app_public.capture_track_versions
+           (organization_id, project_id, track_id, media_id, opus_media_id,
+            pieces_included, is_complete)
+         values ($1, $2, $3, $4, $5, 1, true)`,
+        [take.organization_id, take.project_id, row.id, flac.id, opus?.id],
+      );
+      mediaNames[track.label] = (opus ?? flac).name;
+    }
+    return { success: true, takeId: take.id, mediaNames };
   } else {
     throw new Error(`Command '${command}' not understood.`);
   }

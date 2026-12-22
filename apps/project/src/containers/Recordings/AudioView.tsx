@@ -1,23 +1,17 @@
 import { Switch } from "@repo/ui";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { MdGraphicEq } from "react-icons/md";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 import { VolumeControl } from "./VolumeControl";
 import { Waveform } from "./Waveform";
-import type { AudioDevice, AudioTrack, Part } from "./useRecordingInputs";
+import { type Channel, canPlayMultitrack } from "./multitrack";
+import { AudioPlayer } from "./audioPlayer";
+import type { AudioDevice, AudioTrack } from "./useRecordingInputs";
 import { useVolume } from "./useVolume";
 
-/** Further from the replay than this, the channels jump to catch up */
-const DRIFT_S = 0.3;
-/** Further apart than this, mics of one desk sound hollow */
-const APART_S = 0.04;
 const LEAD_MS = 10_000;
-/** Time for every channel to load the spot it starts from; doubles when short */
-const START_AHEAD_MS = 1000;
-const MAX_AHEAD_MS = 16_000;
-const READY_MS = 5000;
 /** More than this many channels each download a file: start with the pairs */
 const ALL_ON_UP_TO = 4;
 
@@ -44,38 +38,52 @@ const onByDefault = (device: AudioDevice, track: AudioTrack) => {
   return pairs.length > 0 ? pairs.includes(track) : device.tracks[0] === track;
 };
 
-const partNear = (track: AudioTrack, position: number) => {
-  const current = track.parts.find(
-    (p) => p.start <= position && position < p.end,
+const partsNear = (track: AudioTrack, position: number) =>
+  track.parts.filter((p) => p.end > position && p.start - position <= LEAD_MS);
+
+const channelsNear = (tracks: AudioTrack[], position: number): Channel[] =>
+  tracks.flatMap((track) =>
+    partsNear(track, position).map(({ url, start, end, rate }) => ({
+      id: track.id,
+      url,
+      start,
+      end,
+      rate,
+    })),
   );
-  const upcoming = current
-    ? undefined
-    : track.parts.find(
-        (p) => p.start > position && p.start - position <= LEAD_MS,
-      );
-  return { current, part: current ?? upcoming };
-};
 
-const expectedAt = (part: Part, position: number) =>
-  ((position - part.start) / 1000) * part.rate;
-
-const ready = (el: HTMLAudioElement) =>
-  el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA && !el.seeking
-    ? Promise.resolve()
-    : new Promise<void>((resolve) => {
-        // Or one removed mid-wait would hold up the rest for good
-        const timer = setTimeout(() => done(), READY_MS);
-        const done = () => {
-          clearTimeout(timer);
-          el.removeEventListener("canplay", done);
-          el.removeEventListener("seeked", done);
-          el.removeEventListener("error", done);
-          resolve();
-        };
-        el.addEventListener("canplay", done);
-        el.addEventListener("seeked", done);
-        el.addEventListener("error", done);
+const usePlayer = (wanted: boolean) => {
+  const [supported, setSupported] = useState(true);
+  const [player, setPlayer] = useState<AudioPlayer | null>(null);
+  const [failing, setFailing] = useState<ReadonlySet<string>>(new Set());
+  useEffect(() => {
+    if (!wanted) return;
+    let player: AudioPlayer | null = null;
+    let gone = false;
+    void canPlayMultitrack().then((ok) => {
+      setSupported(ok);
+      if (!ok || gone) return;
+      player = new AudioPlayer((id, error) => {
+        if (error) console.warn(`Couldn't play ${id}`, error);
+        setFailing((ids) => {
+          if (ids.has(id) === !!error) return ids;
+          const next = new Set(ids);
+          if (error) next.add(id);
+          else next.delete(id);
+          return next;
+        });
       });
+      setPlayer(player);
+    });
+    return () => {
+      gone = true;
+      player?.dispose();
+      setPlayer(null);
+      setFailing(new Set());
+    };
+  }, [wanted]);
+  return { player, supported, failing };
+};
 
 const statusText = (track: AudioTrack, position: number | null) => {
   if (track.parts.length === 0 || track.waiting) {
@@ -108,16 +116,9 @@ export const AudioView = ({
 }) => {
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const sound = useVolume("audio");
-  const { setMuted } = sound;
   const choices = useChoices((s) => s.choices);
   const setChoice = useChoices((s) => s.set);
-  const elements = useRef(new Map<string, HTMLAudioElement>());
-  /** Bumped by anything that should cancel a sync in progress */
-  const generation = useRef(0);
-  const syncing = useRef(false);
-  const ahead = useRef(START_AHEAD_MS);
-  const positionRef = useRef(position);
-  positionRef.current = position;
+  const { player, supported, failing } = usePlayer(devices.length > 0);
 
   const device = devices.find((d) => d.id === deviceId) ?? devices[0];
   const choiceKey = (track: AudioTrack) =>
@@ -127,107 +128,18 @@ export const AudioView = ({
       on: device ? onByDefault(device, track) : false,
       volume: 1,
     };
-  const playable = (device?.tracks ?? [])
-    .filter((track) => choiceOf(track).on)
-    .map((track) => ({
-      track,
-      ...(position === null ? {} : partNear(track, position)),
-    }));
+  const on = (device?.tracks ?? []).filter((track) => choiceOf(track).on);
 
-  const register = useCallback(
-    (id: string) => (el: HTMLAudioElement | null) => {
-      if (el) elements.current.set(id, el);
-      else elements.current.delete(id);
-    },
-    [],
-  );
-
-  // Volumes
   useEffect(() => {
-    for (const { track } of playable) {
-      const el = elements.current.get(track.id);
-      if (el) el.volume = sound.level * choiceOf(track).volume;
-    }
-  });
-
-  // Keeps the channels with the replay, and with each other
-  useEffect(() => {
-    if (position === null) return;
-    const live = playable.flatMap(({ track, current, part }) => {
-      const el = elements.current.get(track.id);
-      // One that can't load mustn't keep restarting the rest
-      if (!el || !part || el.error) return [];
-      // Held at the start until the replay gets there
-      if (!current) {
-        if (!el.paused) el.pause();
-        if (el.currentTime !== 0) el.currentTime = 0;
-        return [];
-      }
-      return [{ el, part }];
-    });
-    if (live.length === 0) return;
-    for (const { el } of live) el.playbackRate = speed;
-
-    if (!playing) {
-      generation.current++;
-      syncing.current = false;
-      for (const { el, part } of live) {
-        if (!el.paused) el.pause();
-        const expected = expectedAt(part, position);
-        if (Math.abs(el.currentTime - expected) > 0.05) {
-          el.currentTime = expected;
-        }
-      }
-      return;
-    }
-    if (syncing.current) return;
-
-    const offsets = live.map(
-      ({ el, part }) => el.currentTime - expectedAt(part, position),
-    );
-    const off = offsets.some((o) => Math.abs(o) > DRIFT_S * speed);
-    const apart = offsets.some((o) => Math.abs(o - offsets[0]!) > APART_S);
-    const stopped = live.some(({ el }) => el.paused);
-    if (!off && !apart && !stopped) return;
-
-    // Seek all a little ahead, wait for all, then start all as the replay
-    // gets there: seeking again after the wait would undo the waiting
-    const token = ++generation.current;
-    syncing.current = true;
-    const target = position + ahead.current * speed;
-    for (const { el, part } of live) {
-      el.pause();
-      el.currentTime = expectedAt(part, target);
-    }
-    void Promise.all(live.map(({ el }) => ready(el))).then(async () => {
-      if (generation.current !== token) return;
-      const now = positionRef.current ?? position;
-      // Too slow to load: the next update tries again, further ahead
-      if (now > target) {
-        ahead.current = Math.min(ahead.current * 2, MAX_AHEAD_MS);
-        syncing.current = false;
-        return;
-      }
-      ahead.current = START_AHEAD_MS;
-      await new Promise((r) => setTimeout(r, (target - now) / speed));
-      if (generation.current !== token) return;
-      syncing.current = false;
-      for (const { el } of live) {
-        el.play().catch((err: unknown) => {
-          // Interrupted by a pause or seek: the next update starts it again
-          if ((err as Error)?.name !== "NotAllowedError") return;
-          // Sound needs a click first; play quietly until then
-          for (const { el: other } of live) other.muted = true;
-          setMuted(true);
-          void el.play().catch(() => {});
-        });
-      }
+    player?.follow({
+      position,
+      playing,
+      speed,
+      channels: position === null ? [] : channelsNear(on, position),
+      volumes: new Map(on.map((track) => [track.id, choiceOf(track).volume])),
+      level: sound.muted ? 0 : sound.level,
     });
   });
-
-  useEffect(() => {
-    for (const el of elements.current.values()) el.muted = sound.muted;
-  }, [sound.muted]);
 
   if (!device) return null;
 
@@ -258,11 +170,17 @@ export const AudioView = ({
           className="ml-auto"
         />
       </div>
+      {!supported && (
+        <p className="border-b border-stroke px-3 py-2 text-xs text-red-600">
+          This browser can&apos;t play these recordings. Update it, or use
+          Chrome, Edge or Firefox.
+        </p>
+      )}
       <ul className="max-h-80 divide-y divide-stroke overflow-y-auto">
         {device.tracks.map((track) => {
           const choice = choiceOf(track);
           const near =
-            position === null ? undefined : partNear(track, position);
+            position !== null && partsNear(track, position).length > 0;
           return (
             <li key={track.id} className="flex items-center gap-3 px-3 py-1.5">
               <Switch
@@ -274,9 +192,14 @@ export const AudioView = ({
               />
               <div className="w-36 shrink-0">
                 <p className="truncate text-sm">{track.label}</p>
-                {choice.on && !near?.part && (
+                {choice.on && !near && (
                   <p className="text-xs text-secondary">
                     {statusText(track, position)}
+                  </p>
+                )}
+                {choice.on && near && failing.has(track.id) && (
+                  <p className="text-xs text-red-600">
+                    Couldn&apos;t load, trying again
                   </p>
                 )}
               </div>
@@ -308,18 +231,6 @@ export const AudioView = ({
           );
         })}
       </ul>
-      {playable.map(
-        ({ track, part }) =>
-          part && (
-            <audio
-              key={`${track.id}|${part.url}`}
-              ref={register(track.id)}
-              src={part.url}
-              muted={sound.muted}
-              preload="auto"
-            />
-          ),
-      )}
     </section>
   );
 };

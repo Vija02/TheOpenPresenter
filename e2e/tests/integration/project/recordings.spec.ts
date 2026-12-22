@@ -209,3 +209,142 @@ test.describe("Recordings", () => {
     ).toBeVisible();
   });
 });
+
+/** Taps what the page sends to the speakers, to tell which tones are heard */
+const listen = (page: Page) =>
+  page.addInitScript(() => {
+    const Base = window.AudioContext;
+    window.AudioContext = class extends Base {
+      private tap?: GainNode;
+      constructor(options?: AudioContextOptions) {
+        super(options);
+        const analyser = this.createAnalyser();
+        analyser.fftSize = 8192;
+        // Or each read only moves part way to what's playing
+        analyser.smoothingTimeConstant = 0;
+        this.tap = this.createGain();
+        this.tap.connect(analyser);
+        analyser.connect(super.destination);
+        const data = new Float32Array(analyser.frequencyBinCount);
+        (window as any).__loudness = (hz: number) => {
+          analyser.getFloatFrequencyData(data);
+          const bin = Math.round((hz / this.sampleRate) * analyser.fftSize);
+          return Math.max(...data.slice(bin - 2, bin + 3));
+        };
+      }
+      get destination() {
+        return (this.tap ?? super.destination) as AudioDestinationNode;
+      }
+    };
+  });
+
+/** In dB; a tone playing is far above -60, silence far below */
+const loudness = (page: Page, hz: number) =>
+  page.evaluate((hz) => (window as any).__loudness?.(hz) ?? -Infinity, hz);
+
+const heard = (page: Page, hz: number) =>
+  expect
+    .poll(() => loudness(page, hz), { timeout: 10_000 })
+    .toBeGreaterThan(-60);
+
+const notHeard = (page: Page, hz: number) =>
+  expect.poll(() => loudness(page, hz), { timeout: 10_000 }).toBeLessThan(-80);
+
+/** A desk's two channels: a 440 Hz tone in FLAC, and 1250 Hz with an Opus copy */
+const seedAudio = async (e2eCommand: any) => {
+  const { mediaNames } = await e2eCommand.seedRecordingAudio({
+    orgSlug: ORG_SLUG,
+    projectSlug: PROJECT_SLUG,
+    deviceLabel: "Desk",
+    sampleRate: 8000,
+    durationMs: 30_000,
+    earlierMs: 20_000,
+    tracks: [
+      { channels: [1], label: "Pulpit", flacPath: "dummyFiles/tone440.flac" },
+      {
+        channels: [2],
+        label: "Band",
+        flacPath: "dummyFiles/tone1250.flac",
+        opusPath: "dummyFiles/tone1250.webm",
+      },
+    ],
+  });
+  return mediaNames as Record<string, string>;
+};
+
+test.describe("Recording audio", () => {
+  test.beforeEach(async ({ e2eCommand, page }) => {
+    await e2eCommand.serverCommand("clearOrganizationBySlug", {
+      slug: ORG_SLUG,
+    });
+    await e2eCommand.serverCommand("clearUserByUsername", {
+      username: USERNAME,
+    });
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await listen(page);
+  });
+
+  test("plays the channels that are on, in tune when sped up", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await expect(page.getByText("Pulpit")).toBeVisible();
+    await expect(page.getByText("Band")).toBeVisible();
+
+    await page.getByTitle(/^Play/).click();
+    await heard(page, 440);
+    await heard(page, 1250);
+
+    await page.getByRole("switch", { name: "Play Band" }).click();
+    await notHeard(page, 1250);
+    await heard(page, 440);
+
+    // Played twice as fast, but brought back to its own pitch
+    await page
+      .locator("select")
+      .filter({ has: page.locator("option", { hasText: "2×" }) })
+      .selectOption("2");
+    // Past what was already playing, until it starts again at the new speed
+    await page.waitForTimeout(2000);
+    await heard(page, 440);
+    // Not an octave up
+    await expect
+      .poll(
+        async () => (await loudness(page, 440)) - (await loudness(page, 880)),
+      )
+      .toBeGreaterThan(30);
+
+    await page.getByTitle(/^Pause/).click();
+    await notHeard(page, 440);
+  });
+
+  test("a channel that won't load goes quiet, and joins again once it does", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    const mediaNames = await seedAudio(e2eCommand);
+
+    const band = `**/media/data/${mediaNames.Band}`;
+    await page.route(band, (route) => route.fulfill({ status: 503 }));
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await expect(page.getByText("Band")).toBeVisible();
+
+    await page.getByTitle(/^Play/).click();
+    await heard(page, 440);
+    const note = page.getByText("Couldn't load, trying again");
+    await expect(note).toBeVisible();
+    await notHeard(page, 1250);
+
+    await page.unroute(band);
+    await heard(page, 1250);
+    await expect(note).toHaveCount(0);
+    await heard(page, 440);
+  });
+});

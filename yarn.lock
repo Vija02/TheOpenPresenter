@@ -10570,6 +10570,7 @@ __metadata:
     event-source-plus: "npm:^0.1.12"
     graphql: "npm:^15.9.0"
     graphql-ws: "npm:^5.16.0"
+    mediabunny: "npm:^1.66.8"
     monaco-editor: "npm:^0.52.2"
     nprogress: "npm:^0.2.0"
     pretty-bytes: "npm:^6.1.1"
@@ -10585,6 +10586,7 @@ __metadata:
     react-select: "npm:^5.10.1"
     react-toastify: "npm:^11.0.5"
     react-virtuoso: "npm:^4.12.3"
+    signalsmith-stretch: "npm:^1.3.2"
     slugify: "npm:^1.6.6"
     tailwindcss: "npm:^4.1.10"
     typescript: "npm:5.9.3"
@@ -13933,6 +13935,29 @@ __metadata:
   version: 0.0.9
   resolution: "@types/doctrine@npm:0.0.9"
   checksum: 10c0/cdaca493f13c321cf0cacd1973efc0ae74569633145d9e6fc1128f32217a6968c33bea1f858275239fe90c98f3be57ec8f452b416a9ff48b8e8c1098b20fa51c
+  languageName: node
+  linkType: hard
+
+"@types/dom-mediacapture-transform@npm:^0.1.11":
+  version: 0.1.12
+  resolution: "@types/dom-mediacapture-transform@npm:0.1.12"
+  dependencies:
+    "@types/dom-webcodecs": "npm:*"
+  checksum: 10c0/340d31b37dd12c4c145d9cb1e10057376bcbefeb32833bb829a9cea430e04ddc6f5a942479f92ad9f33adb8ee0fe208675cb1f3f1ad501c8e8c50f0a14cd496c
+  languageName: node
+  linkType: hard
+
+"@types/dom-webcodecs@npm:*":
+  version: 0.1.19
+  resolution: "@types/dom-webcodecs@npm:0.1.19"
+  checksum: 10c0/bb6e04daf5c22eda547db38ddc000d978b5af6203a519962859439a14c3455ce89edeea33d9464f698872a3540971c20c7cda354a5535b1a3bc18cbdddcdf843
+  languageName: node
+  linkType: hard
+
+"@types/dom-webcodecs@npm:0.1.13":
+  version: 0.1.13
+  resolution: "@types/dom-webcodecs@npm:0.1.13"
+  checksum: 10c0/16683fd0330fdfbb867affec1c18fd493d88433a4ec66257579adc5d07b07e9492268b4401e9017b7388b13750722365b0392b375e39c84e74f564d5b4f634a4
   languageName: node
   linkType: hard
 
@@ -26042,6 +26067,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"mediabunny@npm:^1.66.8":
+  version: 1.66.8
+  resolution: "mediabunny@npm:1.66.8"
+  dependencies:
+    "@types/dom-mediacapture-transform": "npm:^0.1.11"
+    "@types/dom-webcodecs": "npm:0.1.13"
+  checksum: 10c0/94de15fe85e87e9de76a268d1523f1c61bffb6890d360b87ced651c465069f98460bb00c030659c54469a8fe6baae193c7fa08e4fc605e0a12963bb73f8b850f
+  languageName: node
+  linkType: hard
+
 "mem@npm:^8.0.0":
   version: 8.1.1
   resolution: "mem@npm:8.1.1"
@@ -32707,6 +32742,13 @@ __metadata:
   version: 4.1.0
   resolution: "signal-exit@npm:4.1.0"
   checksum: 10c0/41602dce540e46d599edba9d9860193398d135f7ff72cab629db5171516cfae628d21e7bfccde1bbfdf11c48726bc2a6d1a8fb8701125852fbfda7cf19c6aa83
+  languageName: node
+  linkType: hard
+
+"signalsmith-stretch@npm:^1.3.2":
+  version: 1.3.2
+  resolution: "signalsmith-stretch@npm:1.3.2"
+  checksum: 10c0/c5cb3e9b7180b5c910e2fc96080ae31da0171d1278672702bbca29ec06bf3ac2cf4a0ea94c94d065f5348d520b872539cc6ae08b99f192a6fb733c39d43c7eb6
   languageName: node
   linkType: hard
 
