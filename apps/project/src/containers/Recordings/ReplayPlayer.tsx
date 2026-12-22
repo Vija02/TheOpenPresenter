@@ -2,12 +2,11 @@ import { formatDuration } from "@repo/lib";
 import { Button, Switch } from "@repo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  MdCheck,
   MdForward10,
   MdFullscreen,
   MdFullscreenExit,
+  MdIosShare,
   MdKeyboard,
-  MdLink,
   MdOpenInNew,
   MdReplay10,
   MdSkipNext,
@@ -15,6 +14,7 @@ import {
 } from "react-icons/md";
 import { PiPauseFill, PiPlayFill } from "react-icons/pi";
 
+import { ShareDialog } from "./ShareDialog";
 import { VolumeControl } from "./VolumeControl";
 import { KINDS, formatDateTime } from "./format";
 import type { useReplay } from "./useReplay";
@@ -146,7 +146,7 @@ export const ReplayPlayer = ({
   const skipInactivity = canSkip && skipWanted;
   const [fullscreen, setFullscreen] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const shortcuts = useRef<HTMLDivElement>(null);
   const shortcutsButton = useRef<HTMLSpanElement>(null);
 
@@ -164,16 +164,6 @@ export const ReplayPlayer = ({
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
   }, [showShortcuts]);
-
-  const copyLink = () => {
-    const url = new URL(window.location.href);
-    if (position !== null)
-      url.searchParams.set("t", String(Math.round(position)));
-    void navigator.clipboard.writeText(url.toString()).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
-  };
 
   const seek = useCallback(
     (at: number) => send({ type: "replay:seek", at }),
@@ -225,7 +215,12 @@ export const ReplayPlayer = ({
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      if (
+        target?.closest(
+          "input, textarea, select, [contenteditable], [role=dialog]",
+        )
+      )
+        return;
       // A focused button or switch acts on Space itself
       if (e.key === " " && target?.closest("button, [role=switch]")) return;
       if (!loaded) return;
@@ -398,14 +393,11 @@ export const ReplayPlayer = ({
           <Button
             size="icon"
             variant="ghost"
-            title={copied ? "Link copied" : "Copy link to this moment"}
-            onClick={copyLink}
+            title="Share"
+            disabled={!loaded}
+            onClick={() => setSharing(true)}
           >
-            {copied ? (
-              <MdCheck className="size-5 text-green-600" />
-            ) : (
-              <MdLink className="size-5" />
-            )}
+            <MdIosShare className="size-5" />
           </Button>
           <span ref={shortcutsButton} className="hidden md:inline-flex">
             <Button
@@ -431,6 +423,16 @@ export const ReplayPlayer = ({
           </Button>
         </div>
       </div>
+      {loaded && (
+        <ShareDialog
+          open={sharing}
+          onClose={() => setSharing(false)}
+          container={fullscreen ? container.current : null}
+          position={position ?? loaded.from}
+          from={loaded.from}
+          to={loaded.to}
+        />
+      )}
       {showShortcuts && (
         <div
           ref={shortcuts}

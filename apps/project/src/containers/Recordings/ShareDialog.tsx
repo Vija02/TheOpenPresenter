@@ -1,0 +1,136 @@
+import { formatDuration, parseDurationText } from "@repo/lib";
+import {
+  Button,
+  Checkbox,
+  Dialog,
+  DialogBody,
+  DialogContent,
+  DialogHeader,
+  DialogPortalContainerContext,
+  DialogTitle,
+  Input,
+} from "@repo/ui";
+import { useState } from "react";
+import { MdIosShare } from "react-icons/md";
+
+import { formatClock } from "./format";
+import { momentLink } from "./share";
+
+type Moment = { position: number; from: number; to: number };
+
+export const ShareDialog = ({
+  open,
+  onClose,
+  container,
+  ...moment
+}: Moment & {
+  open: boolean;
+  onClose: () => void;
+  container: HTMLElement | null;
+}) => (
+  <DialogPortalContainerContext.Provider value={container}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
+      <DialogContent size="md">
+        <DialogHeader>
+          <DialogTitle>Share</DialogTitle>
+        </DialogHeader>
+        <DialogBody className="pb-6">
+          {open && <Share {...moment} />}
+        </DialogBody>
+      </DialogContent>
+    </Dialog>
+  </DialogPortalContainerContext.Provider>
+);
+
+const Share = ({ position, from, to }: Moment) => {
+  const [timed, setTimed] = useState(true);
+  const [value, setValue] = useState(() => formatDuration(position - from));
+  const [copied, setCopied] = useState(false);
+  const seconds = parseDurationText(value);
+  // Untouched, it's exactly where the replay is, not the start of that second
+  const at =
+    value === formatDuration(position - from)
+      ? position
+      : seconds === undefined || from + seconds * 1000 > to
+        ? null
+        : from + seconds * 1000;
+  const invalid = timed && at === null;
+  const link = invalid
+    ? null
+    : momentLink(window.location.href, timed ? at : null);
+  const canShare =
+    link !== null && navigator.canShare?.({ url: link }) === true;
+
+  const copy = () => {
+    if (!link) return;
+    void navigator.clipboard.writeText(link).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    });
+  };
+
+  return (
+    <div className="text-sm">
+      <div className="flex items-center gap-1 rounded-md border border-stroke bg-gray-50 py-1 pl-3 pr-1">
+        <input
+          readOnly
+          aria-label="Link"
+          value={link ?? ""}
+          // Not focused on opening, which would scroll to the link's end
+          tabIndex={-1}
+          onClick={(e) => e.currentTarget.select()}
+          className="min-w-0 flex-1 truncate bg-transparent text-sm outline-none"
+        />
+        <Button size="sm" disabled={!link} onClick={copy}>
+          {copied ? "Copied" : "Copy"}
+        </Button>
+        {canShare && (
+          <Button
+            size="icon"
+            variant="ghost"
+            title="More ways to share"
+            onClick={() => void navigator.share({ url: link }).catch(() => {})}
+          >
+            <MdIosShare className="size-5" />
+          </Button>
+        )}
+      </div>
+      <div className="mt-3 border-t border-stroke pt-3">
+        <div className="flex items-center gap-3">
+          <label className="flex cursor-pointer items-center gap-3">
+            <Checkbox
+              checked={timed}
+              onCheckedChange={(checked) => setTimed(checked === true)}
+            />
+            Start at
+          </label>
+          <Input
+            aria-label="Start time"
+            inputMode="numeric"
+            className="w-24 tabular-nums"
+            value={value}
+            disabled={!timed}
+            aria-invalid={invalid}
+            onChange={(e) => setValue(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && copy()}
+          />
+          {at !== null && (
+            <span
+              className={`text-xs tabular-nums text-secondary ${timed ? "" : "opacity-50"}`}
+            >
+              {formatClock(at)}
+            </span>
+          )}
+        </div>
+        {invalid && (
+          <p className="mt-1 text-xs text-red-600">
+            Pick a time up to {formatDuration(to - from)}
+          </p>
+        )}
+      </div>
+      <p className="mt-3 text-xs text-secondary">
+        Only people in your organization can open it.
+      </p>
+    </div>
+  );
+};
