@@ -1,0 +1,48 @@
+fragment RecordingMix on CaptureMix {
+  id
+  name
+  mix
+  madeDefaultAt
+  createdAt
+  userByCreatedBy {
+    id
+    name
+    username
+  }
+}
+
+query RecordingMixes($takeId: UUID!) {
+  captureTake(id: $takeId) {
+    id
+    organizationId
+    captureMixesByTakeId {
+      nodes {
+        ...RecordingMix
+      }
+    }
+  }
+}
+
+mutation CreateRecordingMix($mix: CaptureMixInput!) {
+  createCaptureMix(input: { captureMix: $mix }) {
+    captureMix {
+      ...RecordingMix
+    }
+  }
+}
+
+mutation UpdateRecordingMix($id: UUID!, $patch: CaptureMixPatch!) {
+  updateCaptureMix(input: { id: $id, patch: $patch }) {
+    captureMix {
+      ...RecordingMix
+    }
+  }
+}
+
+mutation DeleteRecordingMix($id: UUID!) {
+  deleteCaptureMix(input: { id: $id }) {
+    captureMix {
+      id
+    }
+  }
+}

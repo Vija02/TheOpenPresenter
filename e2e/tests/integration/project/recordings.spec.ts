@@ -403,6 +403,111 @@ test.describe("Recording audio", () => {
     await notHeard(page, 1250);
   });
 
+  test("a saved default mix is what others hear; solo and undo", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await expect(page.getByText("Band")).toBeVisible();
+    const mixButton = page.getByRole("button", { name: "Mix", exact: true });
+    await expect(mixButton).toContainText("Your mix");
+
+    await page.getByRole("switch", { name: "Play Band" }).click();
+    await expect(
+      page.getByRole("switch", { name: "Play Band" }),
+    ).not.toBeChecked();
+    await mixButton.click();
+    await page.getByRole("button", { name: "Save as a new mix…" }).click();
+    await page.getByLabel("Mix name").fill("Pulpit only");
+    // The first one becomes the default
+    await expect(page.getByRole("checkbox")).toBeChecked();
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(mixButton).toContainText("Pulpit only");
+    await mixButton.click();
+    const saved = page.getByRole("option", { name: /Pulpit only/ });
+    await expect(saved).toContainText("Default");
+    await expect(saved).toContainText(/by \S+/);
+    await page.keyboard.press("Escape");
+
+    // Someone else, with nothing of their own saved
+    await page.evaluate(() => localStorage.clear());
+    await page.reload();
+    await expect(mixButton).toContainText("Pulpit only");
+    await expect(
+      page.getByRole("switch", { name: "Play Band" }),
+    ).not.toBeChecked();
+    await page.getByTitle(/^Play/).click();
+    await heard(page, 440);
+    await notHeard(page, 1250);
+
+    // Solo plays only that channel, even switched off, and isn't a change
+    const soloBand = page.getByRole("button", { name: "Solo Band" });
+    await soloBand.click();
+    await heard(page, 1250);
+    await notHeard(page, 440);
+    await expect(mixButton).not.toContainText("Edited");
+    await soloBand.click();
+    await heard(page, 440);
+    await notHeard(page, 1250);
+
+    await page.getByRole("switch", { name: "Play Band" }).click();
+    await expect(mixButton).toContainText("Edited");
+    await heard(page, 1250);
+    await mixButton.click();
+    await page.getByRole("button", { name: "Undo my changes" }).click();
+    await expect(mixButton).not.toContainText("Edited");
+    await notHeard(page, 1250);
+  });
+
+  test("saved changes keep playing while the mixes reload", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await expect(page.getByText("Band")).toBeVisible();
+    const mixButton = page.getByRole("button", { name: "Mix", exact: true });
+    await page.getByRole("switch", { name: "Play Band" }).click();
+    await mixButton.click();
+    await page.getByRole("button", { name: "Save as a new mix…" }).click();
+    await page.getByLabel("Mix name").fill("Pulpit only");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(mixButton).toContainText("Pulpit only");
+    await page.keyboard.press("Escape");
+
+    await page.getByTitle(/^Play/).click();
+    await heard(page, 440);
+    await page.getByRole("switch", { name: "Play Band" }).click();
+    await heard(page, 1250);
+    // However slowly the list reloads
+    await page.route("**/graphql**", async (route) => {
+      const request = route.request();
+      if (
+        (request.url() + (request.postData() ?? "")).includes("RecordingMixes")
+      ) {
+        await new Promise((done) => setTimeout(done, 2500));
+      }
+      await route.continue();
+    });
+    await mixButton.click();
+    await page
+      .getByRole("button", { name: "Save changes to “Pulpit only”" })
+      .click();
+    for (let i = 0; i < 10; i++) {
+      expect(await loudness(page, 1250)).toBeGreaterThan(-60);
+      await page.waitForTimeout(250);
+    }
+    await expect(mixButton).not.toContainText("Edited", { timeout: 10_000 });
+    await heard(page, 1250);
+  });
+
   test("a channel that won't load goes quiet, and joins again once it does", async ({
     page,
     e2eCommand,
