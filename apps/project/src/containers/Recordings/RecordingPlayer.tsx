@@ -19,6 +19,7 @@ import { useTimelineView } from "./timeline/useTimelineView";
 import { PhonePlayer } from "./transport/PhonePlayer";
 import { type SoundSource, Transport } from "./transport/Transport";
 import { usePlayback } from "./transport/usePlayback";
+import { readPlace, useResume } from "./transport/useResume";
 import { useShortcuts } from "./transport/useShortcuts";
 import { useVolume } from "./transport/useVolume";
 import { useRecordingInputs } from "./useRecordingInputs";
@@ -67,10 +68,11 @@ export const RecordingPlayer = ({
   const tooLong = ended - started > MAX_REPLAY_MS;
   const replayEnd = Math.min(ended, started + MAX_REPLAY_MS);
 
+  const [resumed] = useState(() => readPlace(session.id, t));
   const replay = useReplay(
     session.startedAt,
     new Date(replayEnd).toISOString(),
-    t ? Number(t) : undefined,
+    resumed?.at ?? (t ? Number(t) : undefined),
     outputId,
   );
   const { frame, loaded, position, playing, speed, send } = replay;
@@ -162,7 +164,19 @@ export const RecordingPlayer = ({
     replay,
     moments,
     filmed.length === 0 && recordedDevices.length === 0,
+    resumed?.speed,
   );
+  useResume({
+    id: session.id,
+    link: t,
+    resumed,
+    end: whole.to,
+    ready: !!loaded,
+    position,
+    playing,
+    speed: playback.speed,
+    play: playback.play,
+  });
   const seek = (at: number) => {
     timeline.follow();
     send({ type: "replay:seek", at });

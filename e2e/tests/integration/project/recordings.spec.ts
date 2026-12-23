@@ -385,6 +385,9 @@ test.describe("Recordings", () => {
 const listen = (page: Page) =>
   page.addInitScript(() => {
     const Base = window.AudioContext;
+    const taps: ((hz: number) => number)[] = [];
+    (window as any).__loudness = (hz: number) =>
+      Math.max(-Infinity, ...taps.map((tap) => tap(hz)));
     window.AudioContext = class extends Base {
       private tap?: GainNode;
       constructor(options?: AudioContextOptions) {
@@ -397,11 +400,12 @@ const listen = (page: Page) =>
         this.tap.connect(analyser);
         analyser.connect(super.destination);
         const data = new Float32Array(analyser.frequencyBinCount);
-        (window as any).__loudness = (hz: number) => {
+        taps.push((hz) => {
+          if (this.state === "closed") return -Infinity;
           analyser.getFloatFrequencyData(data);
           const bin = Math.round((hz / this.sampleRate) * analyser.fftSize);
           return Math.max(...data.slice(bin - 2, bin + 3));
-        };
+        });
       }
       get destination() {
         return (this.tap ?? super.destination) as AudioDestinationNode;
@@ -810,6 +814,37 @@ test.describe("Recording audio", () => {
     state = "uploaded";
     await expect(waiting).toHaveCount(0);
     await page.getByRole("button", { name: "Play", exact: true }).click();
+    await heard(page, 440);
+  });
+
+  test("carries on from the same place after a refresh", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+    await openRecording(page);
+    await expect(page.getByText(/^00:00 \/ /)).toBeVisible();
+    await page.getByTitle(/^Forward 10/).click();
+    await expect(page.getByText(/^00:10 \/ /)).toBeVisible();
+
+    await page.reload();
+    await expect(page.getByText(/^00:10 \/ /)).toBeVisible();
+    await expect(page.getByTitle(/^Play/)).toBeVisible();
+
+    // A link to another time wins
+    const url = page.url();
+    const from = await page.evaluate(
+      () => JSON.parse(sessionStorage.getItem("top-recording-place")!).at,
+    );
+    await page.goto(`${url}?t=${from - 5_000}`);
+    await expect(page.getByText(/^00:05 \/ /)).toBeVisible();
+
+    await page.getByTitle(/^Play/).click();
+    await heard(page, 440);
+    await page.reload();
+    await expect(page.getByText(/^00:(0[5-9]|1\d) \/ /)).toBeVisible();
     await heard(page, 440);
   });
 

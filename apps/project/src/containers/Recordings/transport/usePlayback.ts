@@ -11,9 +11,10 @@ export const usePlayback = (
   moments: Moment[],
   /** Off with camera video or audio: quiet on screen is when they matter */
   canSkip: boolean,
+  startSpeed = 1,
 ) => {
   const { send, playing, position } = replay;
-  const [speed, setSpeedState] = useState(1);
+  const [speed, setSpeedState] = useState(startSpeed);
   const [skipWanted, setSkipWanted] = useState(false);
   const skip = canSkip && skipWanted;
 
@@ -51,7 +52,17 @@ export const usePlayback = (
     };
   }, [moments, position, near]);
 
-  return { speed, setSpeed, skip, setSkip, canSkip, toggle, previous, next };
+  return {
+    speed,
+    setSpeed,
+    skip,
+    setSkip,
+    canSkip,
+    play,
+    toggle,
+    previous,
+    next,
+  };
 };
 
 export type Playback = ReturnType<typeof usePlayback>;
