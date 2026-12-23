@@ -8,7 +8,7 @@ import {
 
 interface Props {
   body: string;
-  /** Free plan blurb after "Up to N screens." */
+  /** Free plan blurb after "Up to N virtual screens." */
   freeNote?: string;
 }
 
@@ -22,21 +22,21 @@ const plans = [
     name: "Free",
     price: "£0",
     per: "forever",
-    body: `Up to ${PRICES.freePlanScreens} screens. ${freeNote}`.trim(),
+    body: `Up to ${PRICES.freePlanScreens} virtual screens. ${freeNote}`.trim(),
     highlight: false,
   },
   {
     name: "Cloud",
     price: formatGbp(PRICES.cloudYearly),
     per: "a year",
-    body: `Unlimited screens for the whole church, or ${formatGbp(PRICES.cloudMonthly)} a month.`,
+    body: `Unlimited virtual screens for the whole church, or ${formatGbp(PRICES.cloudMonthly)} a month.`,
     highlight: true,
   },
   {
     name: "Lifetime",
     price: "£990",
     per: "one time",
-    body: "Unlimited screens, paid once. Or self-host the open-source app for free.",
+    body: "Unlimited virtual screens, paid once. Or self-host the open-source app for free.",
     highlight: false,
   },
 ];

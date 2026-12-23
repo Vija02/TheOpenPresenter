@@ -85,7 +85,7 @@ const PRICE_ANNUAL_GBP = 190;
 // ---------------------------------------------------------------------------
 const FEATURES = [
   "Unlimited users, all at once",
-  "Unlimited connected displays",
+  "Unlimited virtual screens",
   "Drive main screen, confidence monitor, and signage from one synchronised show",
   "Guest portal, so a visiting speaker can present from their own device",
   "50 GB storage",
@@ -100,7 +100,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What's included in the Free plan?",
-    a: "Free includes unlimited users, up to 5 connected displays, 1 GB storage, all official plugins, unlimited presentations, and no time limit. No credit card required.",
+    a: "Free includes unlimited users, up to 3 virtual screens, 1 GB storage, all official plugins, unlimited presentations, and no time limit. No credit card required.",
   },
   {
     q: "How much is the Cloud plan?",
@@ -487,14 +487,14 @@ function PlanOverviewCard({
         ) : hasLifetime || isSponsored ? (
           <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
             <Stat label="Users">Unlimited</Stat>
-            <Stat label="Displays">Unlimited</Stat>
+            <Stat label="Virtual screens">Unlimited</Stat>
             <Stat label="Storage">50 GB</Stat>
             <Stat label="Support">Priority</Stat>
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-4">
             <Stat label="Users">Unlimited</Stat>
-            <Stat label="Displays">Up to 5</Stat>
+            <Stat label="Virtual screens">Up to 3</Stat>
             <Stat label="Storage">1 GB</Stat>
             <Stat label="Support">Community</Stat>
           </div>
