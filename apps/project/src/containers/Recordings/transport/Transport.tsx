@@ -20,16 +20,15 @@ import { PiPauseFill, PiPlayFill } from "react-icons/pi";
 import { formatDateTime } from "../format";
 import type { Range } from "../timeline/timelineView";
 import { IconButton } from "./IconButton";
+import { SpeedControl } from "./SpeedControl";
 import { VolumeControl } from "./VolumeControl";
 import type { Playback } from "./usePlayback";
 import { SHORTCUTS } from "./useShortcuts";
 import type { Volume } from "./useVolume";
 
-export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
-
 export type SoundSource = { id: string; label: string };
 
-export const selectClass = "h-7 rounded-sm border border-stroke px-1 text-xs";
+const selectClass = "h-7 rounded-sm border border-stroke px-1 text-xs";
 
 export const Transport = ({
   ready,
@@ -122,18 +121,7 @@ export const Transport = ({
             Skip quiet parts
           </label>
         )}
-        <select
-          aria-label="Speed"
-          className={selectClass}
-          value={speed}
-          onChange={(e) => playback.setSpeed(Number(e.target.value))}
-        >
-          {SPEEDS.map((value) => (
-            <option key={value} value={value}>
-              {value}×
-            </option>
-          ))}
-        </select>
+        <SpeedControl speed={speed} onChange={playback.setSpeed} />
         <div className="flex items-center">
           <VolumeControl name="Recording" volume={sound} />
           {sources.length > 1 && (
