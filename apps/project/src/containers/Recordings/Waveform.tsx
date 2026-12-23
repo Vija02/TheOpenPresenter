@@ -9,7 +9,7 @@ const cache = new Map<string, Promise<Uint8Array>>();
 const loadPeaks = (url: string) => {
   let peaks = cache.get(url);
   if (!peaks) {
-    peaks = fetch(url)
+    peaks = fetch(url, { priority: "low" })
       .then((res) => {
         if (!res.ok) throw new Error(`peaks ${res.status}`);
         return res.arrayBuffer();

@@ -2,15 +2,16 @@
 import {
   AudioSample,
   AudioSampleSink,
+  CustomSource,
   FLAC,
   Input,
   MP4,
-  UrlSource,
   WEBM,
 } from "mediabunny";
 
 import type { DecoderInMessage, DecoderOutMessage } from "./decoderProtocol";
 import { type Piece, frameGrid, joined } from "./pieces";
+import { RangedFile } from "./rangedFile";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -35,8 +36,16 @@ const fail = (id: number, error: unknown) =>
   });
 
 const open = async (url: string): Promise<OpenFile> => {
+  const file = new RangedFile(url);
   const input = new Input({
-    source: new UrlSource(url),
+    source: new CustomSource({
+      getSize: () => file.getSize(),
+      read: (start, end) => file.read(start, end),
+      dispose: () => file.close(),
+      maxCacheSize: 2 ** 20,
+      // One that fails is asked for again when it's needed
+      handleUnhandledError: () => {},
+    }),
     formats: [FLAC, WEBM, MP4],
   });
   try {
