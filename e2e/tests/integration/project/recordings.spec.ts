@@ -1,6 +1,7 @@
 import { type Page } from "@playwright/test";
 
 import { expect, test } from "../../../fixtures/projectFixture";
+import { holdSound } from "../../../helpers/holdSound";
 import { WORKER_TAG } from "../../../helpers/workerData";
 
 /**
@@ -116,6 +117,7 @@ test.describe("Recordings", () => {
       username: USERNAME,
     });
     await page.setViewportSize({ width: 1400, height: 900 });
+    await holdSound(page);
   });
 
   test("replays what was on screen at each moment", async ({
@@ -456,6 +458,7 @@ test.describe("Recording audio", () => {
       username: USERNAME,
     });
     await page.setViewportSize({ width: 1400, height: 900 });
+    await holdSound(page);
     await listen(page);
   });
 
@@ -817,7 +820,7 @@ test.describe("Recording audio", () => {
     await heard(page, 440);
   });
 
-  test("carries on from the same place after a refresh", async ({
+  test("opens at the same place after a refresh", async ({
     page,
     e2eCommand,
   }) => {
@@ -831,7 +834,6 @@ test.describe("Recording audio", () => {
 
     await page.reload();
     await expect(page.getByText(/^00:10 \/ /)).toBeVisible();
-    await expect(page.getByTitle(/^Play/)).toBeVisible();
 
     // A link to another time wins
     const url = page.url();
@@ -840,12 +842,54 @@ test.describe("Recording audio", () => {
     );
     await page.goto(`${url}?t=${from - 5_000}`);
     await expect(page.getByText(/^00:05 \/ /)).toBeVisible();
+  });
 
-    await page.getByTitle(/^Play/).click();
+  test("plays by itself when sound is allowed", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+    await page.addInitScript(() => {
+      (window as any).__allowSound = true;
+    });
+    await openRecording(page);
     await heard(page, 440);
     await page.reload();
-    await expect(page.getByText(/^00:(0[5-9]|1\d) \/ /)).toBeVisible();
     await heard(page, 440);
+    await expect(page.getByTitle(/^Pause/)).toBeVisible();
+  });
+
+  test("doesn't play by itself once paused, or from the very end", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+    await page.addInitScript(() => {
+      (window as any).__allowSound = true;
+    });
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/graphql", async (route) => {
+      if (route.request().postData()?.includes("captureTracksByTakeId"))
+        await held;
+      await route.fallback();
+    });
+    await openRecording(page);
+    await page.getByTitle(/^Play/).click();
+    await page.getByTitle(/^Pause/).click();
+    answer();
+    await expect(page.getByTitle("Show channels")).toBeVisible();
+    await page.waitForTimeout(2_000);
+    await expect(page.getByTitle(/^Play/)).toBeVisible();
+
+    await page.goto(`${page.url()}?t=${Date.now() + 60_000}`);
+    await expect(page.getByText(/^00:(\d\d) \/ 00:\1$/)).toBeVisible();
+    await page.waitForTimeout(2_000);
+    await expect(page.getByText(/^00:(\d\d) \/ 00:\1$/)).toBeVisible();
   });
 
   test("everything stays in reach on low screens", async ({

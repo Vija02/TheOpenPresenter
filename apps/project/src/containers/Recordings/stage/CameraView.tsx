@@ -17,6 +17,7 @@ export const CameraView = ({
   speed,
   live,
   sound,
+  onSoundBlocked,
 }: {
   camera: Camera;
   position: number | null;
@@ -24,9 +25,9 @@ export const CameraView = ({
   speed: number;
   live: boolean;
   sound: Volume | null;
+  onSoundBlocked: () => boolean;
 }) => {
   const video = useRef<HTMLVideoElement>(null);
-  const setMuted = sound?.setMuted;
   const volume = sound?.volume;
 
   const current =
@@ -65,9 +66,9 @@ export const CameraView = ({
         el.play().catch((err: unknown) => {
           // Interrupted by a pause or seek: nothing to do
           if ((err as Error)?.name !== "NotAllowedError") return;
-          // Sound needs a click first; play quietly until then
+          // Sound needs a click first
+          if (!onSoundBlocked()) return;
           el.muted = true;
-          setMuted?.(true);
           void el.play().catch(() => {});
         });
       }
@@ -80,7 +81,7 @@ export const CameraView = ({
       if (Math.abs(el.currentTime - expected) > slack)
         el.currentTime = expected;
     }
-  }, [part, current, position, playing, speed, live, setMuted]);
+  }, [part, current, position, playing, speed, live, onSoundBlocked]);
 
   if (!part) {
     if (position === null) return null;
