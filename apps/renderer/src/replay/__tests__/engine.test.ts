@@ -44,8 +44,8 @@ describe("replay engine", () => {
       new Y.Map(),
     );
     expect(outputsOf(old)).toEqual([
-      { id: "1", name: "Main" },
-      { id: "2", name: "Confidence monitor" },
+      { id: "1", name: "Main", programId: "1" },
+      { id: "2", name: "Confidence monitor", programId: "1" },
     ]);
   });
 });

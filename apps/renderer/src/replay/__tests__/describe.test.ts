@@ -64,7 +64,9 @@ describe("describeUpdates", () => {
   it("puts each recorded move in words", () => {
     const labels = describeUpdates(record(), 0, {
       "lyrics-presenter": "Lyrics",
-    }).map((activities) => activities.map((a) => `${a.kind}: ${a.label}`));
+    }).activities.map((activities) =>
+      activities.map((a) => `${a.kind}: ${a.label}`),
+    );
 
     expect(labels).toEqual([
       ["screen: Showed Worship"],
@@ -78,8 +80,21 @@ describe("describeUpdates", () => {
   });
 
   it("only describes from the start of the window", () => {
-    const result = describeUpdates(record(), 3500, {});
+    const result = describeUpdates(record(), 3500, {}).activities;
     expect(result.slice(0, 3).every((a) => a.length === 0)).toBe(true);
     expect(result[3]![0]!.label).toBe("Lyrics presenter: slide 3");
+  });
+
+  it("notes when an output shows another scene or song, not each slide", () => {
+    expect(describeUpdates(record(), 0, {}).moments).toEqual([
+      { at: 1000, programId: "1", title: "Worship" },
+      { at: 3000, programId: "1", title: "Amazing Grace" },
+    ]);
+  });
+
+  it("starts with what was already showing", () => {
+    expect(describeUpdates(record(), 3500, {}).moments).toEqual([
+      { at: 3500, programId: "1", title: "Amazing Grace" },
+    ]);
   });
 });

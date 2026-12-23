@@ -1,4 +1,4 @@
-import type { ActivityKind } from "@repo/lib";
+import type { ActivityKind, ReplayMoment } from "@repo/lib";
 import * as Y from "yjs";
 
 import type { ReplayData } from "./engine";
@@ -28,9 +28,13 @@ const humanize = (key: string) =>
 
 const asMap = (value: unknown) => (value instanceof Y.Map ? value : null);
 
-const sceneName = (root: Y.Map<unknown>, sceneId: string | undefined) => {
+const sceneName = (
+  root: Y.Map<unknown>,
+  sceneId: string | undefined,
+  unnamed = "a scene",
+) => {
   const name = asMap(asMap(root.get("data"))?.get(sceneId ?? ""))?.get("name");
-  return typeof name === "string" && name ? name : "a scene";
+  return typeof name === "string" && name ? name : unnamed;
 };
 
 const pluginOf = (
@@ -75,6 +79,27 @@ const nameById = (data: unknown, id: string, depth = 0): string | null => {
     }
   }
   return null;
+};
+
+/** The song or passage picked in the program's scene, or else the scene */
+const showing = (root: Y.Map<unknown>, programId: string) => {
+  const program = asMap(asMap(root.get("renderer"))?.get(programId));
+  const sceneId = program?.get("currentScene");
+  if (typeof sceneId !== "string") return null;
+  const scene = () => sceneName(root, sceneId, "Untitled scene");
+  const states = asMap(asMap(program?.get("children"))?.get(sceneId));
+  for (const [pluginId, state] of states?.entries() ?? []) {
+    for (const key of PICK_KEYS) {
+      const id = asMap(state)?.get(key);
+      if (typeof id !== "string" || !id) continue;
+      const data = pluginOf(root, sceneId, pluginId)?.get("pluginData");
+      return {
+        key: `${sceneId}/${id}`,
+        title: () => nameById(data, id) ?? scene(),
+      };
+    }
+  }
+  return { key: sceneId, title: scene };
 };
 
 const describePluginState = (
@@ -265,14 +290,14 @@ const describeEvent = (
 };
 
 /**
- * What each update from `from` on did, in words. Updates before `from` only
- * build the document up
+ * What each update from `from` on did, in words, and when each program moved
+ * on to something else. Updates before `from` only build the document up
  */
 export const describeUpdates = (
   data: ReplayData,
   from: number,
   titles: Titles,
-): Activity[][] => {
+): { activities: Activity[][]; moments: ReplayMoment[] } => {
   const doc = new Y.Doc();
   if (data.checkpoint) Y.applyUpdate(doc, data.checkpoint);
   const root = doc.getMap<unknown>();
@@ -283,10 +308,28 @@ export const describeUpdates = (
     }
   });
 
-  const result = data.updates.map((u) => {
+  const moments: ReplayMoment[] = [];
+  const shown = new Map<string, string | null>();
+  const noteMoments = (at: number) => {
+    for (const programId of asMap(root.get("renderer"))?.keys() ?? []) {
+      const now = showing(root, programId);
+      const key = now?.key ?? null;
+      if ((shown.get(programId) ?? null) === key) continue;
+      shown.set(programId, key);
+      moments.push({ at, programId, title: now?.title() ?? null });
+    }
+  };
+
+  let started = false;
+  const activities = data.updates.map((u) => {
+    if (!started && u.at >= from) {
+      started = true;
+      noteMoments(from);
+    }
     collected = [];
     Y.applyUpdate(doc, u.update);
     if (u.at < from) return [];
+    noteMoments(u.at);
     const seen = new Set<string>();
     return collected.filter((activity) => {
       if (seen.has(activity.label)) return false;
@@ -294,6 +337,7 @@ export const describeUpdates = (
       return true;
     });
   });
+  if (!started) noteMoments(from);
   doc.destroy();
-  return result;
+  return { activities, moments };
 };

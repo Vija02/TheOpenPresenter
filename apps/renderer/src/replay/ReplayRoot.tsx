@@ -168,7 +168,11 @@ export const ReplayRoot = ({ rendererId }: { rendererId: string }) => {
           : [];
       for (const creator of creators)
         titles[creator.pluginName] = creator.title;
-      const described = describeUpdates(data.current, start, titles);
+      const { activities, moments } = describeUpdates(
+        data.current,
+        start,
+        titles,
+      );
       // As set up by the end, which has any outputs added during the session
       const final = documentAt(data.current, end).doc;
       const outputs = outputsOf(final);
@@ -184,9 +188,10 @@ export const ReplayRoot = ({ rendererId }: { rendererId: string }) => {
             // A load checkpoint holds changes made while the project was closed
             author: u.author,
             closed: u.source === "checkpoint",
-            activities: described[i]!,
+            activities: activities[i]!,
           }))
           .filter((c) => c.at >= start && c.activities.length > 0),
+        moments,
         outputs,
         truncated: body.truncated,
       });
