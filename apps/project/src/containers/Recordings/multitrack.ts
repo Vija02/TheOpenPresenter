@@ -10,6 +10,8 @@ import {
 
 /** How far ahead each channel is decoded and scheduled */
 const WINDOW_S = 6;
+/** The longest piece scheduled at once */
+const PIECE_S = 1;
 /** Time to decode a buffer and hand it to the audio thread */
 const DECODE_S = 0.05;
 /** Waits before trying a channel that failed again; the last repeats */
@@ -93,6 +95,48 @@ export const frameGrid = (
     return Math.abs(snapped - t) < ROUNDING_S ? snapped : t;
   };
 };
+
+type Piece = { buffer: AudioBuffer; timestamp: number };
+
+/**
+ * Joins decoded buffers: thousands of 20 ms ones are slow to play on phones.
+ * The first goes out alone, so playing starts at once; then each piece doubles.
+ */
+export async function* joined(
+  items: AsyncIterable<Piece>,
+  context: BaseAudioContext,
+): AsyncGenerator<Piece> {
+  let held: Piece[] = [];
+  let seconds = 0;
+  let wanted = 0;
+  const join = (): Piece => {
+    const { buffer: first, timestamp } = held[0]!;
+    if (held.length === 1) return held[0]!;
+    const buffer = context.createBuffer(
+      first.numberOfChannels,
+      held.reduce((sum, { buffer }) => sum + buffer.length, 0),
+      first.sampleRate,
+    );
+    let at = 0;
+    for (const { buffer: part } of held) {
+      for (let c = 0; c < first.numberOfChannels; c++) {
+        buffer.copyToChannel(part.getChannelData(c), c, at);
+      }
+      at += part.length;
+    }
+    return { buffer, timestamp };
+  };
+  for await (const item of items) {
+    held.push(item);
+    seconds += item.buffer.duration;
+    if (seconds < wanted) continue;
+    yield join();
+    wanted = Math.min(PIECE_S, seconds * 2);
+    held = [];
+    seconds = 0;
+  }
+  if (held.length > 0) yield join();
+}
 
 const keyOf = (channel: Channel) => `${channel.id}|${channel.url}`;
 
@@ -252,9 +296,9 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
 
       // Counted on from the first buffer, so rounding never adds up
       let fileTime: number | null = null;
-      for await (const { buffer, timestamp } of file.sink.buffers(
-        from - ROUNDING_S,
-        until,
+      for await (const { buffer, timestamp } of joined(
+        file.sink.buffers(from - ROUNDING_S, until),
+        this.context,
       )) {
         if (!current()) return;
         fileTime ??= file.timeOf(timestamp);
