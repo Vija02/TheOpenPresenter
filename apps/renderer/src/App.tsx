@@ -10,7 +10,7 @@ import {
   PluginMetaDataProvider,
 } from "@repo/shared";
 import { useData, useHandleKeyPress, usePluginData } from "@repo/shared";
-import { useEffect, useMemo } from "react";
+import { Suspense, lazy, useEffect, useMemo } from "react";
 import { Route, Switch, useParams, useSearch } from "wouter";
 
 import { Body } from "./Body";
@@ -20,7 +20,10 @@ import { OrganizationFonts } from "./OrganizationFonts";
 import { OutputPresenceReporter } from "./OutputPresence";
 import { Screen } from "./Screen";
 import { LookSample } from "./preview/LookSample";
-import { ReplayRoot } from "./replay/ReplayRoot";
+
+const ReplayRoot = lazy(() =>
+  import("./replay/ReplayRoot").then((m) => ({ default: m.ReplayRoot })),
+);
 
 void detectWebPSupport();
 
@@ -105,7 +108,9 @@ function Root() {
         <OrganizationFonts />
         <ErrorProvider>
           <AudioCheckProvider>
-            <ReplayRoot rendererId={rendererId} />
+            <Suspense fallback={null}>
+              <ReplayRoot rendererId={rendererId} />
+            </Suspense>
           </AudioCheckProvider>
         </ErrorProvider>
       </PluginMetaDataProvider>
