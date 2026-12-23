@@ -15,7 +15,7 @@ import { type Moment, momentAt } from "../moments/moments";
 import type { Range } from "../timeline/timelineView";
 import { IconButton } from "./IconButton";
 import { Scrubber } from "./Scrubber";
-import { SPEEDS, selectClass } from "./Transport";
+import { SpeedControl } from "./SpeedControl";
 import { VolumeControl } from "./VolumeControl";
 import type { Playback } from "./usePlayback";
 import type { Volume } from "./useVolume";
@@ -94,18 +94,9 @@ export const PhonePlayer = ({
             Sound is off
           </button>
         )}
-        <select
-          aria-label="Speed"
-          className={`${selectClass} shrink-0`}
-          value={speed}
-          onChange={(e) => playback.setSpeed(Number(e.target.value))}
-        >
-          {SPEEDS.map((value) => (
-            <option key={value} value={value}>
-              {value}×
-            </option>
-          ))}
-        </select>
+        <div className="-mr-1.5">
+          <SpeedControl speed={speed} onChange={playback.setSpeed} />
+        </div>
       </div>
       <Scrubber
         whole={whole}
