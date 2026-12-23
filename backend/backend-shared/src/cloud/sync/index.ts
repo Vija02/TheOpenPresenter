@@ -5,6 +5,7 @@ export * from "./pluginTables";
 export * from "./projects";
 export * from "./media";
 export * from "./organization";
+export * from "./cloudPlan";
 export * from "./queue";
 export * from "./cloudHints";
 export * from "./recordings";

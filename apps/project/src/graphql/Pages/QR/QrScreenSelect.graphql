@@ -10,6 +10,7 @@ query QrScreenSelectPage {
           id
           name
           slug
+          billingUrl
           screens(orderBy: [NAME_ASC]) {
             nodes {
               id

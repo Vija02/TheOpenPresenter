@@ -273,6 +273,109 @@ describe("cloud_connection__sync", () => {
     });
   });
 
+  describe("plan", () => {
+    const localPlan = async () =>
+      (
+        await query(
+          `select cloud_plan, cloud_plan_checked_at is not null as checked,
+             app_hidden.organization_screen_limit(organization_id) as screen_limit
+           from app_public.cloud_connections where id = $1`,
+          [connectionId],
+        )
+      )[0];
+    const screenCount = async () =>
+      (
+        await query(
+          `select count(*)::int as n from app_public.screens where organization_id = $1`,
+          [orgId],
+        )
+      )[0].n;
+
+    test("copies the cloud organization's plan, and its limits follow", async () => {
+      fake.plan = "free";
+      await runTask();
+      expect(await localPlan()).toEqual({
+        cloud_plan: "free",
+        checked: true,
+        screen_limit: 3,
+      });
+
+      fake.plan = "business";
+      await runTask();
+      expect(await localPlan()).toMatchObject({
+        cloud_plan: "business",
+        screen_limit: null,
+      });
+    });
+
+    test("pulls screens past the limit that the cloud already has", async () => {
+      fake.plan = "free";
+      fake.tables.set(
+        "app_public.screens",
+        ["a", "b", "c", "d"].map((slug) => ({
+          id: randomUUID(),
+          organization_id: CLOUD_ORG_ID,
+          name: slug,
+          slug,
+          created_at: "2026-01-01T00:00:00+00:00",
+          updated_at: "2026-01-01T00:00:00+00:00",
+        })),
+      );
+      await runTask();
+      expect(await screenCount()).toBe(4);
+    });
+
+    test("records screens the cloud refused, until they land", async () => {
+      fake.screenCap = 3;
+      for (const slug of ["a", "b", "c", "d"]) {
+        await query(
+          `insert into app_public.screens (organization_id, name, slug)
+           values ($1, $2::text, $2::text)`,
+          [orgId, slug],
+        );
+      }
+      const overLimit = () =>
+        query(
+          `select s.slug::text from app_public.screens s
+           join app_private.cloud_sync_rejections r
+             on r.row_key = jsonb_build_object('slug', s.slug)
+           where s.organization_id = $1 and r.cloud_connection_id = $2
+             and r.entity = 'app_public.screens' and r.code = 'LIMIT'`,
+          [orgId, connectionId],
+        );
+
+      await runTask();
+      expect(await overLimit()).toHaveLength(1);
+
+      // Upgraded on the cloud
+      fake.screenCap = null;
+      await runTask();
+      expect(await overLimit()).toEqual([]);
+    });
+
+    test("has no limits when the cloud predates plans", async () => {
+      await query(
+        `update app_public.cloud_connections set cloud_plan = 'free' where id = $1`,
+        [connectionId],
+      );
+      fake.planUnsupported = true;
+      await runTask();
+      expect(await localPlan()).toMatchObject({
+        cloud_plan: null,
+        screen_limit: null,
+      });
+    });
+
+    test("keeps the last plan when the cloud can't be read", async () => {
+      fake.plan = "free";
+      await runTask();
+      // The rest of the sync fails too; only the plan matters here
+      fake.orgMissing = true;
+      await runTask().catch(() => {});
+      expect(await localPlan()).toMatchObject({ cloud_plan: "free" });
+    });
+  });
+
   describe("organization settings", () => {
     it("takes the cloud's on the first sync", async () => {
       // Connecting creates the local organization with the defaults
@@ -438,7 +541,10 @@ describe("cloud_connection__sync", () => {
 
   describe("live runs", () => {
     const runLive = () =>
-      task({ id: connectionId, trigger: "local_change", media: false }, helpers());
+      task(
+        { id: connectionId, trigger: "local_change", media: false },
+        helpers(),
+      );
 
     it("skips the media sync when not asked for it", async () => {
       await runLive();

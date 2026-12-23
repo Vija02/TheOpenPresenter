@@ -93,6 +93,11 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
     /** Runs before an organization push applies, e.g. to edit the cloud. */
     beforeOrganizationPush: null as null | (() => unknown),
 
+    // ----- Plan -----
+    plan: null as string | null,
+    /** As if the cloud predates plans. */
+    planUnsupported: false,
+
     // ----- Renderer sessions -----
     rendererSessionPushes: [] as SyncedRendererSession[][],
     rendererSessionsUnsupported: false,
@@ -105,6 +110,8 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
     pushed: new Map<string, TableChange[]>(),
     /** Refuse every table push, as if each row changed on the cloud. */
     rejectPushes: false,
+    /** Refuse new screens past this many, as the Free plan does. */
+    screenCap: null as number | null,
 
     // ----- Projects -----
     projects: [] as CloudProject[],
@@ -200,6 +207,15 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
           : !current || !sameTime(current.updated_at, change.expectedUpdatedAt);
       if (fake.rejectPushes || stale) {
         return { status: "rejected", reason: "changed on the cloud" };
+      }
+      if (
+        entity === "app_public.screens" &&
+        !current &&
+        change.row &&
+        fake.screenCap !== null &&
+        rows.length >= fake.screenCap
+      ) {
+        return { status: "rejected", reason: "plan is full", code: "LIMIT" };
       }
       if (!change.row) {
         rows.splice(index, 1);
@@ -488,6 +504,23 @@ export const startFakeCloud = async (syncTables: CloudSyncTable[]) => {
         fake.organization = variables.value;
         return { data: { [field]: { status: "applied" } } };
       }
+      case "organizationBySlug":
+        if (fake.planUnsupported) {
+          return {
+            errors: [
+              {
+                message: `Cannot query field "plan" on type "Organization".`,
+              },
+            ],
+          };
+        }
+        return {
+          data: {
+            [field]: fake.orgMissing
+              ? null
+              : { id: CLOUD_ORG_ID, plan: fake.plan },
+          },
+        };
       case "cloudRendererSessionsPush": {
         if (fake.rendererSessionsUnsupported) {
           return {
@@ -906,12 +939,15 @@ export const resetFakeCloud = (fake: FakeCloud) => {
   fake.organization = { ...defaultOrganization };
   fake.organizationPushes = [];
   fake.beforeOrganizationPush = null;
+  fake.plan = null;
+  fake.planUnsupported = false;
   fake.rendererSessionPushes = [];
   fake.rendererSessionsUnsupported = false;
   fake.tables.clear();
   fake.downloaded.clear();
   fake.pushed.clear();
   fake.rejectPushes = false;
+  fake.screenCap = null;
   fake.projects = [];
   fake.projectPushes = [];
   fake.rejectProjectPushes = false;

@@ -451,6 +451,33 @@ describe("as the cloud's visitor role", () => {
     });
   });
 
+  it("refuses a screen past the Free plan's limit, saying why", async () => {
+    await inCloud(async ({ client, orgId, userId }) => {
+      await becomeMember(client, orgId, userId);
+      await client.query(
+        "select set_config('app.billing_enabled', 'on', true)",
+      );
+      const results = await applyPushedChanges(
+        client,
+        tableNamed("screens"),
+        orgId,
+        userId,
+        ["a", "b", "c", "d"].map((slug) => ({
+          key: { slug },
+          expectedUpdatedAt: null,
+          row: { name: slug, slug },
+        })),
+      );
+      expect(results.map((r) => r.status)).toEqual([
+        "applied",
+        "applied",
+        "applied",
+        "rejected",
+      ]);
+      expect(results[3]).toMatchObject({ code: "LIMIT" });
+    });
+  });
+
   it("keeps a pushed screen's code, which members cannot otherwise choose", async () => {
     await inCloud(async ({ client, orgId, userId }) => {
       await becomeMember(client, orgId, userId);

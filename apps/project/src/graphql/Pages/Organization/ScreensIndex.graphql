@@ -3,10 +3,13 @@ query OrganizationScreensIndexPage($slug: String!) {
 
   organizationBySlug(slug: $slug) {
     id
+    screenLimit
+    billingUrl
     screens(orderBy: [NAME_ASC]) {
       nodes {
         id
         ...Screen
+        overCloudLimit
       }
     }
   }

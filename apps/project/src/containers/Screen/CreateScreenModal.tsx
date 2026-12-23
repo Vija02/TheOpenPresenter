@@ -1,6 +1,7 @@
+import { BillingLink } from "@/containers/Billing/BillingLink";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { ScreenFragment, useCreateScreenMutation } from "@repo/graphql";
-import { extractError, globalState } from "@repo/lib";
+import { extractError, getCodeFromError, globalState } from "@repo/lib";
 import { captureEvent } from "@repo/observability/initAnalytics";
 import {
   Alert,
@@ -30,11 +31,13 @@ type FormInputs = z.infer<typeof formSchema>;
 
 export type CreateScreenModalPropTypes = {
   organizationId: string;
+  billingHref?: string;
   onCreated?: (screen: ScreenFragment) => void;
 };
 
 const CreateScreenModal = ({
   organizationId,
+  billingHref,
   onCreated,
 }: CreateScreenModalPropTypes) => {
   const { isOpen, onToggle, resetData } = useOverlayToggle();
@@ -94,10 +97,28 @@ const CreateScreenModal = ({
             <DialogTitle>New Virtual Screen</DialogTitle>
           </DialogHeader>
           <DialogBody>
-            {error && (
-              <Alert variant="destructive" title="Error" className="mb-4">
-                {extractError(error).message}
-              </Alert>
+            {error && getCodeFromError(error) === "LIMIT" ? (
+              <Alert
+                title="You've reached your screen limit"
+                subtitle={extractError(error).message}
+                className="mb-4"
+                action={
+                  billingHref && (
+                    <BillingLink
+                      href={billingHref}
+                      className="text-sm font-medium text-inherit! underline underline-offset-2"
+                    >
+                      See plans
+                    </BillingLink>
+                  )
+                }
+              />
+            ) : (
+              error && (
+                <Alert variant="destructive" title="Error" className="mb-4">
+                  {extractError(error).message}
+                </Alert>
+              )
             )}
 
             <InputControl

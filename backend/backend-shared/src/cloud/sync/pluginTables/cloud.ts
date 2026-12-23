@@ -25,7 +25,12 @@ export type PushChange = {
 
 export type PushResult =
   | { status: "applied"; updatedAt: string | null }
-  | { status: "rejected"; reason: string };
+  | {
+      status: "rejected";
+      reason: string;
+      /** The database error code, e.g. LIMIT when the plan is full. */
+      code?: string;
+    };
 
 /** Lets triggers trust values only sync may set, e.g. a screen's code. */
 export const MARK_CLOUD_SYNC =
@@ -120,9 +125,11 @@ export const applyPushedChanges = async (
       await client.query("release savepoint cloud_sync_push");
     } catch (err) {
       await client.query("rollback to savepoint cloud_sync_push");
+      const code = (err as { code?: unknown } | null)?.code;
       results.push({
         status: "rejected",
         reason: err instanceof Error ? err.message : String(err),
+        ...(typeof code === "string" ? { code } : {}),
       });
     }
   }
