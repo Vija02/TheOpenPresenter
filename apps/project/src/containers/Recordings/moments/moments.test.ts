@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { momentAt, toMoments } from "./moments";
+import { momentAt, snapToMoment, toMoments } from "./moments";
 
 const on = (programId: string) => (seconds: number, title: string | null) => ({
   at: seconds * 1000,
@@ -68,5 +68,26 @@ describe("momentAt", () => {
     expect([0, 10, 25, null].map((p) => momentAt(moments, p))).toEqual([
       0, -1, 1, -1,
     ]);
+  });
+});
+
+describe("snapToMoment", () => {
+  const moments = [
+    { title: "A", at: 0, end: 300 },
+    { title: "B", at: 300, end: 330 },
+    { title: "C", at: 330, end: 900 },
+  ];
+  const snap = (at: number) => snapToMoment(moments, at, 50);
+
+  it("pulls to a start that's close, from either side", () => {
+    expect([260, 345, 40].map(snap)).toEqual([300, 330, 0]);
+  });
+
+  it("leaves everywhere else alone", () => {
+    expect([150, 240, 600].map(snap)).toEqual([150, 240, 600]);
+  });
+
+  it("can still land inside a short moment", () => {
+    expect([305, 315, 325].map(snap)).toEqual([300, 315, 330]);
   });
 });

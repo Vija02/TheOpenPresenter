@@ -25,7 +25,7 @@ export const TimelineBar = ({
 
   return (
     <div className="flex h-9 items-center border-t border-stroke bg-gray-50">
-      <div className="flex w-[120px] shrink-0 items-center px-2 lg:w-(--lane-head)">
+      <div className="flex w-(--lane-head) shrink-0 items-center px-2">
         <button
           type="button"
           title="Zoom the timeline out"
