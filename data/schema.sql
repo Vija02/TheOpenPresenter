@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Th9eb3aTiehRhF2RykHt53bZSfVzK4JWtRhrX22zTCd2fre2l6btn3i9bmHBY9e
+\restrict bkaaHhbkmTtfOaopNFRjJb8GrSNHeF88TcUPX2GbK0LFmwmnJW54BMhtXP93XDp
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -732,6 +732,46 @@ CREATE FUNCTION app_hidden.organization_id_by_slug(p_slug text) RETURNS uuid
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
   select id from app_public.organizations where slug = p_slug;
+$$;
+
+
+--
+-- Name: organization_plan(uuid); Type: FUNCTION; Schema: app_hidden; Owner: -
+--
+
+CREATE FUNCTION app_hidden.organization_plan(org_id uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select case
+    when coalesce(current_setting('app.billing_enabled', true), '') <> 'on' then (
+      select c.cloud_plan from app_public.cloud_connections c
+      where c.organization_id = org_id and c.target_organization_slug is not null
+    )
+    when exists (
+      select 1 from app_private.organization_billing b
+      where b.organization_id = org_id
+        and (coalesce(b.lifetime_room_count, 0) > 0 or coalesce(b.plan, 'free') <> 'free')
+    ) then 'business'
+    when exists (
+      select 1 from app_private.organization_sponsorships s
+      where s.organization_id = org_id and s.ended_at is null
+    ) then 'business'
+    else 'free'
+  end;
+$$;
+
+
+--
+-- Name: organization_screen_limit(uuid); Type: FUNCTION; Schema: app_hidden; Owner: -
+--
+
+CREATE FUNCTION app_hidden.organization_screen_limit(org_id uuid) RETURNS integer
+    LANGUAGE sql STABLE
+    AS $$
+  select case app_hidden.organization_plan(org_id)
+    when 'free' then 3
+  end;
 $$;
 
 
@@ -2469,6 +2509,41 @@ begin
     raise exception 'Cannot assign this category to this project since they below to different organization' using errcode='CRORG';
   end if;
   return NEW;
+end;
+$$;
+
+
+--
+-- Name: tg_screens__enforce_limit(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_screens__enforce_limit() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  v_limit int := app_hidden.organization_screen_limit(new.organization_id);
+begin
+  if v_limit is null then
+    return new;
+  end if;
+
+  -- Pulled from the cloud, which already allowed it
+  if coalesce(current_setting('app.billing_enabled', true), '') <> 'on'
+    and current_setting('app.cloud_sync', true) = 'on'
+  then
+    return new;
+  end if;
+
+  -- Serialize concurrent creates in the same org so the count holds
+  perform pg_advisory_xact_lock(hashtext('screen_limit:' || new.organization_id::text));
+
+  if (select count(*) from app_public.screens where organization_id = new.organization_id) >= v_limit then
+    raise exception 'The Free plan includes up to % virtual screens. Upgrade to add more.', v_limit
+      using errcode = 'LIMIT';
+  end if;
+
+  return new;
 end;
 $$;
 
@@ -4268,6 +4343,29 @@ COMMENT ON FUNCTION app_public.organizations_billing_info(org app_public.organiz
 
 
 --
+-- Name: organizations_billing_url(app_public.organizations); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.organizations_billing_url(org app_public.organizations) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select rtrim(c.host, '/') || '/o/' || c.target_organization_slug || '/billing'
+  from app_public.cloud_connections c
+  where c.organization_id = org.id
+    and c.target_organization_slug is not null
+    and org.id in (select app_public.current_user_member_organization_ids());
+$$;
+
+
+--
+-- Name: FUNCTION organizations_billing_url(org app_public.organizations); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.organizations_billing_url(org app_public.organizations) IS 'The billing page of the linked cloud organization, or null to use this server''s own.';
+
+
+--
 -- Name: organizations_current_user_is_billing_contact(app_public.organizations); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4302,6 +4400,26 @@ $$;
 
 
 --
+-- Name: organizations_plan(app_public.organizations); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.organizations_plan(org app_public.organizations) RETURNS text
+    LANGUAGE sql STABLE
+    AS $$
+  -- Members only: it tells whether the organization pays
+  select app_hidden.organization_plan(org.id)
+  where org.id in (select app_public.current_user_member_organization_ids());
+$$;
+
+
+--
+-- Name: FUNCTION organizations_plan(org app_public.organizations); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.organizations_plan(org app_public.organizations) IS 'The plan its limits come from: ''free'' or ''business''. Null when unknown, which means no limits.';
+
+
+--
 -- Name: organizations_public_search(text); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -4310,6 +4428,26 @@ CREATE FUNCTION app_public.organizations_public_search(search_string text) RETUR
     AS $$
   select * from app_public.organizations o where o.is_public is true AND o.name ILIKE '%' || search_string || '%';
 $$;
+
+
+--
+-- Name: organizations_screen_limit(app_public.organizations); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.organizations_screen_limit(org app_public.organizations) RETURNS integer
+    LANGUAGE sql STABLE
+    AS $$
+  -- Members only: it tells whether the organization pays
+  select app_hidden.organization_screen_limit(org.id)
+  where org.id in (select app_public.current_user_member_organization_ids());
+$$;
+
+
+--
+-- Name: FUNCTION organizations_screen_limit(org app_public.organizations); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.organizations_screen_limit(org app_public.organizations) IS 'How many virtual screens this organization can have, or null for no limit.';
 
 
 --
@@ -5387,6 +5525,34 @@ COMMENT ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_s
 
 
 --
+-- Name: screens_over_cloud_limit(app_public.screens); Type: FUNCTION; Schema: app_public; Owner: -
+--
+
+CREATE FUNCTION app_public.screens_over_cloud_limit(screen app_public.screens) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select exists (
+    select 1
+    from app_public.cloud_connections c
+    join app_private.cloud_sync_rejections r on r.cloud_connection_id = c.id
+    where c.organization_id = screen.organization_id
+      and r.entity = 'app_public.screens'
+      and r.row_key = jsonb_build_object('slug', screen.slug)
+      and r.code = 'LIMIT'
+  )
+  and screen.organization_id in (select app_public.current_user_member_organization_ids());
+$$;
+
+
+--
+-- Name: FUNCTION screens_over_cloud_limit(screen app_public.screens); Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON FUNCTION app_public.screens_over_cloud_limit(screen app_public.screens) IS 'True when the cloud refused this screen because its plan''s screen limit is reached.';
+
+
+--
 -- Name: set_capture_source_enabled(uuid, boolean); Type: FUNCTION; Schema: app_public; Owner: -
 --
 
@@ -6212,6 +6378,20 @@ CREATE TABLE app_private.cloud_sync_presence (
 
 
 --
+-- Name: cloud_sync_rejections; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.cloud_sync_rejections (
+    cloud_connection_id uuid NOT NULL,
+    entity text NOT NULL,
+    row_key jsonb NOT NULL,
+    code text,
+    reason text NOT NULL,
+    rejected_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: cloud_sync_rows; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -6789,8 +6969,26 @@ CREATE TABLE app_public.cloud_connections (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     cloud_user_id uuid,
-    cloud_user_name text
+    cloud_user_name text,
+    cloud_plan text,
+    cloud_plan_checked_at timestamp with time zone
 );
+
+
+--
+-- Name: COLUMN cloud_connections.cloud_plan; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.cloud_connections.cloud_plan IS '@omit create,update
+The linked cloud organization''s plan, refreshed on every sync. Null when unknown.';
+
+
+--
+-- Name: COLUMN cloud_connections.cloud_plan_checked_at; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.cloud_connections.cloud_plan_checked_at IS '@omit create,update
+When `cloud_plan` was last read from the cloud.';
 
 
 --
@@ -7213,6 +7411,14 @@ ALTER TABLE ONLY app_private.capture_track_uploads
 
 ALTER TABLE ONLY app_private.cloud_sync_presence
     ADD CONSTRAINT cloud_sync_presence_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: cloud_sync_rejections cloud_sync_rejections_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.cloud_sync_rejections
+    ADD CONSTRAINT cloud_sync_rejections_pkey PRIMARY KEY (cloud_connection_id, entity, row_key);
 
 
 --
@@ -8956,6 +9162,13 @@ CREATE TRIGGER _200_create_default_category AFTER INSERT ON app_public.organizat
 
 
 --
+-- Name: screens _200_enforce_screen_limit; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _200_enforce_screen_limit BEFORE INSERT ON app_public.screens FOR EACH ROW EXECUTE FUNCTION app_private.tg_screens__enforce_limit();
+
+
+--
 -- Name: user_emails _200_forbid_existing_email; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -9415,6 +9628,14 @@ ALTER TABLE ONLY app_private.capture_track_uploads
 
 ALTER TABLE ONLY app_private.cloud_sync_presence
     ADD CONSTRAINT cloud_sync_presence_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: cloud_sync_rejections cloud_sync_rejections_cloud_connection_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.cloud_sync_rejections
+    ADD CONSTRAINT cloud_sync_rejections_cloud_connection_id_fkey FOREIGN KEY (cloud_connection_id) REFERENCES app_public.cloud_connections(id) ON DELETE CASCADE;
 
 
 --
@@ -10272,6 +10493,12 @@ ALTER TABLE app_private.capture_track_pieces ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE app_private.capture_track_uploads ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: cloud_sync_rejections; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.cloud_sync_rejections ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: cloud_sync_rows; Type: ROW SECURITY; Schema: app_private; Owner: -
@@ -11570,6 +11797,22 @@ GRANT ALL ON FUNCTION app_hidden.organization_id_by_slug(p_slug text) TO theopen
 
 
 --
+-- Name: FUNCTION organization_plan(org_id uuid); Type: ACL; Schema: app_hidden; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_hidden.organization_plan(org_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.organization_plan(org_id uuid) TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION organization_screen_limit(org_id uuid); Type: ACL; Schema: app_hidden; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_hidden.organization_screen_limit(org_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.organization_screen_limit(org_id uuid) TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION project_window(project app_public.projects); Type: ACL; Schema: app_hidden; Owner: -
 --
 
@@ -11967,6 +12210,13 @@ REVOKE ALL ON FUNCTION app_private.tg_project_tags__forbid_if_project_and_tag_wi
 --
 
 REVOKE ALL ON FUNCTION app_private.tg_projects__forbid_if_category_is_not_same_org() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION tg_screens__enforce_limit(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_screens__enforce_limit() FROM PUBLIC;
 
 
 --
@@ -12436,6 +12686,14 @@ GRANT ALL ON FUNCTION app_public.organizations_billing_info(org app_public.organ
 
 
 --
+-- Name: FUNCTION organizations_billing_url(org app_public.organizations); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.organizations_billing_url(org app_public.organizations) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.organizations_billing_url(org app_public.organizations) TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION organizations_current_user_is_billing_contact(org app_public.organizations); Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -12452,11 +12710,27 @@ GRANT ALL ON FUNCTION app_public.organizations_current_user_is_owner(org app_pub
 
 
 --
+-- Name: FUNCTION organizations_plan(org app_public.organizations); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.organizations_plan(org app_public.organizations) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.organizations_plan(org app_public.organizations) TO theopenpresenter_visitor;
+
+
+--
 -- Name: FUNCTION organizations_public_search(search_string text); Type: ACL; Schema: app_public; Owner: -
 --
 
 REVOKE ALL ON FUNCTION app_public.organizations_public_search(search_string text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.organizations_public_search(search_string text) TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION organizations_screen_limit(org app_public.organizations); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.organizations_screen_limit(org app_public.organizations) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.organizations_screen_limit(org app_public.organizations) TO theopenpresenter_visitor;
 
 
 --
@@ -12924,6 +13198,14 @@ GRANT ALL ON FUNCTION app_public.screen_by_code(p_code text) TO theopenpresenter
 
 REVOKE ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) FROM PUBLIC;
 GRANT ALL ON FUNCTION app_public.screen_login_metadata(p_org_slug text, p_screen_slug text) TO theopenpresenter_visitor;
+
+
+--
+-- Name: FUNCTION screens_over_cloud_limit(screen app_public.screens); Type: ACL; Schema: app_public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_public.screens_over_cloud_limit(screen app_public.screens) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_public.screens_over_cloud_limit(screen app_public.screens) TO theopenpresenter_visitor;
 
 
 --
@@ -13634,5 +13916,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Th9eb3aTiehRhF2RykHt53bZSfVzK4JWtRhrX22zTCd2fre2l6btn3i9bmHBY9e
+\unrestrict bkaaHhbkmTtfOaopNFRjJb8GrSNHeF88TcUPX2GbK0LFmwmnJW54BMhtXP93XDp
 

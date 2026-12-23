@@ -101,6 +101,14 @@ const task: Task = async (inPayload, helpers) => {
       );
     }
 
+    // Before tables, so screens made here are held to the cloud's plan
+    try {
+      const plan = await cloud.syncCloudPlan(withPgClient, cloudConnection);
+      log.info(plan, "Synced plan");
+    } catch (planErr) {
+      log.warn({ err: planErr }, "Failed to sync plan");
+    }
+
     // ========================================================================== //
     // ===================== @cloudSync tables (incl. plugins) ================== //
     // ========================================================================== //

@@ -1,4 +1,5 @@
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
+import { BillingLink } from "@/containers/Billing/BillingLink";
 import CreateScreenModal from "@/containers/Screen/CreateScreenModal";
 import { PendingRequestsPanel } from "@/containers/Screen/PendingRequestsPanel";
 import { useOrganizationSlug } from "@/lib/permissionHooks/organization";
@@ -6,7 +7,14 @@ import {
   ScreenFragment,
   useOrganizationScreensIndexPageQuery,
 } from "@repo/graphql";
-import { Button, HelpSheet, HelpTopic, Link, OverlayToggle } from "@repo/ui";
+import {
+  Alert,
+  Button,
+  HelpSheet,
+  HelpTopic,
+  Link,
+  OverlayToggle,
+} from "@repo/ui";
 import type { ReactNode } from "react";
 import { IconType } from "react-icons";
 import {
@@ -24,6 +32,8 @@ import {
 } from "react-icons/pi";
 import { Link as WouterLink, useLocation } from "wouter";
 
+type ScreenItem = ScreenFragment & { overCloudLimit?: boolean | null };
+
 const OrganizationScreensPage = () => {
   const orgSlug = useOrganizationSlug();
   const query = useOrganizationScreensIndexPageQuery({
@@ -33,6 +43,9 @@ const OrganizationScreensPage = () => {
 
   const organizationId = data?.organizationBySlug?.id;
   const screens = data?.organizationBySlug?.screens.nodes ?? [];
+  const screenLimit = data?.organizationBySlug?.screenLimit ?? null;
+  const billingHref =
+    data?.organizationBySlug?.billingUrl ?? `/o/${orgSlug}/billing`;
   const isEmpty = !fetching && !!data && screens.length === 0;
 
   return (
@@ -44,12 +57,14 @@ const OrganizationScreensPage = () => {
       )}
 
       {isEmpty ? (
-        <EmptyState organizationId={organizationId} />
+        <EmptyState organizationId={organizationId} billingHref={billingHref} />
       ) : (
         <ScreensOverview
           organizationId={organizationId}
           orgSlug={orgSlug}
           screens={screens}
+          screenLimit={screenLimit}
+          billingHref={billingHref}
         />
       )}
     </SharedOrgLayout>
@@ -60,10 +75,12 @@ export default OrganizationScreensPage;
 
 const NewScreenButton = ({
   organizationId,
+  billingHref,
   label,
   size,
 }: {
   organizationId: string | undefined;
+  billingHref: string;
   label: string;
   size?: "sm" | "default";
 }) => {
@@ -81,6 +98,7 @@ const NewScreenButton = ({
     >
       <CreateScreenModal
         organizationId={organizationId}
+        billingHref={billingHref}
         onCreated={(screen) =>
           setLocation(`/o/${orgSlug}/screens/${screen.slug}/admin?setup=1`)
         }
@@ -107,8 +125,10 @@ const GuestsLink = ({ orgSlug }: { orgSlug: string }) => (
 
 const EmptyState = ({
   organizationId,
+  billingHref,
 }: {
   organizationId: string | undefined;
+  billingHref: string;
 }) => (
   <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] items-center lg:min-h-[calc(100dvh-10rem)]">
     <div className="max-w-xl">
@@ -132,6 +152,7 @@ const EmptyState = ({
       <div className="mt-8">
         <NewScreenButton
           organizationId={organizationId}
+          billingHref={billingHref}
           label="New virtual screen"
         />
       </div>
@@ -282,41 +303,95 @@ const ScreensOverview = ({
   organizationId,
   orgSlug,
   screens,
+  screenLimit,
+  billingHref,
 }: {
   organizationId: string | undefined;
   orgSlug: string;
-  screens: readonly ScreenFragment[];
-}) => (
-  <>
-    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6">
-      <div className="min-w-0">
-        <div className="flex items-center gap-1 mb-1">
-          <h1 className="text-2xl font-bold mb-0">Virtual Screens</h1>
-          <ScreensHelp orgSlug={orgSlug} />
+  screens: readonly ScreenItem[];
+  screenLimit: number | null;
+  billingHref: string;
+}) => {
+  const atLimit = screenLimit !== null && screens.length >= screenLimit;
+  const notOnCloud = screens.filter((s) => s.overCloudLimit).length;
+  return (
+    <>
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1 mb-1">
+            <h1 className="text-2xl font-bold mb-0">Virtual Screens</h1>
+            <ScreensHelp orgSlug={orgSlug} />
+          </div>
+          <p className="text-secondary max-w-2xl">
+            Your organization's displays. Choose what each one shows and it
+            updates on its own.
+          </p>
         </div>
-        <p className="text-secondary max-w-2xl">
-          Your organization's displays. Choose what each one shows and it
-          updates on its own.
-        </p>
+        <div className="shrink-0">
+          {atLimit ? (
+            <Button variant="outline" size="sm" asChild>
+              <BillingLink href={billingHref}>
+                Upgrade for more screens
+              </BillingLink>
+            </Button>
+          ) : (
+            <NewScreenButton
+              organizationId={organizationId}
+              billingHref={billingHref}
+              label="New"
+              size="sm"
+            />
+          )}
+        </div>
       </div>
-      <div className="shrink-0">
-        <NewScreenButton
-          organizationId={organizationId}
-          label="New"
-          size="sm"
+
+      {notOnCloud > 0 && (
+        <Alert
+          variant="warning"
+          className="mb-6"
+          title={
+            notOnCloud === 1
+              ? "1 screen isn't on the cloud"
+              : `${notOnCloud} screens aren't on the cloud`
+          }
+          subtitle="Your cloud plan has no room for more screens, so these only work on this computer. Upgrade, or delete screens you don't need."
+          action={
+            <BillingLink
+              href={billingHref}
+              className="text-sm font-medium text-inherit! underline underline-offset-2"
+            >
+              See plans
+            </BillingLink>
+          }
         />
+      )}
+
+      {atLimit && notOnCloud === 0 && (
+        <Alert
+          className="mb-6"
+          title={`The Free plan includes up to ${screenLimit} virtual screens`}
+          subtitle="Upgrade to add more."
+          action={
+            <BillingLink
+              href={billingHref}
+              className="text-sm font-medium text-inherit! underline underline-offset-2"
+            >
+              See plans
+            </BillingLink>
+          }
+        />
+      )}
+
+      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 mb-10">
+        {screens.map((screen) => (
+          <ScreenCard key={screen.id} screen={screen} orgSlug={orgSlug} />
+        ))}
       </div>
-    </div>
 
-    <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 mb-10">
-      {screens.map((screen) => (
-        <ScreenCard key={screen.id} screen={screen} orgSlug={orgSlug} />
-      ))}
-    </div>
-
-    <GuestsLink orgSlug={orgSlug} />
-  </>
-);
+      <GuestsLink orgSlug={orgSlug} />
+    </>
+  );
+};
 
 const ScreensHelp = ({ orgSlug }: { orgSlug: string }) => (
   <HelpSheet
@@ -359,7 +434,7 @@ const ScreenCard = ({
   screen,
   orgSlug,
 }: {
-  screen: ScreenFragment;
+  screen: ScreenItem;
   orgSlug: string;
 }) => {
   const current = screen.currentProject;
@@ -403,6 +478,11 @@ const ScreenCard = ({
           <p className="text-xs text-tertiary truncate">
             {isLive ? `Showing ${projectName}` : "Idle"}
           </p>
+          {screen.overCloudLimit && (
+            <p className="text-xs text-fill-warning truncate">
+              Only on this computer
+            </p>
+          )}
         </div>
         <PiArrowRight className="shrink-0 text-tertiary transition-transform group-hover:translate-x-0.5" />
       </div>

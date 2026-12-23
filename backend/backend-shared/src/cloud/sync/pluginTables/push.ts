@@ -169,7 +169,11 @@ export const pushLocalChanges = async (
   const pending = deletes ? all : all.filter((c) => c.kind !== "delete");
 
   let pushed = 0;
-  let rejected = 0;
+  const rejections: {
+    row_key: Record<string, unknown>;
+    code: string | null;
+    reason: string;
+  }[] = [];
   for (const batch of inBatches(pending, PUSH_BATCH)) {
     const results = await send(
       batch.map((c) => ({
@@ -189,7 +193,15 @@ export const pushLocalChanges = async (
           result: PushResult & { status: "applied" };
         } => x.result?.status === "applied",
       );
-    rejected += batch.length - landed.length;
+    batch.forEach((change, index) => {
+      const result = results[index];
+      if (result?.status === "applied") return;
+      rejections.push({
+        row_key: change.row_key,
+        code: result?.code ?? null,
+        reason: result?.reason ?? "no answer from the cloud",
+      });
+    });
     pushed += landed.length;
     if (landed.length === 0) continue;
 
@@ -239,5 +251,25 @@ export const pushLocalChanges = async (
     );
   }
 
-  return { pushed, rejected };
+  // Kept so refused rows can be shown, e.g. screens over the cloud's limit
+  await withPgClient(async (pgClient) => {
+    await pgClient.query(
+      `delete from app_private.cloud_sync_rejections
+        where cloud_connection_id = $1 and entity = $2`,
+      [cloudConnectionId, entity],
+    );
+    if (rejections.length === 0) return;
+    await pgClient.query(
+      `
+        insert into app_private.cloud_sync_rejections
+          (cloud_connection_id, entity, row_key, code, reason)
+        select $1, $2, row_key, code, reason
+        from jsonb_to_recordset($3::jsonb) as x(row_key jsonb, code text, reason text)
+        on conflict (cloud_connection_id, entity, row_key) do nothing
+      `,
+      [cloudConnectionId, entity, JSON.stringify(rejections)],
+    );
+  });
+
+  return { pushed, rejected: rejections.length };
 };

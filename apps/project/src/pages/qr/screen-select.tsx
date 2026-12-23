@@ -21,7 +21,11 @@ type OrgInfo = {
   id: string;
   name: string;
   slug: string;
+  billingUrl?: string | null;
 };
+
+const billingHrefFor = (org: OrgInfo) =>
+  org.billingUrl ?? `/o/${org.slug}/billing`;
 
 type ScreenInfo = {
   id: string;
@@ -173,7 +177,10 @@ const OrgSection = ({ org, screens, onSelect }: OrgSectionProps) => {
             </button>
           )}
         >
-          <CreateScreenModal organizationId={org.id} />
+          <CreateScreenModal
+            organizationId={org.id}
+            billingHref={billingHrefFor(org)}
+          />
         </OverlayToggle>
       </div>
     </section>
@@ -214,7 +221,10 @@ const EmptyNoScreens = ({ orgs }: EmptyNoScreensProps) => {
             </Button>
           )}
         >
-          <CreateScreenModal organizationId={orgs[0]!.id} />
+          <CreateScreenModal
+            organizationId={orgs[0]!.id}
+            billingHref={billingHrefFor(orgs[0]!)}
+          />
         </OverlayToggle>
       </div>
     );
@@ -261,7 +271,10 @@ const EmptyNoScreens = ({ orgs }: EmptyNoScreensProps) => {
               </button>
             )}
           >
-            <CreateScreenModal organizationId={org.id} />
+            <CreateScreenModal
+              organizationId={org.id}
+              billingHref={billingHrefFor(org)}
+            />
           </OverlayToggle>
         ))}
       </div>

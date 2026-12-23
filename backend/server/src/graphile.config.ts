@@ -281,6 +281,9 @@ export function getPostGraphileOptions({
 
         // A studio's sync writing here: its own writes hint everyone but itself
         "app.cloud_sync_origin": cloud.cloudSyncOriginFromHeaders(req.headers),
+
+        // Billing decides the plan here; without it, the plan comes from the linked cloud
+        "app.billing_enabled": process.env.STRIPE_SECRET_KEY ? "on" : "",
       };
     },
 

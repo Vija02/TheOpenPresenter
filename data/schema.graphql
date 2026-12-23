@@ -1974,6 +1974,14 @@ enum ClientPluginsOrderBy {
 }
 
 type CloudConnection {
+  """
+  The linked cloud organization's plan, refreshed on every sync. Null when unknown.
+  """
+  cloudPlan: String
+
+  """When `cloud_plan` was last read from the cloud."""
+  cloudPlanCheckedAt: Datetime
+
   """Reads and enables pagination through a set of `CloudSyncRun`."""
   cloudSyncRuns(
     """Read all values in the set after (below) this cursor."""
@@ -6220,6 +6228,11 @@ type Organization {
   """
   billingInfo: OrganizationBillingInfo
 
+  """
+  The billing page of the linked cloud organization, or null to use this server's own.
+  """
+  billingUrl: String
+
   """Reads and enables pagination through a set of `CaptureMix`."""
   captureMixes(
     """Read all values in the set after (below) this cursor."""
@@ -6787,6 +6800,11 @@ type Organization {
   """The kind of organization this is (e.g. church, venue)"""
   organizationType: OrganizationType!
 
+  """
+  The plan its limits come from: 'free' or 'business'. Null when unknown, which means no limits.
+  """
+  plan: String
+
   """Reads and enables pagination through a set of `Project`."""
   projects(
     """Read all values in the set after (below) this cursor."""
@@ -6888,6 +6906,11 @@ type Organization {
     """The method to use when ordering `ScreenGuest`."""
     orderBy: [ScreenGuestsOrderBy!] = [PRIMARY_KEY_ASC]
   ): ScreenGuestsConnection!
+
+  """
+  How many virtual screens this organization can have, or null for no limit.
+  """
+  screenLimit: Int
 
   """Reads and enables pagination through a set of `Screen`."""
   screens(
@@ -7216,6 +7239,9 @@ input OrganizationFilter {
   """Checks for all expressions in this list."""
   and: [OrganizationFilter!]
 
+  """Filter by the object’s `billingUrl` field."""
+  billingUrl: StringFilter
+
   """Filter by the object’s `currentUserIsBillingContact` field."""
   currentUserIsBillingContact: BooleanFilter
 
@@ -7233,6 +7259,12 @@ input OrganizationFilter {
 
   """Checks for any expressions in this list."""
   or: [OrganizationFilter!]
+
+  """Filter by the object’s `plan` field."""
+  plan: StringFilter
+
+  """Filter by the object’s `screenLimit` field."""
+  screenLimit: IntFilter
 
   """Filter by the object’s `slug` field."""
   slug: StringFilter
@@ -10484,6 +10516,11 @@ type Screen {
   organizationId: UUID!
 
   """
+  True when the cloud refused this screen because its plan's screen limit is reached.
+  """
+  overCloudLimit: Boolean
+
+  """
   Master switch for the registered-guest path on this screen. When false, registered guests cannot sign in or claim control regardless of the on_empty/on_takeover policies.
   """
   registeredGuestEnabled: Boolean!
@@ -10997,6 +11034,9 @@ input ScreenFilter {
 
   """Filter by the object’s `organizationId` field."""
   organizationId: UUIDFilter
+
+  """Filter by the object’s `overCloudLimit` field."""
+  overCloudLimit: BooleanFilter
 
   """Filter by the object’s `slug` field."""
   slug: StringFilter
