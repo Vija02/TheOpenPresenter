@@ -285,7 +285,8 @@ const CreateProjectModal = ({
       <Form {...form}>
         {/* The name field focuses itself */}
         <DialogContent
-          className="project--create-dialog max-w-2xl"
+          phone="sheet"
+          className="max-w-2xl"
           initialFocus={false}
           render={
             <form onSubmit={form.handleSubmit((data) => submit(data, false))} />

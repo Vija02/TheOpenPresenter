@@ -100,9 +100,15 @@ const dialogPopupVariants = cva("ui--dialog-popup", {
       "3xl": "md:max-w-3xl",
       full: "max-w-full",
     },
+    /** How it opens on phones */
+    phone: {
+      full: "",
+      sheet: "ui--dialog-popup__sheet",
+    },
   },
   defaultVariants: {
     size: "default",
+    phone: "full",
   },
 });
 
@@ -110,6 +116,7 @@ function DialogContent({
   className,
   children,
   size,
+  phone,
   hideCloseButton = false,
   ...props
 }: React.ComponentProps<typeof BaseDialog.Popup> &
@@ -121,7 +128,7 @@ function DialogContent({
       <DialogBackdrop forceRender />
       <BaseDialog.Popup
         data-slot="dialog-content"
-        className={cn(dialogPopupVariants({ size, className }))}
+        className={cn(dialogPopupVariants({ size, phone, className }))}
         {...props}
       >
         <KeyboardInset />
