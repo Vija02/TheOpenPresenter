@@ -4,10 +4,13 @@ import { MdGraphicEq } from "react-icons/md";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { MixMenu } from "./MixMenu";
 import { VolumeControl } from "./VolumeControl";
 import { Waveform } from "./Waveform";
-import { type Channel, canPlayMultitrack } from "./multitrack";
 import { AudioPlayer } from "./audioPlayer";
+import { type Choice, sameChoice } from "./mix";
+import { type Channel, canPlayMultitrack } from "./multitrack";
+import { useMixes } from "./useMixes";
 import type { AudioDevice, AudioTrack } from "./useRecordingInputs";
 import { useVolume } from "./useVolume";
 
@@ -15,9 +18,7 @@ const LEAD_MS = 10_000;
 /** More than this many channels each download a file: start with the pairs */
 const ALL_ON_UP_TO = 4;
 
-type Choice = { on: boolean; volume: number };
-
-/** What's on, and how loud, per channel: the same desk is set up the same next time */
+/** Per desk: a recording with no saved mixes starts as the last one with this desk did */
 const useChoices = create<{
   choices: Record<string, Choice>;
   set: (id: string, choice: Choice) => void;
@@ -97,6 +98,7 @@ const statusText = (track: AudioTrack, position: number | null) => {
 
 /** An audio device's channels, played together in step with the replay */
 export const AudioView = ({
+  recordingId,
   devices,
   position,
   playing,
@@ -105,6 +107,7 @@ export const AudioView = ({
   to,
   onSeek,
 }: {
+  recordingId: string;
   devices: AudioDevice[];
   position: number | null;
   playing: boolean;
@@ -116,25 +119,44 @@ export const AudioView = ({
 }) => {
   const [deviceId, setDeviceId] = useState<string | null>(null);
   const sound = useVolume("audio");
-  const choices = useChoices((s) => s.choices);
-  const setChoice = useChoices((s) => s.set);
+  const desk = useChoices((s) => s.choices);
+  const setDesk = useChoices((s) => s.set);
+  const mixes = useMixes(recordingId);
   const [soloed, setSoloed] = useState<ReadonlySet<string>>(new Set());
   const { player, supported, failing } = usePlayer(devices.length > 0);
 
   const device = devices.find((d) => d.id === deviceId) ?? devices[0];
-  const choiceKey = (track: AudioTrack) =>
-    `${device?.label}|${track.id.split(":")[1]}`;
-  const choiceOf = (track: AudioTrack): Choice =>
-    choices[choiceKey(track)] ?? {
-      on: device ? onByDefault(device, track) : false,
+  const deskKey = (owner: AudioDevice, track: AudioTrack) =>
+    `${owner.label}|${track.id.split(":")[1]}`;
+  /** What it is before changes made here */
+  const savedChoice = (owner: AudioDevice, track: AudioTrack): Choice =>
+    mixes.current?.mix.audio.channels[track.id] ??
+    (mixes.mixes.length === 0 ? desk[deskKey(owner, track)] : undefined) ?? {
+      on: onByDefault(owner, track),
       volume: 1,
     };
+  const all = devices.flatMap((d) => d.tracks.map((t) => [d, t] as const));
+  const choices = new Map(
+    all.map(([d, t]) => [t.id, mixes.edits[t.id] ?? savedChoice(d, t)]),
+  );
+  const choiceOf = (track: AudioTrack) => choices.get(track.id)!;
+  const setChoice = (track: AudioTrack, choice: Choice) => {
+    mixes.edit(track.id, choice);
+    setDesk(deskKey(device!, track), choice);
+  };
+  const edited = all.some(
+    ([d, t]) =>
+      mixes.edits[t.id] !== undefined &&
+      !sameChoice(mixes.edits[t.id]!, savedChoice(d, t)),
+  );
+  const toSave = () => Object.fromEntries(choices);
+
   const tracks = device?.tracks ?? [];
   // Only this desk's: a solo left on another desk mustn't silence this one
   const soloing = tracks.some((t) => soloed.has(t.id));
-  const on = tracks.filter((t) =>
-    soloing ? soloed.has(t.id) : choiceOf(t).on,
-  );
+  const on = mixes.loaded
+    ? tracks.filter((t) => (soloing ? soloed.has(t.id) : choiceOf(t).on))
+    : [];
 
   useEffect(() => {
     player?.follow({
@@ -169,12 +191,10 @@ export const AudioView = ({
         ) : (
           <span className="truncate font-medium">{device.label}</span>
         )}
-        <VolumeControl
-          name="Audio"
-          volume={sound}
-          opens="down"
-          className="ml-auto"
-        />
+        <div className="ml-auto flex items-center gap-1">
+          <MixMenu mixes={mixes} edited={edited} channels={toSave} />
+          <VolumeControl name="Audio" volume={sound} opens="down" />
+        </div>
       </div>
       {!supported && (
         <p className="border-b border-stroke px-3 py-2 text-xs text-red-600">
@@ -193,9 +213,7 @@ export const AudioView = ({
             <li key={track.id} className="flex items-center gap-3 px-3 py-1.5">
               <Switch
                 checked={choice.on}
-                onCheckedChange={(on) =>
-                  setChoice(choiceKey(track), { ...choice, on })
-                }
+                onCheckedChange={(on) => setChoice(track, { ...choice, on })}
                 aria-label={`Play ${track.label}`}
               />
               <button
@@ -246,7 +264,7 @@ export const AudioView = ({
                 value={choice.volume}
                 disabled={!choice.on && !isSoloed}
                 onChange={(e) =>
-                  setChoice(choiceKey(track), {
+                  setChoice(track, {
                     ...choice,
                     volume: Number(e.target.value),
                   })

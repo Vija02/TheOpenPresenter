@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict DaQTETxDf47RTSiFvd48tFXHDq4KNnSeewjdofYeyl0lBHmgi6kEp4M7F7WNgfc
+\restrict Jrld1VLN3nN6KbLwbGCOjBYAaZ9itWxJL2CbWewLGL870J4D9IDp7XNOSDjGBeB
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6653,6 +6653,48 @@ COMMENT ON TABLE app_private.user_secrets IS 'The contents of this table should 
 
 
 --
+-- Name: capture_mixes; Type: TABLE; Schema: app_public; Owner: -
+--
+
+CREATE TABLE app_public.capture_mixes (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    organization_id uuid NOT NULL,
+    take_id uuid NOT NULL,
+    name text NOT NULL,
+    mix jsonb NOT NULL,
+    made_default_at timestamp with time zone,
+    created_by uuid DEFAULT app_public.current_user_id(),
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    updated_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT capture_mixes_mix_check CHECK ((jsonb_typeof(mix) = 'object'::text)),
+    CONSTRAINT capture_mixes_name_check CHECK (((length(name) >= 1) AND (length(name) <= 60)))
+);
+
+
+--
+-- Name: TABLE capture_mixes; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON TABLE app_public.capture_mixes IS '@cloudSync
+@cloudSyncCopyLabel name
+A saved way to hear a recording, shared with its organization.';
+
+
+--
+-- Name: COLUMN capture_mixes.mix; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_mixes.mix IS 'Versioned, with a section per kind of thing it sets: `audio` first.';
+
+
+--
+-- Name: COLUMN capture_mixes.made_default_at; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.capture_mixes.made_default_at IS 'The recording opens with the mix made default most recently.';
+
+
+--
 -- Name: capture_track_versions; Type: TABLE; Schema: app_public; Owner: -
 --
 
@@ -7334,6 +7376,14 @@ ALTER TABLE ONLY app_private.user_secrets
 
 
 --
+-- Name: capture_mixes capture_mixes_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_mixes
+    ADD CONSTRAINT capture_mixes_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: capture_sources capture_sources_pkey; Type: CONSTRAINT; Schema: app_public; Owner: -
 --
 
@@ -7916,6 +7966,27 @@ CREATE INDEX sponsorship_applications_user_id_idx ON app_private.sponsorship_app
 --
 
 CREATE UNIQUE INDEX user_secrets_email_unsubscribe_token_idx ON app_private.user_secrets USING btree (email_unsubscribe_token);
+
+
+--
+-- Name: capture_mixes_created_by_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_mixes_created_by_idx ON app_public.capture_mixes USING btree (created_by);
+
+
+--
+-- Name: capture_mixes_organization_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_mixes_organization_id_idx ON app_public.capture_mixes USING btree (organization_id);
+
+
+--
+-- Name: capture_mixes_take_id_idx; Type: INDEX; Schema: app_public; Owner: -
+--
+
+CREATE INDEX capture_mixes_take_id_idx ON app_public.capture_mixes USING btree (take_id);
 
 
 --
@@ -8707,6 +8778,13 @@ CREATE TRIGGER _500_notify AFTER INSERT ON app_private.sponsorship_applications 
 --
 
 CREATE TRIGGER _500_send_approved AFTER UPDATE OF status ON app_private.sponsorship_applications FOR EACH ROW WHEN (((old.status IS DISTINCT FROM 'approved'::text) AND (new.status = 'approved'::text))) EXECUTE FUNCTION app_private.tg__add_job('sponsorship_applications__send_approved');
+
+
+--
+-- Name: capture_mixes _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
+--
+
+CREATE TRIGGER _100_timestamps BEFORE INSERT OR UPDATE ON app_public.capture_mixes FOR EACH ROW EXECUTE FUNCTION app_private.tg__timestamps();
 
 
 --
@@ -9524,6 +9602,30 @@ ALTER TABLE ONLY app_private.user_secrets
 
 
 --
+-- Name: capture_mixes capture_mixes_created_by_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_mixes
+    ADD CONSTRAINT capture_mixes_created_by_fkey FOREIGN KEY (created_by) REFERENCES app_public.users(id) ON DELETE SET NULL;
+
+
+--
+-- Name: capture_mixes capture_mixes_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_mixes
+    ADD CONSTRAINT capture_mixes_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE CASCADE;
+
+
+--
+-- Name: capture_mixes capture_mixes_take_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
+--
+
+ALTER TABLE ONLY app_public.capture_mixes
+    ADD CONSTRAINT capture_mixes_take_id_fkey FOREIGN KEY (take_id) REFERENCES app_public.capture_takes(id) ON DELETE CASCADE;
+
+
+--
 -- Name: capture_sources capture_sources_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_public; Owner: -
 --
 
@@ -10250,6 +10352,12 @@ ALTER TABLE app_private.user_email_secrets ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_private.user_secrets ENABLE ROW LEVEL SECURITY;
 
 --
+-- Name: capture_mixes; Type: ROW SECURITY; Schema: app_public; Owner: -
+--
+
+ALTER TABLE app_public.capture_mixes ENABLE ROW LEVEL SECURITY;
+
+--
 -- Name: capture_sources; Type: ROW SECURITY; Schema: app_public; Owner: -
 --
 
@@ -10308,6 +10416,13 @@ ALTER TABLE app_public.cloud_connections ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE app_public.cloud_sync_runs ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: capture_mixes delete_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY delete_for_org_member ON app_public.capture_mixes FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
 
 --
 -- Name: capture_sources delete_for_org_member; Type: POLICY; Schema: app_public; Owner: -
@@ -10419,6 +10534,15 @@ CREATE POLICY delete_own_org ON app_public.projects FOR DELETE USING ((organizat
 --
 
 CREATE POLICY delete_own_org ON app_public.tags FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: capture_mixes insert_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY insert_for_org_member ON app_public.capture_mixes FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (take_id IN ( SELECT t.id
+   FROM app_public.capture_takes t
+  WHERE (t.organization_id = capture_mixes.organization_id)))));
 
 
 --
@@ -10770,6 +10894,13 @@ CREATE POLICY select_for_guest_session ON app_public.screens FOR SELECT USING ((
 
 
 --
+-- Name: capture_mixes select_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY select_for_org_member ON app_public.capture_mixes FOR SELECT USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
 -- Name: capture_sources select_for_org_member; Type: POLICY; Schema: app_public; Owner: -
 --
 
@@ -11111,6 +11242,15 @@ CREATE POLICY select_self ON app_public.screen_guest_sessions FOR SELECT USING (
 --
 
 ALTER TABLE app_public.tags ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: capture_mixes update_for_org_member; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY update_for_org_member ON app_public.capture_mixes FOR UPDATE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids))) WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (take_id IN ( SELECT t.id
+   FROM app_public.capture_takes t
+  WHERE (t.organization_id = capture_mixes.organization_id)))));
+
 
 --
 -- Name: capture_sources update_for_org_member; Type: POLICY; Schema: app_public; Owner: -
@@ -13029,6 +13169,13 @@ GRANT SELECT ON TABLE app_public.organization_memberships TO theopenpresenter_vi
 
 
 --
+-- Name: TABLE capture_mixes; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_mixes TO theopenpresenter_visitor;
+
+
+--
 -- Name: TABLE capture_track_versions; Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -13466,5 +13613,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict DaQTETxDf47RTSiFvd48tFXHDq4KNnSeewjdofYeyl0lBHmgi6kEp4M7F7WNgfc
+\unrestrict Jrld1VLN3nN6KbLwbGCOjBYAaZ9itWxJL2CbWewLGL870J4D9IDp7XNOSDjGBeB
 

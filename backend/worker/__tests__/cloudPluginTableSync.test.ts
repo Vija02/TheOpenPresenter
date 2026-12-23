@@ -1149,6 +1149,51 @@ describe("capture_takes", () => {
     expect(fake.tables.get(TAKES)![0]!.stopped_at).not.toBeNull();
   });
 
+  it("syncs saved mixes after their recording", async () => {
+    const MIXES = "app_public.capture_mixes";
+    const { tables } = await introspectCloudSyncTables(pool);
+    const mixes = tables.find((t) => `${t.schema}.${t.table}` === MIXES);
+    expect(mixes).toMatchObject({
+      conflict: "copy",
+      copyLabelColumn: "name",
+      userColumns: ["created_by"],
+    });
+    expect(
+      mixes!.pluginReferences.map((r) => `${r.column}>${r.table}`),
+    ).toEqual(["take_id>capture_takes"]);
+    const order = tables.map((t) => t.table);
+    expect(order.indexOf("capture_mixes")).toBeGreaterThan(
+      order.indexOf("capture_takes"),
+    );
+
+    const MIX_ID = "7a4e0000-0000-4000-8000-0000000000a1";
+    fake.tables.set(TAKES, [cloudTake(null, "2026-01-04T09:45:00+00:00")]);
+    fake.tables.set(MIXES, [
+      {
+        id: MIX_ID,
+        organization_id: CLOUD_ORG_ID,
+        take_id: TAKE_ID,
+        name: "Band up",
+        mix: { version: 1, audio: { channels: {} } },
+        made_default_at: "2026-01-04T12:00:00+00:00",
+        created_by: CLOUD_USER_ID,
+        created_at: "2026-01-04T12:00:00+00:00",
+        updated_at: "2026-01-04T12:00:00+00:00",
+      },
+    ]);
+
+    expect(await sync()).toMatchObject({ failedTables: 0 });
+    expect(
+      await query(
+        `select take_id, name, created_by, made_default_at is not null as is_default
+           from ${MIXES} where id = $1`,
+        [MIX_ID],
+      ),
+    ).toEqual([
+      { take_id: TAKE_ID, name: "Band up", created_by: null, is_default: true },
+    ]);
+  });
+
   it("keeps one row when both sides started the same automatic recording", async () => {
     await query(
       `insert into ${TAKES} (id, organization_id, project_id, started_at, stops_at)

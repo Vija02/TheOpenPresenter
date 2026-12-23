@@ -91,6 +91,7 @@ const Replay = ({
           speed={replay.speed}
         />
         <AudioView
+          recordingId={session.id}
           devices={audio}
           position={replay.position}
           playing={replay.playing}
