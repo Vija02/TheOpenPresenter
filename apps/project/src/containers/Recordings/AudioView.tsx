@@ -4,15 +4,15 @@ import { MdGraphicEq } from "react-icons/md";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { MixMenu } from "./MixMenu";
-import { VolumeControl } from "./VolumeControl";
-import { Waveform } from "./Waveform";
-import { AudioPlayer } from "./audioPlayer";
-import { type Choice, sameChoice } from "./mix";
-import { type Channel, canPlayMultitrack } from "./multitrack";
-import { useMixes } from "./useMixes";
+import { MixMenu } from "./audio/MixMenu";
+import { AudioPlayer } from "./audio/audioPlayer";
+import { type Choice, sameChoice } from "./audio/mix";
+import { type Channel, canPlayMultitrack } from "./audio/multitrack";
+import { useMixes } from "./audio/useMixes";
+import { Waveform } from "./timeline/Waveform";
+import { VolumeControl } from "./transport/VolumeControl";
+import { useVolume } from "./transport/useVolume";
 import type { AudioDevice, AudioTrack } from "./useRecordingInputs";
-import { useVolume } from "./useVolume";
 
 const LEAD_MS = 10_000;
 /** More than this many channels each download a file: start with the pairs */

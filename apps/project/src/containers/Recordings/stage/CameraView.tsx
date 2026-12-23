@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { MdVideocam } from "react-icons/md";
 
-import { VolumeControl } from "./VolumeControl";
+import { VolumeControl } from "../transport/VolumeControl";
+import { useVolume } from "../transport/useVolume";
+import type { Camera } from "../useRecordingInputs";
 import { steer } from "./steer";
-import type { Camera } from "./useRecordingInputs";
-import { useVolume } from "./useVolume";
 
 const LEAD_MS = 10_000;
 
