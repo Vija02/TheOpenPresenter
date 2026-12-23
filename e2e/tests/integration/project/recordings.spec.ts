@@ -530,6 +530,68 @@ test.describe("Recording audio", () => {
     await heard(page, 1250);
   });
 
+  test("changes made while a mix saves are kept, and none are left over", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await expect(page.getByText("Band")).toBeVisible();
+    const mixButton = page.getByRole("button", { name: "Mix", exact: true });
+    const pulpit = page.getByRole("switch", { name: "Play Pulpit" });
+    const band = page.getByRole("switch", { name: "Play Band" });
+    const edits = () =>
+      page.evaluate(
+        () =>
+          Object.values(
+            JSON.parse(localStorage.getItem("top-recording-mix")!).state.takes,
+          ) as { edits: object }[],
+      );
+    await mixButton.click();
+    await page.getByRole("button", { name: "Save as a new mix…" }).click();
+    await page.getByLabel("Mix name").fill("Everyone");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect(mixButton).toContainText("Everyone");
+
+    await band.click();
+    await expect(mixButton).toContainText("Edited");
+    await band.click();
+    await expect(mixButton).not.toContainText("Edited");
+    await expect
+      .poll(async () => (await edits()).flatMap((t) => Object.keys(t.edits)))
+      .toEqual([]);
+
+    await band.click();
+    await page.route("**/graphql**", async (route) => {
+      const request = route.request();
+      if (
+        (request.url() + (request.postData() ?? "")).includes("RecordingMixes")
+      ) {
+        await new Promise((done) => setTimeout(done, 1500));
+      }
+      await route.continue();
+    });
+    await mixButton.click();
+    const reloaded = page.waitForResponse((response) =>
+      (response.url() + (response.request().postData() ?? "")).includes(
+        "RecordingMixes",
+      ),
+    );
+    await page
+      .getByRole("button", { name: "Save changes to “Everyone”" })
+      .click();
+    // Not through the open menu, which a click outside would close
+    await pulpit.evaluate((el: HTMLElement) => el.click());
+    await reloaded;
+    await expect(page.getByRole("option", { name: /Everyone/ })).toHaveCount(0);
+    await expect(pulpit).not.toBeChecked();
+    await expect(band).not.toBeChecked();
+    await expect(mixButton).toContainText("Edited");
+  });
+
   test("a channel that won't load goes quiet, and joins again once it does", async ({
     page,
     e2eCommand,

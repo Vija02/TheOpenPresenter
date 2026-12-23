@@ -5,12 +5,19 @@ import {
   useRecordingMixesQuery,
   useUpdateRecordingMixMutation,
 } from "@repo/graphql";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useClient } from "urql";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-import { type Choice, type SavedMix, defaultMix, mixOf, readMix } from "./mix";
+import {
+  type Choice,
+  type SavedMix,
+  defaultMix,
+  mixOf,
+  readMix,
+  unsaved,
+} from "./mix";
 
 type Local = {
   picked?: string;
@@ -50,7 +57,11 @@ export const useMixes = (takeId: string) => {
   const local = useLocal((s) => s.takes[takeId]);
   const update = useLocal((s) => s.update);
 
-  const mixes: SavedMix[] = useMemo(
+  /** Saved here, but not in the list yet */
+  const [made, setMade] = useState<SavedMix | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const listed: SavedMix[] = useMemo(
     () =>
       (data?.captureTake?.captureMixesByTakeId.nodes ?? [])
         .map((m) => ({
@@ -62,11 +73,28 @@ export const useMixes = (takeId: string) => {
         .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
     [data],
   );
+  const mixes = useMemo(
+    () =>
+      made && !listed.some((m) => m.id === made.id)
+        ? [...listed, made]
+        : listed,
+    [listed, made],
+  );
+  useEffect(() => {
+    if (made && listed.some((m) => m.id === made.id)) setMade(null);
+  }, [listed, made]);
   const fallback = defaultMix(mixes);
   const current = mixes.find((m) => m.id === local?.picked) ?? fallback;
   const edits = local?.edits ?? NO_EDITS;
 
-  // Until it's back, dropping changes would play the mix as it was
+  // Edits the mix already has would hide later changes to it. Not while
+  // saving, when one may undo what's being saved
+  useEffect(() => {
+    if (saving || !current) return;
+    const left = unsaved(edits, current.mix.audio.channels);
+    if (left !== edits) update(takeId, (l) => ({ ...l, edits: left }));
+  }, [saving, current, edits, takeId, update]);
+
   const reload = () =>
     client
       .query(
@@ -89,8 +117,14 @@ export const useMixes = (takeId: string) => {
 
   const save = async (channels: Record<string, Choice>) => {
     if (!current) return;
-    await after(updateMix({ id: current.id, patch: { mix: mixOf(channels) } }));
-    reset();
+    setSaving(true);
+    try {
+      await updateMix({ id: current.id, patch: { mix: mixOf(channels) } });
+      const { error } = await reload();
+      if (error) throw error;
+    } finally {
+      setSaving(false);
+    }
   };
   const saveAs = async (
     name: string,
@@ -99,18 +133,26 @@ export const useMixes = (takeId: string) => {
   ) => {
     const organizationId = data?.captureTake?.organizationId;
     if (!organizationId) throw new Error("The recording hasn't loaded");
-    const result = await createMix({
-      mix: {
-        organizationId,
-        takeId,
-        name,
-        mix: mixOf(channels),
-        madeDefaultAt: makeDefault ? new Date().toISOString() : null,
-      },
-    });
-    await reload();
-    const id = result?.createCaptureMix?.captureMix?.id;
-    if (id) pick(id);
+    const now = new Date().toISOString();
+    const mix = {
+      name,
+      mix: mixOf(channels),
+      madeDefaultAt: makeDefault ? now : null,
+    };
+    setSaving(true);
+    try {
+      const result = await createMix({
+        mix: { organizationId, takeId, ...mix },
+      });
+      const id = result?.createCaptureMix?.captureMix?.id;
+      if (id) {
+        setMade({ id, ...mix, createdAt: now, createdBy: null });
+        update(takeId, (l) => ({ ...l, picked: id }));
+      }
+      await reload();
+    } finally {
+      setSaving(false);
+    }
   };
   const makeDefault = (id: string) =>
     after(
@@ -120,6 +162,7 @@ export const useMixes = (takeId: string) => {
     after(updateMix({ id, patch: { name } }));
   const remove = async (id: string) => {
     await after(deleteMix({ id }));
+    setMade((m) => (m?.id === id ? null : m));
     if (local?.picked === id)
       update(takeId, (l) => ({ ...l, picked: undefined }));
   };

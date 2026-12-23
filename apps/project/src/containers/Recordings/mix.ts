@@ -51,5 +51,18 @@ export const defaultMix = (mixes: SavedMix[]) =>
     .sort((a, b) => b.madeDefaultAt!.localeCompare(a.madeDefaultAt!))[0] ??
   null;
 
+/** The edits still different from the mix, or the same object if all are */
+export const unsaved = (
+  edits: Record<string, Choice>,
+  saved: Record<string, Choice>,
+) => {
+  const left = Object.entries(edits).filter(
+    ([id, choice]) => !saved[id] || !sameChoice(choice, saved[id]),
+  );
+  return left.length === Object.keys(edits).length
+    ? edits
+    : Object.fromEntries(left);
+};
+
 export const sameChoice = (a: Choice, b: Choice) =>
   a.on === b.on && a.volume === b.volume;
