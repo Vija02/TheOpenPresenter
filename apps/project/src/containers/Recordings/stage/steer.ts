@@ -6,8 +6,6 @@ const IN_STEP_S = 0.02;
 const CATCH_UP_S = 2;
 /** The most it plays faster or slower to catch up */
 const MAX_NUDGE = 0.1;
-/** Browsers refuse faster */
-const MAX_RATE = 16;
 
 /** `ahead`: how far the video is ahead of the replay, in seconds of video */
 export const steer = (ahead: number, speed: number) => {
@@ -19,5 +17,5 @@ export const steer = (ahead: number, speed: number) => {
       100 *
         Math.max(-MAX_NUDGE, Math.min(MAX_NUDGE, ahead / speed / CATCH_UP_S)),
     ) / 100;
-  return { seek: false, rate: Math.min(MAX_RATE, speed * (1 - nudge)) };
+  return { seek: false, rate: speed * (1 - nudge) };
 };

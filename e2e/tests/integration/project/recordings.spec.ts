@@ -462,7 +462,7 @@ test.describe("Recording audio", () => {
     await listen(page);
   });
 
-  test("plays the channels that are on, in tune when sped up", async ({
+  test("plays the channels that are on, in tune at any speed", async ({
     page,
     e2eCommand,
   }) => {
@@ -483,17 +483,19 @@ test.describe("Recording audio", () => {
     await notHeard(page, 1250);
     await heard(page, 440);
 
-    // Played twice as fast, but brought back to its own pitch
-    await page.getByLabel("Speed").selectOption("2");
-    // Past what was already playing, until it starts again at the new speed
-    await page.waitForTimeout(2000);
-    await heard(page, 440);
-    // Not an octave up
-    await expect
-      .poll(
-        async () => (await loudness(page, 440)) - (await loudness(page, 880)),
-      )
-      .toBeGreaterThan(30);
+    // Brought back to its own pitch, not left at the one its speed gives
+    for (const speed of [2, 1.25, 0.25]) {
+      await page.getByLabel("Speed").selectOption(String(speed));
+      // Past what was already playing, until it starts again at the new speed
+      await page.waitForTimeout(2000);
+      await heard(page, 440);
+      await expect
+        .poll(
+          async () =>
+            (await loudness(page, 440)) - (await loudness(page, 440 * speed)),
+        )
+        .toBeGreaterThan(30);
+    }
 
     await page.getByTitle(/^Pause/).click();
     await notHeard(page, 440);

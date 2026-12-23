@@ -25,7 +25,7 @@ import type { Playback } from "./usePlayback";
 import { SHORTCUTS } from "./useShortcuts";
 import type { Volume } from "./useVolume";
 
-export const SPEEDS = [1, 2, 4, 8, 16];
+export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 export type SoundSource = { id: string; label: string };
 

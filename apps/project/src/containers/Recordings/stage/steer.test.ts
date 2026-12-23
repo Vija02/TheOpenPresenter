@@ -33,8 +33,4 @@ describe("steer", () => {
     expect(steer(0.019, 1).rate).toBe(1);
     expect(steer(0.021, 1).rate).toBe(0.99);
   });
-
-  it("never asks for more than browsers play", () => {
-    expect(steer(-1, 16).rate).toBe(16);
-  });
 });
