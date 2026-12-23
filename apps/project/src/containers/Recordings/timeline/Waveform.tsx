@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { Part } from "./useRecordingInputs";
+import type { Part } from "../useRecordingInputs";
 
 /** As the worker writes them: one byte per 1/50 s */
 const PEAKS_PER_SECOND = 50;

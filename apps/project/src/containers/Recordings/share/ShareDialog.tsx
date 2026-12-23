@@ -13,7 +13,7 @@ import {
 import { useRef, useState } from "react";
 import { MdIosShare } from "react-icons/md";
 
-import { formatClock } from "./format";
+import { formatClock } from "../format";
 import { momentLink } from "./share";
 
 type Moment = { position: number; from: number; to: number };

@@ -1,8 +1,8 @@
 import { Input, Switch } from "@repo/ui";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { KINDS, formatClock } from "./format";
-import type { LoadedReplay } from "./useReplay";
+import { KINDS, formatClock } from "../format";
+import type { LoadedReplay } from "../useReplay";
 
 type Filter = "all" | "screen" | "edits";
 

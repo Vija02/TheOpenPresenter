@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "wouter";
 
-import { ActivityPanel } from "./ActivityPanel";
 import { AudioView } from "./AudioView";
-import { CameraView } from "./CameraView";
 import { ReplayPlayer } from "./ReplayPlayer";
 import {
   type OrganizationSession,
   SessionList,
   sessionKey,
 } from "./SessionList";
+import { ActivityPanel } from "./moments/ActivityPanel";
+import { CameraView } from "./stage/CameraView";
 import { useRecordingInputs } from "./useRecordingInputs";
 import { useReplay } from "./useReplay";
 

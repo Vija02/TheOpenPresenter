@@ -14,11 +14,11 @@ import {
 } from "react-icons/md";
 import { PiPauseFill, PiPlayFill } from "react-icons/pi";
 
-import { ShareDialog } from "./ShareDialog";
-import { VolumeControl } from "./VolumeControl";
 import { KINDS, formatDateTime } from "./format";
+import { ShareDialog } from "./share/ShareDialog";
+import { VolumeControl } from "./transport/VolumeControl";
+import { useVolume } from "./transport/useVolume";
 import type { useReplay } from "./useReplay";
-import { useVolume } from "./useVolume";
 
 const SPEEDS = [1, 2, 4, 8, 16];
 
