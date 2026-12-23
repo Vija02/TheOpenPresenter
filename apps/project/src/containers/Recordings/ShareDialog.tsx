@@ -10,7 +10,7 @@ import {
   DialogTitle,
   Input,
 } from "@repo/ui";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MdIosShare } from "react-icons/md";
 
 import { formatClock } from "./format";
@@ -46,6 +46,8 @@ const Share = ({ position, from, to }: Moment) => {
   const [timed, setTimed] = useState(true);
   const [value, setValue] = useState(() => formatDuration(position - from));
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
   const seconds = parseDurationText(value);
   // Untouched, it's exactly where the replay is, not the start of that second
   const at =
@@ -61,18 +63,27 @@ const Share = ({ position, from, to }: Moment) => {
   const canShare =
     link !== null && navigator.canShare?.({ url: link }) === true;
 
-  const copy = () => {
+  const copy = async () => {
     if (!link) return;
-    void navigator.clipboard.writeText(link).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    });
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(link);
+      done = true;
+    } catch {
+      input.current?.select();
+      done = document.execCommand("copy");
+    }
+    setFailed(!done);
+    if (!done) return;
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   };
 
   return (
     <div className="text-sm">
       <div className="flex items-center gap-1 rounded-md border border-stroke bg-gray-50 py-1 pl-3 pr-1">
         <input
+          ref={input}
           readOnly
           aria-label="Link"
           value={link ?? ""}
@@ -81,7 +92,7 @@ const Share = ({ position, from, to }: Moment) => {
           onClick={(e) => e.currentTarget.select()}
           className="min-w-0 flex-1 truncate bg-transparent text-sm outline-none"
         />
-        <Button size="sm" disabled={!link} onClick={copy}>
+        <Button size="sm" disabled={!link} onClick={() => void copy()}>
           {copied ? "Copied" : "Copy"}
         </Button>
         {canShare && (
@@ -95,6 +106,11 @@ const Share = ({ position, from, to }: Moment) => {
           </Button>
         )}
       </div>
+      {failed && (
+        <p className="mt-1 text-xs text-red-600">
+          Couldn&apos;t copy it. Select the link to copy it yourself.
+        </p>
+      )}
       <div className="mt-3 border-t border-stroke pt-3">
         <div className="flex items-center gap-3">
           <label className="flex cursor-pointer items-center gap-3">
@@ -112,7 +128,7 @@ const Share = ({ position, from, to }: Moment) => {
             disabled={!timed}
             aria-invalid={invalid}
             onChange={(e) => setValue(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && copy()}
+            onKeyDown={(e) => e.key === "Enter" && void copy()}
           />
           {at !== null && (
             <span

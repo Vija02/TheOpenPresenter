@@ -238,6 +238,28 @@ test.describe("Recordings", () => {
     ).toBeVisible();
   });
 
+  test("copies the link without a clipboard, as over plain http", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", { value: undefined });
+      document.addEventListener("copy", () => {
+        (window as any).__copied = document.activeElement
+          ? (document.activeElement as HTMLInputElement).value
+          : null;
+      });
+    });
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await page.getByRole("button", { name: "Share" }).click();
+    const link = await page.getByLabel("Link").inputValue();
+    await page.getByRole("button", { name: "Copy", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+    expect(await page.evaluate(() => (window as any).__copied)).toBe(link);
+  });
+
   test("is only there with experimental features on", async ({
     page,
     e2eCommand,
