@@ -118,6 +118,7 @@ export const AudioView = ({
   const sound = useVolume("audio");
   const choices = useChoices((s) => s.choices);
   const setChoice = useChoices((s) => s.set);
+  const [soloed, setSoloed] = useState<ReadonlySet<string>>(new Set());
   const { player, supported, failing } = usePlayer(devices.length > 0);
 
   const device = devices.find((d) => d.id === deviceId) ?? devices[0];
@@ -128,7 +129,12 @@ export const AudioView = ({
       on: device ? onByDefault(device, track) : false,
       volume: 1,
     };
-  const on = (device?.tracks ?? []).filter((track) => choiceOf(track).on);
+  const tracks = device?.tracks ?? [];
+  // Only this desk's: a solo left on another desk mustn't silence this one
+  const soloing = tracks.some((t) => soloed.has(t.id));
+  const on = tracks.filter((t) =>
+    soloing ? soloed.has(t.id) : choiceOf(t).on,
+  );
 
   useEffect(() => {
     player?.follow({
@@ -179,6 +185,8 @@ export const AudioView = ({
       <ul className="max-h-80 divide-y divide-stroke overflow-y-auto">
         {device.tracks.map((track) => {
           const choice = choiceOf(track);
+          const isSoloed = soloed.has(track.id);
+          const audible = on.includes(track);
           const near =
             position !== null && partsNear(track, position).length > 0;
           return (
@@ -190,14 +198,31 @@ export const AudioView = ({
                 }
                 aria-label={`Play ${track.label}`}
               />
+              <button
+                type="button"
+                aria-label={`Solo ${track.label}`}
+                aria-pressed={isSoloed}
+                title="Solo: hear only the soloed channels"
+                className={`size-6 shrink-0 cursor-pointer rounded-sm border text-xs font-semibold ${isSoloed ? "border-amber-500 bg-amber-400 text-black" : "border-stroke text-secondary hover:bg-gray-100"}`}
+                onClick={() =>
+                  setSoloed((ids) => {
+                    const next = new Set(ids);
+                    if (isSoloed) next.delete(track.id);
+                    else next.add(track.id);
+                    return next;
+                  })
+                }
+              >
+                S
+              </button>
               <div className="w-36 shrink-0">
                 <p className="truncate text-sm">{track.label}</p>
-                {choice.on && !near && (
+                {audible && !near && (
                   <p className="text-xs text-secondary">
                     {statusText(track, position)}
                   </p>
                 )}
-                {choice.on && near && failing.has(track.id) && (
+                {audible && near && failing.has(track.id) && (
                   <p className="text-xs text-red-600">
                     Couldn&apos;t load, trying again
                   </p>
@@ -208,7 +233,7 @@ export const AudioView = ({
                 from={from}
                 to={to}
                 position={position}
-                dim={!choice.on}
+                dim={!audible}
                 onSeek={onSeek}
               />
               <input
@@ -219,7 +244,7 @@ export const AudioView = ({
                 max={1}
                 step={0.05}
                 value={choice.volume}
-                disabled={!choice.on}
+                disabled={!choice.on && !isSoloed}
                 onChange={(e) =>
                   setChoice(choiceKey(track), {
                     ...choice,
