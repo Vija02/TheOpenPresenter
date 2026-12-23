@@ -1,6 +1,7 @@
 import { type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 import { expect, test } from "../../../fixtures/projectFixture";
+import { holdSound } from "../../../helpers/holdSound";
 import { WORKER_TAG } from "../../../helpers/workerData";
 
 // Saving the video needs the worker running, as it joins the uploaded pieces
@@ -166,6 +167,7 @@ test.describe("Cameras", () => {
       username: USERNAME,
     });
     await page.setViewportSize({ width: 1400, height: 900 });
+    await holdSound(page);
   });
 
   test("records with the project, and the video plays back", async ({

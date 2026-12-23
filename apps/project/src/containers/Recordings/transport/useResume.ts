@@ -9,7 +9,6 @@ type Place = {
   /** The link's own time, which wins when it's a different link */
   link: string | null;
   at: number;
-  playing: boolean;
   speed: number;
 };
 
@@ -41,54 +40,65 @@ const soundAllowed = async () => {
   return allowed;
 };
 
-export const useResume = ({
-  id,
-  link,
-  resumed,
-  end,
-  ready,
-  position,
-  playing,
-  speed,
-  play,
-}: Omit<Place, "at"> & {
-  resumed: Place | null;
-  end: number;
-  ready: boolean;
-  position: number | null;
-  play: () => void;
-}) => {
-  const latest = useRef({ id, link, end, position, playing, speed, play });
-  latest.current = { id, link, end, position, playing, speed, play };
-
-  useEffect(() => {
-    const save = (leaving: boolean) => {
-      const { id, link, end, position, playing, speed } = latest.current;
-      if (position === null) return;
-      writePlace(
-        end - position < FINISHED_MS
-          ? null
-          : { id, link, at: position, playing: playing && !leaving, speed },
-      );
+const shown = () =>
+  new Promise<void>((resolve) => {
+    if (!document.hidden) return resolve();
+    const onChange = () => {
+      if (document.hidden) return;
+      document.removeEventListener("visibilitychange", onChange);
+      resolve();
     };
-    const onHide = () => save(false);
-    window.addEventListener("pagehide", onHide);
-    // Phones can close a background tab without a pagehide
-    document.addEventListener("visibilitychange", onHide);
+    document.addEventListener("visibilitychange", onChange);
+  });
+
+/** Unless the page has been touched: then it's up to them. Returns whether it has */
+export const useAutoplay = (ready: boolean, play: () => void) => {
+  const latest = useRef(play);
+  latest.current = play;
+  const touched = useRef(false);
+  useEffect(() => {
+    const onTouch = () => {
+      touched.current = true;
+    };
+    window.addEventListener("pointerdown", onTouch, true);
+    window.addEventListener("keydown", onTouch, true);
     return () => {
-      window.removeEventListener("pagehide", onHide);
-      document.removeEventListener("visibilitychange", onHide);
-      save(true);
+      window.removeEventListener("pointerdown", onTouch, true);
+      window.removeEventListener("keydown", onTouch, true);
     };
   }, []);
-
-  const wasPlaying = !!resumed?.playing;
   useEffect(() => {
-    if (!ready || !wasPlaying) return;
+    if (!ready) return;
     let gone = false;
-    void soundAllowed().then((ok) => ok && !gone && latest.current.play());
+    void shown()
+      .then(soundAllowed)
+      .then((ok) => ok && !gone && !touched.current && latest.current());
     return () => {
       gone = true;
     };
-  }, [ready, wasPlaying]);
+  }, [ready]);
+  return touched;
+};
+
+export const useRememberPlace = (
+  place: Omit<Place, "at"> & { at: number | null },
+  end: number,
+) => {
+  const latest = useRef({ ...place, end });
+  latest.current = { ...place, end };
+  useEffect(() => {
+    const save = () => {
+      const { end, at, ...rest } = latest.current;
+      if (at === null) return;
+      writePlace(end - at < FINISHED_MS ? null : { ...rest, at });
+    };
+    window.addEventListener("pagehide", save);
+    // Phones can close a background tab without a pagehide
+    document.addEventListener("visibilitychange", save);
+    return () => {
+      window.removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", save);
+      save();
+    };
+  }, []);
 };
