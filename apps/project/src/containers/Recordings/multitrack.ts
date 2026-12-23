@@ -1,23 +1,17 @@
-import {
-  AudioBufferSink,
-  FLAC,
-  Input,
-  MP4,
-  UrlSource,
-  WEBM,
-  canDecodeAudio,
-} from "mediabunny";
+import { canDecodeAudio } from "mediabunny";
+
+import { Decoder } from "./decoder";
+import { type Piece, ROUNDING_S, durationOf } from "./pieces";
 
 /** How far ahead each channel is decoded and scheduled */
 const WINDOW_S = 6;
-/** The longest piece scheduled at once */
-const PIECE_S = 1;
+/** Decoding eases off once this much is scheduled */
+const SOON_S = 2;
+const PAUSE_MS = 250;
 /** Time to decode a buffer and hand it to the audio thread */
 const DECODE_S = 0.05;
 /** Waits before trying a channel that failed again; the last repeats */
 const RETRY_MS = [2000, 5000, 15_000, 30_000];
-/** WebM rounds timestamps to the millisecond */
-const ROUNDING_S = 0.0011;
 
 export type Channel = {
   id: string;
@@ -25,13 +19,6 @@ export type Channel = {
   start: number;
   end: number;
   rate: number;
-};
-
-type OpenFile = {
-  input: Input;
-  sink: AudioBufferSink;
-  /** Exact file time of a buffer stamped `timestamp` */
-  timeOf: (timestamp: number) => number;
 };
 
 type Run = { position: number; at: number; speed: number; token: number };
@@ -46,97 +33,7 @@ export const canPlayMultitrack = () =>
           () => false,
         ));
 
-const open = async (url: string): Promise<OpenFile> => {
-  const input = new Input({
-    source: new UrlSource(url),
-    formats: [FLAC, WEBM, MP4],
-  });
-  try {
-    const track = await input.getPrimaryAudioTrack();
-    if (!track || !(await track.canDecode())) {
-      throw new Error(`Can't decode ${url}`);
-    }
-    const sink = new AudioBufferSink(track);
-    const [first, second] = await firstTwo(sink.buffers(0));
-    const timeOf =
-      first && second
-        ? frameGrid(
-            first.timestamp,
-            first.buffer.duration,
-            second.buffer.duration,
-          )
-        : (t: number) => t;
-    return { input, sink, timeOf };
-  } catch (error) {
-    input.dispose();
-    throw error;
-  }
-};
-
-const firstTwo = async <T>(items: AsyncGenerator<T>) => {
-  const found: T[] = [];
-  for await (const item of items) {
-    if (found.push(item) === 2) break;
-  }
-  return found;
-};
-
-/** Puts timestamps rounded by the container back on the codec's frame grid */
-export const frameGrid = (
-  firstTimestamp: number,
-  firstDuration: number,
-  frame: number,
-) => {
-  const shift = Math.abs(firstTimestamp) < ROUNDING_S ? -firstTimestamp : 0;
-  const phase = firstTimestamp + shift + firstDuration;
-  return (timestamp: number) => {
-    const t = timestamp + shift;
-    const snapped = phase + Math.round((t - phase) / frame) * frame;
-    return Math.abs(snapped - t) < ROUNDING_S ? snapped : t;
-  };
-};
-
-type Piece = { buffer: AudioBuffer; timestamp: number };
-
-/**
- * Joins decoded buffers: thousands of 20 ms ones are slow to play on phones.
- * The first goes out alone, so playing starts at once; then each piece doubles.
- */
-export async function* joined(
-  items: AsyncIterable<Piece>,
-  context: BaseAudioContext,
-): AsyncGenerator<Piece> {
-  let held: Piece[] = [];
-  let seconds = 0;
-  let wanted = 0;
-  const join = (): Piece => {
-    const { buffer: first, timestamp } = held[0]!;
-    if (held.length === 1) return held[0]!;
-    const buffer = context.createBuffer(
-      first.numberOfChannels,
-      held.reduce((sum, { buffer }) => sum + buffer.length, 0),
-      first.sampleRate,
-    );
-    let at = 0;
-    for (const { buffer: part } of held) {
-      for (let c = 0; c < first.numberOfChannels; c++) {
-        buffer.copyToChannel(part.getChannelData(c), c, at);
-      }
-      at += part.length;
-    }
-    return { buffer, timestamp };
-  };
-  for await (const item of items) {
-    held.push(item);
-    seconds += item.buffer.duration;
-    if (seconds < wanted) continue;
-    yield join();
-    wanted = Math.min(PIECE_S, seconds * 2);
-    held = [];
-    seconds = 0;
-  }
-  if (held.length > 0) yield join();
-}
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const keyOf = (channel: Channel) => `${channel.id}|${channel.url}`;
 
@@ -145,7 +42,8 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
   private channels = new Map<string, Channel>();
   private gains = new Map<string, GainNode>();
   private sources = new Map<string, Set<AudioBufferSourceNode>>();
-  private files = new Map<string, Promise<OpenFile>>();
+  private decoder = new Decoder();
+  private opened = new Set<string>();
   private levels = new Map<string, number>();
   private failures = new Map<string, number>();
   private run: Run | null = null;
@@ -188,7 +86,10 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
       this.channels.set(key, channel);
       this.sources.set(key, new Set());
       // Opened now, so pressing play doesn't wait on it
-      this.file(channel.url).catch(() => {});
+      if (!this.opened.has(channel.url)) {
+        this.opened.add(channel.url);
+        this.decoder.open(channel.url).catch(() => {});
+      }
       if (!this.gains.has(channel.id)) {
         const gain = this.context.createGain();
         gain.connect(this.output);
@@ -237,20 +138,8 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
   dispose() {
     this.stop();
     this.setChannels([]);
+    this.decoder.dispose();
     this.output.disconnect();
-  }
-
-  private file(url: string) {
-    let file = this.files.get(url);
-    if (!file) {
-      file = open(url);
-      this.files.set(url, file);
-      // A failed open can be tried again later
-      file.catch(() => {
-        if (this.files.get(url) === file) this.files.delete(url);
-      });
-    }
-    return file;
   }
 
   private remove(key: string) {
@@ -264,11 +153,21 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
 
   private closeUnused() {
     const used = new Set([...this.channels.values()].map((c) => c.url));
-    for (const [url, file] of this.files) {
+    for (const url of this.opened) {
       if (used.has(url)) continue;
-      this.files.delete(url);
-      file.then((f) => f.input.dispose()).catch(() => {});
+      this.opened.delete(url);
+      this.decoder.close(url);
     }
+  }
+
+  private toBuffer({ channels, sampleRate }: Piece) {
+    const buffer = this.context.createBuffer(
+      channels.length,
+      channels[0]!.length,
+      sampleRate,
+    );
+    channels.forEach((data, c) => buffer.copyToChannel(data, c));
+    return buffer;
   }
 
   /** `after`: the context time this channel is already scheduled until */
@@ -279,7 +178,7 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
     const gain = this.gains.get(channel.id)!;
     let end = after;
     try {
-      const file = await this.file(channel.url);
+      await this.decoder.open(channel.url);
       if (!current()) return;
       const rate = channel.rate * run.speed;
       // The context time file time 0 belongs at
@@ -294,33 +193,37 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
       const until = ((channel.end - channel.start) / 1000) * channel.rate;
       if (from >= until) return;
 
-      // Counted on from the first buffer, so rounding never adds up
+      // Counted on from the first piece, so rounding never adds up
       let fileTime: number | null = null;
-      for await (const { buffer, timestamp } of joined(
-        file.sink.buffers(from - ROUNDING_S, until),
-        this.context,
+      for await (const piece of this.decoder.read(
+        channel.url,
+        from - ROUNDING_S,
+        until,
       )) {
         if (!current()) return;
-        fileTime ??= file.timeOf(timestamp);
+        const duration = durationOf(piece);
+        fileTime ??= piece.timestamp;
         const when = base + fileTime / rate;
-        fileTime += buffer.duration;
+        fileTime += duration;
         // Decoding fell behind: skip what's late rather than play it out of step
         const floor = Math.max(startAt, this.context.currentTime + DECODE_S);
         const offset = Math.max(0, (floor - when) * rate);
-        if (offset >= buffer.duration) continue;
+        if (offset >= duration) continue;
         const source = this.context.createBufferSource();
-        source.buffer = buffer;
+        source.buffer = this.toBuffer(piece);
         source.playbackRate.value = rate;
         source.connect(gain);
         source.onended = () => sources.delete(source);
         sources.add(source);
         source.start(Math.max(when, floor), offset);
-        end = Math.max(when, floor) + (buffer.duration - offset) / rate;
+        end = Math.max(when, floor) + (duration - offset) / rate;
         if (this.failures.delete(key)) this.onStatus(channel.id, null);
-        while ((when - this.context.currentTime) * run.speed > this.windowS) {
-          await new Promise((r) => setTimeout(r, 250));
-          if (!current()) return;
-        }
+        const ahead = () => (when - this.context.currentTime) * run.speed;
+        // Real time: a hidden tab can stretch the pause to a second
+        if (when - this.context.currentTime > SOON_S)
+          await pause(PAUSE_MS / run.speed);
+        while (current() && ahead() > this.windowS) await pause(PAUSE_MS);
+        if (!current()) return;
       }
     } catch (error) {
       if (!current()) return;
