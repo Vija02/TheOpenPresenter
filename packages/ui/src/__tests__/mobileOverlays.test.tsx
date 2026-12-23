@@ -16,10 +16,10 @@ import {
 } from "../components/ui/dialog";
 import { Select } from "../components/ui/select";
 
-// A phone-sized screen: nothing matches the desktop breakpoint
+// A phone-sized screen: narrower than the desktop breakpoint
 beforeEach(() => {
   window.matchMedia = ((query: string) => ({
-    matches: false,
+    matches: query === "not all and (min-width: 48rem)",
     media: query,
     addEventListener: () => {},
     removeEventListener: () => {},

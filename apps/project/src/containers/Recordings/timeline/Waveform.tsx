@@ -21,25 +21,21 @@ const loadPeaks = (url: string) => {
   return peaks;
 };
 
-/** A channel's loudness over the whole replay, with where it's playing */
 export const Waveform = ({
   parts,
   from,
   to,
-  position,
   dim,
-  onSeek,
 }: {
   parts: Part[];
   from: number;
   to: number;
-  position: number | null;
   dim: boolean;
-  onSeek: (at: number) => void;
 }) => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [loaded, setLoaded] = useState<{ part: Part; peaks: Uint8Array }[]>([]);
   const [width, setWidth] = useState(0);
+  const extents = parts.map((p) => `${p.start}-${p.end}`).join("|");
   const urls = parts.map((p) => p.peaksUrl).join("|");
 
   useEffect(() => {
@@ -82,8 +78,15 @@ export const Waveform = ({
     el.height = h;
     const ctx = el.getContext("2d")!;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = "#3b82f6";
     const msPerPixel = (to - from) / w;
+    // Where it was recording, which shows before the waveform is made
+    ctx.fillStyle = "#eff6ff";
+    for (const part of parts) {
+      const start = Math.max(0, (part.start - from) / msPerPixel);
+      const end = Math.min(w, (part.end - from) / msPerPixel);
+      if (end > start) ctx.fillRect(start, 0, end - start, h);
+    }
+    ctx.fillStyle = "#3b82f6";
     for (const { part, peaks } of loaded) {
       // Peaks count the file's seconds, which run at `rate` per replay second
       const msPerPeak = 1000 / PEAKS_PER_SECOND / part.rate;
@@ -105,26 +108,10 @@ export const Waveform = ({
         ctx.fillRect(x, (h - bar) / 2, 1, bar);
       }
     }
-  }, [loaded, width, from, to]);
-
-  const playhead =
-    position === null ? null : ((position - from) / (to - from)) * 100;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, extents, width, from, to]);
 
   return (
-    <div
-      className="relative h-8 min-w-0 flex-1 cursor-pointer"
-      onClick={(e) => {
-        const box = e.currentTarget.getBoundingClientRect();
-        onSeek(from + ((e.clientX - box.left) / box.width) * (to - from));
-      }}
-    >
-      <canvas ref={canvas} className={`size-full ${dim ? "opacity-30" : ""}`} />
-      {playhead !== null && playhead >= 0 && playhead <= 100 && (
-        <div
-          className="pointer-events-none absolute inset-y-0 w-px bg-red-500"
-          style={{ left: `${playhead}%` }}
-        />
-      )}
-    </div>
+    <canvas ref={canvas} className={`size-full ${dim ? "opacity-30" : ""}`} />
   );
 };

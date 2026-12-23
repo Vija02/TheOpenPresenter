@@ -1,8 +1,9 @@
 import { Input, Switch } from "@repo/ui";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { KINDS, formatClock } from "../format";
 import type { LoadedReplay } from "../useReplay";
+import { useFollow } from "./useFollow";
 
 type Filter = "all" | "screen" | "edits";
 
@@ -14,10 +15,12 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 export const ActivityPanel = ({
   loaded,
+  failed,
   position,
   onSeek,
 }: {
   loaded: LoadedReplay | null;
+  failed: boolean;
   position: number | null;
   onSeek: (at: number) => void;
 }) => {
@@ -43,20 +46,6 @@ export const ActivityPanel = ({
       });
   }, [loaded, filter, search]);
 
-  const summary = useMemo(() => {
-    if (!loaded) return null;
-    const onScreen = loaded.changes.filter(
-      (c) => KINDS[c.activities[0]!.kind].onScreen,
-    ).length;
-    const people = new Set(
-      loaded.changes
-        .filter((c) => !c.closed)
-        .map((c) => c.author)
-        .filter(Boolean),
-    );
-    return `${onScreen} on screen · ${loaded.changes.length - onScreen} edits · ${people.size} ${people.size === 1 ? "person" : "people"}`;
-  }, [loaded]);
-
   // The change the screen is showing now
   const current = useMemo(() => {
     if (position === null) return -1;
@@ -68,22 +57,12 @@ export const ActivityPanel = ({
     return found;
   }, [rows, position]);
 
-  useEffect(() => {
-    if (!follow || current < 0 || !list.current) return;
-    const box = list.current;
-    const row = box.querySelector<HTMLElement>(`[data-index="${current}"]`);
-    if (!row) return;
-    const top =
-      row.getBoundingClientRect().top - box.getBoundingClientRect().top;
-    if (top < 0) box.scrollTop += top;
-    else if (top + row.offsetHeight > box.clientHeight)
-      box.scrollTop += top + row.offsetHeight - box.clientHeight;
-  }, [current, follow]);
+  useFollow(list, current, follow);
 
   return (
-    <div className="flex max-h-[60vh] min-h-0 flex-col rounded-sm border border-stroke lg:max-h-none">
-      <div className="stack-col items-stretch gap-2 border-b border-stroke p-2">
-        <div className="flex gap-1">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-wrap items-center gap-2 border-b border-stroke p-2 [@container_stage_(max-height:20rem)]:flex-nowrap [@container_stage_(max-height:20rem)]:p-1">
+        <div className="flex shrink-0 gap-1 [@container_stage_(max-height:20rem)]:-order-2">
           {FILTERS.map((f) => (
             <button
               key={f.value}
@@ -99,16 +78,29 @@ export const ActivityPanel = ({
             </button>
           ))}
         </div>
+        <label
+          className="ml-auto flex items-center gap-1.5 text-xs text-secondary"
+          title="Keep the list at what's playing"
+        >
+          <span className="[@container_stage_(max-height:20rem)]:sr-only">
+            Follow
+          </span>
+          <Switch checked={follow} onCheckedChange={setFollow} />
+        </label>
         <Input
+          className="h-8 [@container_stage_(max-height:20rem)]:-order-1 [@container_stage_(max-height:20rem)]:min-w-0 [@container_stage_(max-height:20rem)]:flex-1"
           placeholder="Search activity"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
-        {summary && <p className="text-xs text-secondary">{summary}</p>}
       </div>
 
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto">
-        {!loaded && <p className="p-3 text-sm text-secondary">Loading…</p>}
+        {!loaded && (
+          <p className="p-3 text-sm text-secondary">
+            {failed ? "Couldn't load." : "Loading…"}
+          </p>
+        )}
         {loaded && rows.length === 0 && (
           <p className="p-3 text-sm text-secondary">Nothing here.</p>
         )}
@@ -154,11 +146,6 @@ export const ActivityPanel = ({
           );
         })}
       </div>
-
-      <label className="flex items-center gap-2 border-t border-stroke p-2 text-xs">
-        <Switch checked={follow} onCheckedChange={setFollow} />
-        Follow playback
-      </label>
     </div>
   );
 };

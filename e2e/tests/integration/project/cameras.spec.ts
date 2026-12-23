@@ -116,12 +116,18 @@ const record = async (
   }
 };
 
-/** The replay's camera panel, once its video has uploaded and been joined */
-const replayCamera = async (page: Page) => {
+const openReplay = async (page: Page) => {
   await page.goto(`/o/${ORG_SLUG}/recordings`);
-  const view = page.locator("section", {
-    has: page.getByRole("button", { name: "Camera sound" }),
-  });
+  await page
+    .getByRole("link", { name: new RegExp(PROJECT_NAME) })
+    .first()
+    .click();
+};
+
+/** The camera's view in the recording, once its video has uploaded and been joined */
+const replayCamera = async (page: Page) => {
+  await openReplay(page);
+  const view = page.locator("[data-view]", { has: page.locator("video") });
   await expect(view.locator("video")).toBeVisible({ timeout: 90_000 });
   return view;
 };
@@ -200,12 +206,7 @@ test.describe("Cameras", () => {
     });
 
     // Uploaded and joined: the recording plays the camera's video
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
-    const view = page.locator("section", {
-      has: page.getByRole("button", { name: "Camera sound" }),
-    });
-    // It joined a moment after the recording began: its first frame waits
-    await expect(view.locator("video")).toBeVisible({ timeout: 90_000 });
+    const view = await replayCamera(page);
     await page.getByRole("button", { name: "Play (Space)" }).click();
     await expect
       .poll(
@@ -218,6 +219,8 @@ test.describe("Cameras", () => {
         },
       )
       .toBeGreaterThan(0);
+    // Big once it has a picture
+    await expect(view).toHaveAttribute("data-view", "main");
   });
 
   test("turns off and on from either side", async ({
@@ -491,16 +494,17 @@ test.describe("Cameras", () => {
         );
       }
 
-      const view = await replayCamera(page);
-      const pick = view.getByRole("combobox", { name: "Camera" });
-      await expect(pick.locator("option")).toHaveCount(2, { timeout: 60_000 });
-      const other = await pick
-        .locator("option:not(:checked)")
-        .first()
-        .textContent();
-      await pick.selectOption({ label: other!.trim() });
-      await expect(pick.locator("option:checked")).toHaveText(other!.trim());
-      await expect(view.locator("video")).toBeVisible({ timeout: 60_000 });
+      await openReplay(page);
+      const views = page.locator("[data-view]", {
+        has: page.locator("video"),
+      });
+      await expect(views).toHaveCount(2, { timeout: 90_000 });
+      const balcony = views.filter({ hasText: "Balcony" });
+      await page.getByTitle("Show Balcony big").click();
+      await expect(balcony).toHaveAttribute("data-view", "main");
+      await expect(page.locator('[data-view="main"]')).toHaveCount(1);
+      await expect(balcony.locator("video")).toBeVisible();
+      expect(await videoSeconds(balcony)).toBeGreaterThan(1);
     } finally {
       await first.phone.close();
       await second.phone.close();
