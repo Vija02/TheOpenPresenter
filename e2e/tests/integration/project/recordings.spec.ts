@@ -367,6 +367,42 @@ test.describe("Recording audio", () => {
     await notHeard(page, 440);
   });
 
+  test("solo plays only the soloed channels, even ones switched off", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await expect(page.getByText("Band")).toBeVisible();
+    await page.getByRole("switch", { name: "Play Band" }).click();
+    await page.getByTitle(/^Play/).click();
+    await heard(page, 440);
+    await notHeard(page, 1250);
+
+    const soloBand = page.getByRole("button", { name: "Solo Band" });
+    const soloPulpit = page.getByRole("button", { name: "Solo Pulpit" });
+    await soloBand.click();
+    await expect(soloBand).toHaveAttribute("aria-pressed", "true");
+    await heard(page, 1250);
+    await notHeard(page, 440);
+
+    await soloPulpit.click();
+    await heard(page, 440);
+    await heard(page, 1250);
+
+    await soloBand.click();
+    await notHeard(page, 1250);
+    await heard(page, 440);
+
+    // Back to what's switched on
+    await soloPulpit.click();
+    await heard(page, 440);
+    await notHeard(page, 1250);
+  });
+
   test("a channel that won't load goes quiet, and joins again once it does", async ({
     page,
     e2eCommand,
