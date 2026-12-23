@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict Jrld1VLN3nN6KbLwbGCOjBYAaZ9itWxJL2CbWewLGL870J4D9IDp7XNOSDjGBeB
+\restrict Th9eb3aTiehRhF2RykHt53bZSfVzK4JWtRhrX22zTCd2fre2l6btn3i9bmHBY9e
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6667,7 +6667,7 @@ CREATE TABLE app_public.capture_mixes (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     CONSTRAINT capture_mixes_mix_check CHECK ((jsonb_typeof(mix) = 'object'::text)),
-    CONSTRAINT capture_mixes_name_check CHECK (((length(name) >= 1) AND (length(name) <= 60)))
+    CONSTRAINT capture_mixes_name_check CHECK (((length(name) >= 1) AND (length(name) <= 200)))
 );
 
 
@@ -10540,7 +10540,7 @@ CREATE POLICY delete_own_org ON app_public.tags FOR DELETE USING ((organization_
 -- Name: capture_mixes insert_for_org_member; Type: POLICY; Schema: app_public; Owner: -
 --
 
-CREATE POLICY insert_for_org_member ON app_public.capture_mixes FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND (take_id IN ( SELECT t.id
+CREATE POLICY insert_for_org_member ON app_public.capture_mixes FOR INSERT WITH CHECK (((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)) AND ((created_by IS NULL) OR (created_by = app_public.current_user_id())) AND (take_id IN ( SELECT t.id
    FROM app_public.capture_takes t
   WHERE (t.organization_id = capture_mixes.organization_id)))));
 
@@ -13172,7 +13172,28 @@ GRANT SELECT ON TABLE app_public.organization_memberships TO theopenpresenter_vi
 -- Name: TABLE capture_mixes; Type: ACL; Schema: app_public; Owner: -
 --
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE app_public.capture_mixes TO theopenpresenter_visitor;
+GRANT SELECT,INSERT,DELETE ON TABLE app_public.capture_mixes TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN capture_mixes.name; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(name) ON TABLE app_public.capture_mixes TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN capture_mixes.mix; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(mix) ON TABLE app_public.capture_mixes TO theopenpresenter_visitor;
+
+
+--
+-- Name: COLUMN capture_mixes.made_default_at; Type: ACL; Schema: app_public; Owner: -
+--
+
+GRANT UPDATE(made_default_at) ON TABLE app_public.capture_mixes TO theopenpresenter_visitor;
 
 
 --
@@ -13613,5 +13634,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Jrld1VLN3nN6KbLwbGCOjBYAaZ9itWxJL2CbWewLGL870J4D9IDp7XNOSDjGBeB
+\unrestrict Th9eb3aTiehRhF2RykHt53bZSfVzK4JWtRhrX22zTCd2fre2l6btn3i9bmHBY9e
 

@@ -299,19 +299,12 @@ input CaptureMixInput {
 Represents an update to a `CaptureMix`. Fields that are set will be updated.
 """
 input CaptureMixPatch {
-  createdAt: Datetime
-  createdBy: UUID
-  id: UUID
-
   """The recording opens with the mix made default most recently."""
   madeDefaultAt: Datetime
 
   """Versioned, with a section per kind of thing it sets: `audio` first."""
   mix: JSON
   name: String
-  organizationId: UUID
-  takeId: UUID
-  updatedAt: Datetime
 }
 
 """A connection to a list of `CaptureMix` values."""

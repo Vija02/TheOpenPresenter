@@ -118,4 +118,46 @@ describe("capture_mixes", () => {
         /row-level security/,
       );
     }));
+
+  it("can't be passed off as someone else's", () =>
+    withRootDb(async (client) => {
+      const [member, other] = await createUsers(client, 2);
+      await becomeUser(client, member.id);
+      const [org] = await createOrganizations(client, 1);
+      await becomeRoot(client);
+      const takeId = await createTake(client, org.id);
+
+      await becomeUser(client, member.id);
+      const {
+        rows: [mix],
+      } = await insertMix(client, org.id, takeId);
+      await client.query("savepoint mine");
+      await expect(
+        client.query(
+          `insert into app_public.capture_mixes (organization_id, take_id, name, mix, created_by)
+           values ($1, $2, 'Theirs', '{}', $3)`,
+          [org.id, takeId, other.id],
+        ),
+      ).rejects.toThrow(/row-level security/);
+      await client.query("rollback to savepoint mine");
+      await expect(
+        client.query(
+          `update app_public.capture_mixes set created_by = $2 where id = $1`,
+          [mix.id, other.id],
+        ),
+      ).rejects.toThrow(/permission denied/);
+    }));
+
+  it("has room for the name of a conflicted copy", () =>
+    withRootDb(async (client) => {
+      const [member] = await createUsers(client, 1);
+      await becomeUser(client, member.id);
+      const [org] = await createOrganizations(client, 1);
+      await becomeRoot(client);
+      const takeId = await createTake(client, org.id);
+      await becomeUser(client, member.id);
+      const name = `${"a".repeat(60)} (conflicted copy)`;
+      const { rowCount } = await insertMix(client, org.id, takeId, name);
+      expect(rowCount).toBe(1);
+    }));
 });
