@@ -1,4 +1,4 @@
-import { Button } from "@repo/ui";
+import { Button, useMediaQuery } from "@repo/ui";
 import { useCallback, useMemo, useState } from "react";
 import { FaTimes } from "react-icons/fa";
 import { MdGridView } from "react-icons/md";
@@ -21,7 +21,6 @@ import { SpeakerNotesPanel } from "./SpeakerNotesPanel";
 import { SlideCapturer } from "./capture/SlideCapturer";
 import { InkSurface } from "./ink/InkSurface";
 import { InkToolbar } from "./ink/InkToolbar";
-import { useIsPortrait } from "./useIsPortrait";
 
 type PresenterViewProps = {
   onClose: () => void;
@@ -33,7 +32,7 @@ export const PresenterView = ({ onClose }: PresenterViewProps) => {
   const mutableRendererData = pluginApi.renderer.useValtioData();
   const { resolvedSlide, globalSlideIndex, clickCount } = useDisplayedSlide();
   const displayModes = pluginApi.renderer.useData((x) => x.displayModes);
-  const isPortrait = useIsPortrait();
+  const isPortrait = useMediaQuery("(orientation: portrait)");
   const [isOverviewOpen, setIsOverviewOpen] = useState(false);
   const [inkTool, setInkTool] = useState<InkTool | null>(null);
 

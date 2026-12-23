@@ -36,6 +36,16 @@ export const formatDateTime = (at: number) =>
     second: "2-digit",
   });
 
+export const formatDay = (at: number) =>
+  new Date(at).toLocaleString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
 export const initials = (name: string) =>
   name
     .split(/\s+/)

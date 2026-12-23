@@ -61,6 +61,11 @@ const OrganizationSlugRecordingsPage = lazyWithRetry(
   { fallback: <Skeleton className="h-40" />, catchCrashes: false },
 );
 
+const OrganizationSlugRecordingPage = lazyWithRetry(
+  () => import("./pages/o/[slug]/recordings/[recordingId]"),
+  { fallback: <Skeleton className="h-40" />, catchCrashes: false },
+);
+
 // ========================================================================== //
 // ===============================! IMPORTANT !============================== //
 // ========================================================================== //
@@ -128,6 +133,9 @@ function App() {
             </Route>
             <Route path="/o/:slug/plugins">
               <OrganizationSlugPluginsPage />
+            </Route>
+            <Route path="/o/:slug/recordings/:recordingId">
+              <OrganizationSlugRecordingPage />
             </Route>
             <Route path="/o/:slug/recordings">
               <OrganizationSlugRecordingsPage />

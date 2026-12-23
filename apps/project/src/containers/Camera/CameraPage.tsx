@@ -13,6 +13,7 @@ import {
   PopoverMenuItem,
   PopoverTrigger,
   cn,
+  useMediaQuery,
   useNow,
 } from "@repo/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -482,18 +483,6 @@ const useBehind = (toUpload: number, recording: boolean, online: boolean) => {
   else if (toUpload > BEHIND_START) behind.current = true;
   else if (toUpload < BEHIND_END) behind.current = false;
   return behind.current;
-};
-
-const useMediaQuery = (query: string) => {
-  const [matches, setMatches] = useState(() => matchMedia(query).matches);
-  useEffect(() => {
-    const list = matchMedia(query);
-    const update = () => setMatches(list.matches);
-    update();
-    list.addEventListener("change", update);
-    return () => list.removeEventListener("change", update);
-  }, [query]);
-  return matches;
 };
 
 /** Keep in step with CameraPage.css */

@@ -1,5 +1,5 @@
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
-import { RecordingsPage } from "@/containers/Recordings/RecordingsPage";
+import { RecordingList } from "@/containers/Recordings/RecordingList";
 import {
   useOrganizationLoading,
   useOrganizationSlug,
@@ -7,7 +7,7 @@ import {
 import { useOrganizationRecordingsPageQuery } from "@repo/graphql";
 import { appData } from "@repo/lib";
 import { Alert } from "@repo/ui";
-import { Link } from "wouter";
+import { Link, Redirect, useSearchParams } from "wouter";
 
 const OrganizationRecordingsPage = () => {
   const slug = useOrganizationSlug();
@@ -22,17 +22,28 @@ const OrganizationRecordingsPage = () => {
     billing?.subscriptionStatus === "trialing" ||
     (billing?.lifetimeRoomCount ?? 0) > 0 ||
     !!billing?.isSponsored;
+  const [params] = useSearchParams();
+  // Links from before each recording had its own page
+  const recordingId = params.get("recording");
+  if (recordingId) {
+    const rest = new URLSearchParams(params);
+    rest.delete("recording");
+    const query = rest.toString();
+    return (
+      <Redirect
+        replace
+        href={`/o/${slug}/recordings/${encodeURIComponent(recordingId)}${query ? `?${query}` : ""}`}
+      />
+    );
+  }
+
   const showPlanNotice = !!appData.getStripePublishableKey() && !isSubscriber;
 
   return (
-    <SharedOrgLayout
-      title="Recordings"
-      sharedOrgQuery={query}
-      contentMaxWidth={2400}
-    >
+    <SharedOrgLayout title="Recordings" sharedOrgQuery={query}>
       {organizationLoadingElement ||
         (organization?.experimentalFeaturesEnabled ? (
-          <div className="stack-col items-stretch gap-3 lg:h-[calc(100dvh-8rem)] lg:min-h-[560px]">
+          <div className="stack-col items-stretch gap-3">
             {showPlanNotice && (
               <Alert
                 title="Recordings is a Cloud plan feature"
@@ -47,7 +58,8 @@ const OrganizationRecordingsPage = () => {
                 }
               />
             )}
-            <RecordingsPage orgSlug={slug} />
+            <h1 className="text-2xl font-bold">Recordings</h1>
+            <RecordingList orgSlug={slug} />
           </div>
         ) : (
           <p className="text-secondary">

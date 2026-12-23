@@ -2,6 +2,7 @@ import type {
   ReplayChange,
   ReplayCommand,
   ReplayEvent,
+  ReplayMoment,
   ReplayOutput,
 } from "@repo/lib";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,6 +11,7 @@ export type LoadedReplay = {
   from: number;
   to: number;
   changes: ReplayChange[];
+  moments: ReplayMoment[];
   outputs: ReplayOutput[];
   truncated: boolean;
 };

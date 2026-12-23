@@ -93,6 +93,17 @@ const recordBlackScreen = async (page: Page) => {
   await pressInRecording(page, "Stop");
 };
 
+const openRecording = async (page: Page) => {
+  await page.goto(`/o/${ORG_SLUG}/recordings`);
+  await page.getByRole("link", { name: new RegExp(PROJECT_NAME) }).click();
+  await expect(page).toHaveURL(/\/recordings\/[0-9a-f-]{36}/);
+};
+
+const showActivity = (page: Page) =>
+  page.getByRole("tab", { name: "All activity" }).click();
+
+const showChannels = (page: Page) => page.getByTitle("Show channels").click();
+
 const activity = (page: Page, label: string) =>
   page.locator("[data-index]", { hasText: label });
 
@@ -118,10 +129,13 @@ test.describe("Recordings", () => {
     await page.getByRole("link", { name: "Recordings" }).click();
     await expect(page).toHaveURL(/\/recordings/);
 
-    // The latest recording opens by itself
-    await expect(
-      page.getByRole("button", { name: new RegExp(PROJECT_NAME) }),
-    ).toBeVisible();
+    await page.getByRole("link", { name: new RegExp(PROJECT_NAME) }).click();
+
+    // What was on screen comes first; each change is a click away
+    const moment = page.locator("[data-index]", { hasText: "Recorded Song" });
+    await expect(moment).toHaveAttribute("aria-current", "true");
+    await expect(activity(page, "Black screen")).toHaveCount(0);
+    await showActivity(page);
     await expect(activity(page, "Black screen")).toBeVisible();
     await expect(activity(page, "Back to the scene")).toBeVisible();
     await expect(activity(page, "Black screen")).toContainText(USERNAME);
@@ -140,10 +154,17 @@ test.describe("Recordings", () => {
     await activity(page, "Back to the scene").click();
     await expect(blackOverlay).toHaveCount(0);
 
-    // Shift ← goes back a change
-    await page.locator("body").click({ position: { x: 5, y: 5 } });
+    // Shift ← goes back to the start of the moment
     await page.keyboard.press("Shift+ArrowLeft");
-    await expect(blackOverlay).toBeVisible();
+    await expect(page.getByText(/^00:00 \/ /)).toBeVisible();
+
+    // On the tabs, the arrows only move between them
+    await page.getByRole("tab", { name: "Moments" }).click();
+    await page.keyboard.press("ArrowRight");
+    await expect(
+      page.getByRole("tab", { name: "All activity" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByText(/^00:00 \/ /)).toBeVisible();
   });
 
   test("plays to the end and links to a moment", async ({
@@ -153,7 +174,8 @@ test.describe("Recordings", () => {
     await login(e2eCommand);
     await recordBlackScreen(page);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
+    await showActivity(page);
     await expect(activity(page, "Back to the scene")).toBeVisible();
 
     await page.getByTitle(/^Play/).click();
@@ -162,9 +184,8 @@ test.describe("Recordings", () => {
     await expect(page.getByTitle(/^Play/)).toBeVisible({ timeout: 15_000 });
     await expect(activity(page, "Back to the scene")).toHaveClass(/bg-blue-50/);
 
-    // The URL picks the recording, so a reload opens the same one
-    expect(page.url()).toMatch(/recording=[0-9a-f-]{36}/);
     await page.reload();
+    await showActivity(page);
     await expect(activity(page, "Black screen")).toBeVisible();
   });
 
@@ -180,7 +201,7 @@ test.describe("Recordings", () => {
     await login(e2eCommand);
     await recordBlackScreen(page);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
     await page.getByRole("button", { name: "Share" }).click();
     const panel = page.getByRole("dialog", { name: "Share" });
     const field = panel.getByLabel("Start time");
@@ -199,7 +220,7 @@ test.describe("Recordings", () => {
     await panel.getByRole("checkbox").click();
 
     await field.fill("0:02");
-    await expect(link).toHaveValue(/recording=[0-9a-f-]{36}.*&t=\d+/);
+    await expect(link).toHaveValue(/recordings\/[0-9a-f-]{36}\?t=\d+/);
 
     await copy.click();
     await expect(panel.getByRole("button", { name: "Copied" })).toBeVisible();
@@ -210,13 +231,23 @@ test.describe("Recordings", () => {
 
     await page.goto(copied);
     await expect(page.getByText(/^00:02 \/ /)).toBeVisible();
+
+    // As links were before each recording had its own page
+    const old = copied.replace(
+      /recordings\/([0-9a-f-]+)\?/,
+      "recordings?recording=$1&",
+    );
+    expect(old).not.toBe(copied);
+    await page.goto(old);
+    await expect(page).toHaveURL(copied);
+    await expect(page.getByText(/^00:02 \/ /)).toBeVisible();
   });
 
   test("switches which screen is shown", async ({ page, e2eCommand }) => {
     await login(e2eCommand);
     await recordBlackScreen(page);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
     const output = page.getByTitle("Which screen to watch");
     await expect(output).toBeVisible();
     await expect(output.locator("option")).toHaveText([
@@ -228,6 +259,7 @@ test.describe("Recordings", () => {
     // Outputs other than Main are keyed by their org output's id
     await expect(page).toHaveURL(/output=[0-9a-f-]{36}/);
     // The org's outputs reach a new project in its first recorded change
+    await showActivity(page);
     await activity(page, "Back to the scene").click();
     // The confidence monitor shows what's coming next
     await expect(
@@ -236,6 +268,79 @@ test.describe("Recordings", () => {
         .locator(".lay--text-content", { hasText: "Next line marker" })
         .first(),
     ).toBeVisible();
+  });
+
+  test("swaps a camera with the slides without reloading them", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    // A camera whose video hasn't uploaded yet
+    await page.route("**/graphql**", async (route) => {
+      const request = route.request();
+      if (
+        !(request.url() + (request.postData() ?? "")).includes(
+          "RecordingCameras",
+        )
+      ) {
+        return route.continue();
+      }
+      const response = await route.fetch();
+      const json = await response.json();
+      json.data.captureTake.captureTracksByTakeId.nodes.push({
+        __typename: "CaptureTrack",
+        id: "track",
+        sourceId: "camera",
+        startedAt: new Date().toISOString(),
+        endedAt: null,
+        durationMs: null,
+        pieceCount: 1,
+        channels: null,
+        label: null,
+        groupId: null,
+        sampleRate: null,
+        frameCount: null,
+        source: {
+          __typename: "CaptureSource",
+          id: "camera",
+          label: "Front",
+          kind: "camera",
+        },
+        captureTrackVersionsByTrackId: {
+          __typename: "CaptureTrackVersionsConnection",
+          nodes: [],
+        },
+      });
+      await route.fulfill({ response, json });
+    });
+    await openRecording(page);
+    await expect(page.getByText(/^00:00 \/ /)).toBeVisible();
+    const main = page.locator('[data-view="main"]');
+    // Nothing to see from the camera yet, so the slides are big
+    await expect(main.locator("iframe")).toBeVisible();
+
+    // A reload would lose this
+    const slides = main.locator("iframe").contentFrame().locator("html");
+    await slides.evaluate(() => ((window as any).__kept = true));
+    await page.getByTitle("Show Front big").click();
+    await expect(main).toContainText("once this camera has uploaded it");
+    await page.getByTitle("Show Slides big").click();
+    await expect(main.locator("iframe")).toBeVisible();
+    expect(await slides.evaluate(() => (window as any).__kept)).toBe(true);
+  });
+
+  test("says so when the replay can't load", async ({ page, e2eCommand }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await page.route("**/projectRecording/window**", (route) =>
+      route.fulfill({ status: 500 }),
+    );
+    await openRecording(page);
+    await expect(page.getByRole("alert")).toContainText(
+      "Couldn't load the recording",
+    );
+    await expect(page.getByText("Loading…")).toHaveCount(0);
   });
 
   test("copies the link without a clipboard, as over plain http", async ({
@@ -252,7 +357,7 @@ test.describe("Recordings", () => {
     });
     await login(e2eCommand);
     await recordBlackScreen(page);
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
     await page.getByRole("button", { name: "Share" }).click();
     const link = await page.getByLabel("Link").inputValue();
     await page.getByRole("button", { name: "Copy", exact: true }).click();
@@ -358,7 +463,8 @@ test.describe("Recording audio", () => {
     await recordBlackScreen(page);
     await seedAudio(e2eCommand);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
+    await showChannels(page);
     await expect(page.getByText("Pulpit")).toBeVisible();
     await expect(page.getByText("Band")).toBeVisible();
 
@@ -371,10 +477,7 @@ test.describe("Recording audio", () => {
     await heard(page, 440);
 
     // Played twice as fast, but brought back to its own pitch
-    await page
-      .locator("select")
-      .filter({ has: page.locator("option", { hasText: "2×" }) })
-      .selectOption("2");
+    await page.getByLabel("Speed").selectOption("2");
     // Past what was already playing, until it starts again at the new speed
     await page.waitForTimeout(2000);
     await heard(page, 440);
@@ -397,7 +500,8 @@ test.describe("Recording audio", () => {
     await recordBlackScreen(page);
     await seedAudio(e2eCommand);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
+    await showChannels(page);
     await expect(page.getByText("Band")).toBeVisible();
     await page.getByRole("switch", { name: "Play Band" }).click();
     await page.getByTitle(/^Play/).click();
@@ -433,7 +537,8 @@ test.describe("Recording audio", () => {
     await recordBlackScreen(page);
     await seedAudio(e2eCommand);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
+    await showChannels(page);
     await expect(page.getByText("Band")).toBeVisible();
     const mixButton = page.getByRole("button", { name: "Mix", exact: true });
     await expect(mixButton).toContainText("Your mix");
@@ -458,6 +563,7 @@ test.describe("Recording audio", () => {
     // Someone else, with nothing of their own saved
     await page.evaluate(() => localStorage.clear());
     await page.reload();
+    await showChannels(page);
     await expect(mixButton).toContainText("Pulpit only");
     await expect(
       page.getByRole("switch", { name: "Play Band" }),
@@ -493,7 +599,8 @@ test.describe("Recording audio", () => {
     await recordBlackScreen(page);
     await seedAudio(e2eCommand);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
+    await showChannels(page);
     await expect(page.getByText("Band")).toBeVisible();
     const mixButton = page.getByRole("button", { name: "Mix", exact: true });
     await page.getByRole("switch", { name: "Play Band" }).click();
@@ -538,7 +645,8 @@ test.describe("Recording audio", () => {
     await recordBlackScreen(page);
     await seedAudio(e2eCommand);
 
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
+    await showChannels(page);
     await expect(page.getByText("Band")).toBeVisible();
     const mixButton = page.getByRole("button", { name: "Mix", exact: true });
     const pulpit = page.getByRole("switch", { name: "Play Pulpit" });
@@ -592,6 +700,70 @@ test.describe("Recording audio", () => {
     await expect(mixButton).toContainText("Edited");
   });
 
+  test("scrolling the channels by touch doesn't seek, a tap does", async ({
+    page,
+    e2eCommand,
+    browserName,
+  }) => {
+    test.skip(browserName !== "chromium", "Touch is sent through Chromium");
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+    await openRecording(page);
+    await page.setViewportSize({ width: 390, height: 640 });
+    await showChannels(page);
+    await expect(page.getByText(/^00:00 \/ /)).toBeVisible();
+
+    const lane = (await page.locator("[data-lane]").nth(1).boundingBox())!;
+    const x = lane.x + lane.width / 2;
+    let y = lane.y + lane.height / 2;
+    const client = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd") =>
+      client.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints: type === "touchEnd" ? [] : [{ x, y }],
+      });
+    await touch("touchStart");
+    for (let i = 0; i < 10; i++) {
+      y -= 6;
+      await touch("touchMove");
+    }
+    await touch("touchEnd");
+    await page.waitForTimeout(500);
+    await expect(page.getByText(/^00:00 \/ /)).toBeVisible();
+
+    const now = (await page.locator("[data-lane]").nth(1).boundingBox())!;
+    y = now.y + now.height / 2;
+    await touch("touchStart");
+    await touch("touchEnd");
+    await expect(page.getByText(/^00:1\d \/ /)).toBeVisible();
+  });
+
+  test("everything stays in reach on low screens", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+    await openRecording(page);
+    await showChannels(page);
+    await showActivity(page);
+    const list = activity(page, "Black screen");
+
+    await page.setViewportSize({ width: 1366, height: 560 });
+    await expect(page.getByPlaceholder("Search activity")).toBeInViewport();
+    await expect(page.getByRole("switch", { name: /Follow/ })).toBeInViewport();
+    await expect(list).toBeInViewport();
+
+    // A phone on its side
+    await page.setViewportSize({ width: 844, height: 340 });
+    await expect(page.getByPlaceholder("Search activity")).toBeInViewport();
+    await expect(list).toBeInViewport();
+    const main = await page.locator('[data-view="main"]').boundingBox();
+    expect(main!.height).toBeGreaterThan(120);
+  });
+
   test("a channel that won't load goes quiet, and joins again once it does", async ({
     page,
     e2eCommand,
@@ -602,7 +774,8 @@ test.describe("Recording audio", () => {
 
     const band = `**/media/data/${mediaNames.Band}`;
     await page.route(band, (route) => route.fulfill({ status: 503 }));
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await openRecording(page);
+    await showChannels(page);
     await expect(page.getByText("Band")).toBeVisible();
 
     await page.getByTitle(/^Play/).click();

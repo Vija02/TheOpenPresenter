@@ -173,7 +173,7 @@ export const useRecordingInputs = (
   recordingId: string,
   inProgress: boolean,
 ) => {
-  const [{ data }, refetch] = useRecordingCamerasQuery({
+  const [{ data, error }, refetch] = useRecordingCamerasQuery({
     variables: { id: recordingId },
   });
   const kept = useRef(new Map<string, string>());
@@ -199,5 +199,5 @@ export const useRecordingInputs = (
     );
     return () => clearInterval(timer);
   }, [inProgress, waiting, refetch]);
-  return inputs;
+  return { ...inputs, ready: !!data || !!error };
 };
