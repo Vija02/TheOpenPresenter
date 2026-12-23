@@ -1,20 +1,25 @@
-import { useMediaQuery } from "@repo/ui";
 import type { CSSProperties } from "react";
+import { MdFullscreen, MdFullscreenExit } from "react-icons/md";
 
 export type View = {
   id: string;
   label: string;
+  /** Nothing to see from it at the moment */
+  idle?: boolean;
   content: React.ReactNode;
 };
 
-type Layout = {
+/** `low`: too short to stack anything, such as a phone on its side */
+export type PageLayout = "wide" | "low" | "phone";
+
+type Areas = {
   grid: CSSProperties;
   main: CSSProperties;
   tile: (index: number) => CSSProperties;
   panel: CSSProperties;
 };
 
-const wideLayout = (tiles: number): Layout => {
+const wideLayout = (tiles: number): Areas => {
   const rows = Math.ceil(tiles / 2);
   // Smaller when it's short, to leave the panel some room
   const tileRow = `min(${tiles === 1 ? 194 : 95}px, ${34 / Math.max(1, rows)}cqh) `;
@@ -32,26 +37,18 @@ const wideLayout = (tiles: number): Layout => {
   };
 };
 
-const narrowLayout = (tiles: number): Layout => {
-  const columns = Math.min(4, Math.max(3, tiles));
-  const rows = Math.ceil(tiles / columns);
-  const tileRow = `${56.25 / columns}cqw `;
-  const others = `${rows} * (${56.25 / columns}cqw + 8px) + 24px`;
-  return {
-    grid: {
-      gridTemplateColumns: `repeat(${columns}, minmax(0,1fr))`,
-      gridTemplateRows: `max(80px, min(56.25cqw, 40dvh, 100cqh - (${others}))) ${tileRow.repeat(rows)}minmax(0,1fr)`,
-    },
-    main: { gridColumn: "1 / -1", gridRow: 1 },
-    tile: (i) => ({
-      gridColumn: 1 + (i % columns),
-      gridRow: 2 + Math.floor(i / columns),
-    }),
-    panel: { gridColumn: "1 / -1", gridRow: rows + 2 },
-  };
-};
+const phoneLayout = (): Areas => ({
+  grid: {
+    gridTemplateColumns: "minmax(0,1fr)",
+    gridTemplateRows:
+      "max(80px, min(56.25cqw, 40dvh, 100cqh - 12rem)) auto minmax(0,1fr)",
+  },
+  main: { gridRow: 1 },
+  tile: () => ({}),
+  panel: { gridRow: 3 },
+});
 
-const lowLayout = (tiles: number): Layout => {
+const lowLayout = (tiles: number): Areas => {
   const columns = tiles > 3 ? 2 : Math.min(1, tiles);
   const rows = Math.max(1, Math.ceil(tiles / Math.max(1, columns)));
   return {
@@ -68,6 +65,12 @@ const lowLayout = (tiles: number): Layout => {
   };
 };
 
+const LAYOUTS = {
+  wide: wideLayout,
+  phone: phoneLayout,
+  low: lowLayout,
+};
+
 const mainOnly: CSSProperties = {
   gridTemplateColumns: "minmax(0,1fr)",
   gridTemplateRows: "minmax(0,1fr)",
@@ -80,33 +83,32 @@ const mainOnly: CSSProperties = {
 export const Stage = ({
   views,
   mainId,
-  low,
+  layout,
   fullscreen,
   onPick,
   onToggle,
+  onFullscreen,
+  screenPicker,
   panel,
-  panelOnPhones,
 }: {
   views: View[];
   mainId: string;
-  /** Too short a screen to stack anything */
-  low: boolean;
+  layout: PageLayout;
   fullscreen: boolean;
   onPick: (id: string) => void;
   onToggle: () => void;
+  onFullscreen: () => void;
+  screenPicker: React.ReactNode;
   panel: React.ReactNode;
-  panelOnPhones: boolean;
 }) => {
-  const wide = useMediaQuery("(min-width: 64rem)");
+  const phone = layout === "phone";
   const tiles = views.filter((v) => v.id !== mainId);
-  const layout = (low ? lowLayout : wide ? wideLayout : narrowLayout)(
-    tiles.length,
-  );
+  const areas = LAYOUTS[layout](tiles.length);
   return (
     <div className="min-h-0 flex-1 [container:stage/size]">
       <div
-        className={`grid h-full gap-2 overflow-hidden ${fullscreen ? "bg-black" : "bg-gray-50 p-2"}`}
-        style={fullscreen ? mainOnly : layout.grid}
+        className={`grid h-full overflow-hidden ${fullscreen ? "bg-black" : phone ? "" : "gap-2 bg-gray-50 p-2"}`}
+        style={fullscreen ? mainOnly : areas.grid}
       >
         {views.map((view) => {
           const isMain = view.id === mainId;
@@ -114,16 +116,18 @@ export const Stage = ({
             <div
               key={view.id}
               data-view={isMain ? "main" : "tile"}
-              className={`flex min-h-0 min-w-0 items-center justify-center [container-type:size] ${fullscreen && !isMain ? "hidden" : ""}`}
+              className={`flex min-h-0 min-w-0 items-center justify-center [container-type:size] ${(fullscreen || phone) && !isMain ? "hidden" : ""} ${phone ? "bg-black" : ""}`}
               style={
                 fullscreen
                   ? undefined
                   : isMain
-                    ? layout.main
-                    : layout.tile(tiles.indexOf(view))
+                    ? areas.main
+                    : areas.tile(tiles.indexOf(view))
               }
             >
-              <div className="group relative aspect-video w-[min(100cqw,177.78cqh)] overflow-hidden rounded-sm bg-black">
+              <div
+                className={`group relative aspect-video w-[min(100cqw,177.78cqh)] overflow-hidden bg-black ${phone ? "" : "rounded-sm"}`}
+              >
                 {view.content}
                 {/* Also keeps focus, and so the shortcuts, on this page */}
                 <button
@@ -140,20 +144,61 @@ export const Stage = ({
                     e.currentTarget.blur();
                   }}
                 />
-                {views.length > 1 && !fullscreen && (
+                {views.length > 1 && !fullscreen && !phone && (
                   <span
                     className={`pointer-events-none absolute bottom-1 left-1 max-w-[90%] truncate rounded-sm bg-black/60 px-1.5 py-0.5 text-[11px] text-white ${isMain ? "opacity-0 transition-opacity group-hover:opacity-100" : ""}`}
                   >
                     {view.label}
                   </span>
                 )}
+                {phone && isMain && document.fullscreenEnabled && (
+                  <button
+                    type="button"
+                    title={fullscreen ? "Leave full screen" : "Full screen"}
+                    className="absolute bottom-1 right-1 cursor-pointer rounded-sm bg-black/40 p-1.5 text-white"
+                    onClick={onFullscreen}
+                  >
+                    {fullscreen ? (
+                      <MdFullscreenExit className="size-6" />
+                    ) : (
+                      <MdFullscreen className="size-6" />
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           );
         })}
+        {phone && !fullscreen && (views.length > 1 || !!screenPicker) && (
+          <div
+            className="flex items-center gap-2 border-b border-stroke px-3 py-2"
+            style={{ gridRow: 2 }}
+          >
+            {views.length > 1 && (
+              <div className="flex min-w-0 gap-2 overflow-x-auto">
+                {views.map((view) => (
+                  <button
+                    key={view.id}
+                    type="button"
+                    aria-pressed={view.id === mainId}
+                    className={`max-w-44 shrink-0 cursor-pointer truncate rounded-full px-3 py-1.5 text-xs font-medium ${
+                      view.id === mainId
+                        ? "bg-gray-900 text-white"
+                        : `bg-gray-100 ${view.idle ? "text-tertiary" : ""}`
+                    }`}
+                    onClick={() => onPick(view.id)}
+                  >
+                    {view.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            <div className="ml-auto shrink-0">{screenPicker}</div>
+          </div>
+        )}
         <div
-          className={`min-h-0 min-w-0 ${fullscreen ? "hidden" : panelOnPhones ? "" : "max-lg:hidden"}`}
-          style={layout.panel}
+          className={`min-h-0 min-w-0 ${fullscreen ? "hidden" : ""}`}
+          style={areas.panel}
         >
           {panel}
         </div>

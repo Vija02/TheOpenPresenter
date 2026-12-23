@@ -1,6 +1,6 @@
 import { RecordingCamerasQuery, useRecordingCamerasQuery } from "@repo/graphql";
 import { mediaDataPath } from "@repo/lib";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 type Track = NonNullable<
   RecordingCamerasQuery["captureTake"]
@@ -173,9 +173,11 @@ export const useRecordingInputs = (
   recordingId: string,
   inProgress: boolean,
 ) => {
-  const [{ data, error }, refetch] = useRecordingCamerasQuery({
+  const [{ data: latest, error }, refetch] = useRecordingCamerasQuery({
     variables: { id: recordingId },
   });
+  const [data, setData] = useState(latest);
+  if (latest && latest !== data) setData(latest);
   const kept = useRef(new Map<string, string>());
   const inputs = useMemo(
     () =>
@@ -192,12 +194,12 @@ export const useRecordingInputs = (
     );
   // Files arrive as they upload, during the recording and after
   useEffect(() => {
-    if (!inProgress && !waiting) return;
+    if (!inProgress && !waiting && !error) return;
     const timer = setInterval(
       () => refetch({ requestPolicy: "network-only" }),
       30_000,
     );
     return () => clearInterval(timer);
-  }, [inProgress, waiting, refetch]);
-  return { ...inputs, ready: !!data || !!error };
+  }, [inProgress, waiting, error, refetch]);
+  return { ...inputs, ready: !!data };
 };

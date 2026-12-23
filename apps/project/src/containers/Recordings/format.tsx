@@ -26,6 +26,14 @@ export const formatClock = (at: number) =>
     second: "2-digit",
   });
 
+/** Always am/pm, so it can't be taken for a length */
+export const formatTimeOfDay = (at: number) =>
+  new Date(at).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+
 export const formatDateTime = (at: number) =>
   new Date(at).toLocaleString(undefined, {
     weekday: "short",

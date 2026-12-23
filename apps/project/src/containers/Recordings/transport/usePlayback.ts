@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Moment } from "../moments/moments";
 import type { useReplay } from "../useReplay";
 
-/** Going back this soon into a moment goes to the one before */
+/** Going back this soon into a moment, in real time, goes to the one before */
 const NEAR_MS = 1_500;
 
 export const usePlayback = (
@@ -42,13 +42,14 @@ export const usePlayback = (
     if (playing) play(speed, next);
   };
 
+  const near = NEAR_MS * (playing ? speed : 1);
   const { previous, next } = useMemo(() => {
     if (position === null) return { previous: undefined, next: undefined };
     return {
-      previous: moments.findLast((m) => m.at < position - NEAR_MS),
+      previous: moments.findLast((m) => m.at < position - near),
       next: moments.find((m) => m.at > position),
     };
-  }, [moments, position]);
+  }, [moments, position, near]);
 
   return { speed, setSpeed, skip, setSkip, canSkip, toggle, previous, next };
 };

@@ -5,6 +5,7 @@ import { Link, useSearchParams } from "wouter";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
+import { AudioPanel } from "./audio/AudioPanel";
 import { useAudio, useCanPlayAudio } from "./audio/useAudio";
 import { formatDay } from "./format";
 import { MomentsPanel } from "./moments/MomentsPanel";
@@ -15,6 +16,7 @@ import { Stage, type View } from "./stage/Stage";
 import { autoCamera } from "./stage/autoView";
 import { Timeline } from "./timeline/Timeline";
 import { useTimelineView } from "./timeline/useTimelineView";
+import { PhonePlayer } from "./transport/PhonePlayer";
 import { type SoundSource, Transport } from "./transport/Transport";
 import { usePlayback } from "./transport/usePlayback";
 import { useShortcuts } from "./transport/useShortcuts";
@@ -23,8 +25,8 @@ import { useRecordingInputs } from "./useRecordingInputs";
 import { useReplay } from "./useReplay";
 import type { OrganizationSession } from "./useSessions";
 
-/** A phone on its side */
 const LOW_QUERY = "(max-height: 26rem)";
+const WIDE_QUERY = "(min-width: 64rem)";
 /** The most the server replays in one go */
 const MAX_REPLAY_MS = 12 * 60 * 60_000;
 /** Small views playing at once; any more show stills */
@@ -187,12 +189,13 @@ export const RecordingPlayer = ({
   });
 
   const low = useMediaQuery(LOW_QUERY);
+  const wide = useMediaQuery(WIDE_QUERY);
+  const layout = low ? "low" : wide ? "wide" : "phone";
   const [sharing, setSharing] = useState(false);
-  const [showAll, setShowAll] = useState(false);
 
   const projectPath = `${orgSlug}/${session.projectSlug}`;
   const liveTiles = new Set(
-    speed > LIVE_TILES_UP_TO_SPEED
+    speed > LIVE_TILES_UP_TO_SPEED || layout === "phone"
       ? []
       : cameras
           .filter((c) => c.id !== mainId)
@@ -216,7 +219,13 @@ export const RecordingPlayer = ({
     ...cameras.map((camera) => ({
       id: camera.id,
       label: camera.label,
-      content: (
+      idle:
+        position !== null &&
+        !camera.parts.some((p) => p.start <= position && position < p.end),
+      // Out of sight on phones, so not worth downloading unless it's heard
+      content: (layout !== "phone" ||
+        camera.id === mainId ||
+        camera.id === source) && (
         <CameraView
           camera={camera}
           position={position}
@@ -240,6 +249,30 @@ export const RecordingPlayer = ({
       ? "This recording is too long to replay in one go. It stops early."
       : null;
 
+  const screenPicker = loaded && loaded.outputs.length > 1 && (
+    <select
+      className="h-7 max-w-28 rounded-sm border border-stroke px-1 text-xs sm:max-w-40"
+      title="Which screen to watch"
+      value={shownOutput}
+      onChange={(e) => {
+        const next = e.target.value;
+        setParams(
+          (current) => {
+            current.set("output", next);
+            return current;
+          },
+          { replace: true },
+        );
+      }}
+    >
+      {loaded.outputs.map((output) => (
+        <option key={output.id} value={output.id}>
+          {output.name}
+        </option>
+      ))}
+    </select>
+  );
+
   return (
     <DialogPortalContainerContext.Provider
       value={fullscreen ? root.current : null}
@@ -258,10 +291,15 @@ export const RecordingPlayer = ({
               <MdArrowBack className="size-5" />
               <span className="hidden sm:inline">Recordings</span>
             </Link>
-            <div className="h-5 w-px shrink-0 bg-stroke" />
-            <h1 className="truncate font-medium">
-              {session.projectName || "Untitled"}
-            </h1>
+            <div className="hidden h-5 w-px shrink-0 bg-stroke sm:block" />
+            <div className="min-w-0">
+              <h1 className="truncate font-medium leading-tight">
+                {session.projectName || "Untitled"}
+              </h1>
+              <p className="truncate text-[11px] leading-tight text-secondary md:hidden">
+                {formatDay(started)}
+              </p>
+            </div>
             <a
               href={`/app/${projectPath}`}
               target="_blank"
@@ -275,37 +313,16 @@ export const RecordingPlayer = ({
               {formatDay(started)}
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
-              {loaded && loaded.outputs.length > 1 && (
-                <select
-                  className="h-7 max-w-28 rounded-sm border border-stroke px-1 text-xs sm:max-w-40"
-                  title="Which screen to watch"
-                  value={shownOutput}
-                  onChange={(e) => {
-                    const next = e.target.value;
-                    setParams(
-                      (current) => {
-                        current.set("output", next);
-                        return current;
-                      },
-                      { replace: true },
-                    );
-                  }}
-                >
-                  {loaded.outputs.map((output) => (
-                    <option key={output.id} value={output.id}>
-                      {output.name}
-                    </option>
-                  ))}
-                </select>
-              )}
+              {layout !== "phone" && screenPicker}
               <Button
                 size="sm"
                 variant="outline"
+                aria-label="Share"
                 disabled={!loaded}
                 onClick={() => setSharing(true)}
               >
                 <MdIosShare className="size-4" />
-                Share
+                <span className="max-sm:hidden">Share</span>
               </Button>
             </div>
           </header>
@@ -327,12 +344,12 @@ export const RecordingPlayer = ({
         <Stage
           views={views}
           mainId={mainId}
-          low={low}
+          layout={layout}
           fullscreen={fullscreen}
           onPick={pickView}
           onToggle={() => loaded && playback.toggle()}
-          // The channels need its room there
-          panelOnPhones={low || !prefs.channelsOpen || !audio.device}
+          onFullscreen={toggleFullscreen}
+          screenPicker={screenPicker}
           panel={
             <MomentsPanel
               loaded={loaded}
@@ -340,8 +357,21 @@ export const RecordingPlayer = ({
               moments={moments}
               current={currentMoment}
               position={position}
-              showAll={showAll}
-              onShowAllChange={setShowAll}
+              className={
+                layout === "phone" ? "" : "rounded-sm border border-stroke"
+              }
+              audio={
+                layout !== "wide" &&
+                (sources.length > 1 || audio.device) && (
+                  <AudioPanel
+                    audio={audio}
+                    sources={sources}
+                    source={source}
+                    onSourceChange={setPickedSource}
+                    position={position}
+                  />
+                )
+              }
               onSeek={seek}
             />
           }
@@ -354,33 +384,51 @@ export const RecordingPlayer = ({
               it, or use Chrome, Edge or Firefox.
             </p>
           )}
-          <Transport
-            ready={!!loaded}
-            failed={!!replay.error}
-            position={position}
-            playing={playing}
-            playback={playback}
-            whole={whole}
-            sound={sound}
-            sources={sources}
-            source={source}
-            onSourceChange={setPickedSource}
-            fullscreen={fullscreen}
-            onFullscreen={toggleFullscreen}
-            onSeek={seek}
-          />
-          <Timeline
-            timeline={timeline}
-            position={position}
-            moments={moments}
-            current={currentMoment}
-            changes={loaded?.changes ?? []}
-            audio={fullscreen || low ? null : audio}
-            compact={fullscreen || low}
-            channelsOpen={prefs.channelsOpen}
-            onChannelsOpenChange={(channelsOpen) => prefs.set({ channelsOpen })}
-            onSeek={seek}
-          />
+          {layout === "phone" ? (
+            <PhonePlayer
+              ready={!!loaded}
+              failed={!!replay.error}
+              position={position}
+              playing={playing}
+              playback={playback}
+              whole={whole}
+              moments={moments}
+              sound={sound}
+              onSeek={seek}
+            />
+          ) : (
+            <>
+              <Transport
+                ready={!!loaded}
+                failed={!!replay.error}
+                position={position}
+                playing={playing}
+                playback={playback}
+                whole={whole}
+                sound={sound}
+                sources={sources}
+                source={source}
+                onSourceChange={setPickedSource}
+                fullscreen={fullscreen}
+                onFullscreen={toggleFullscreen}
+                onSeek={seek}
+              />
+              <Timeline
+                timeline={timeline}
+                position={position}
+                moments={moments}
+                current={currentMoment}
+                changes={loaded?.changes ?? []}
+                audio={fullscreen || low ? null : audio}
+                compact={fullscreen || low}
+                channelsOpen={prefs.channelsOpen}
+                onChannelsOpenChange={(channelsOpen) =>
+                  prefs.set({ channelsOpen })
+                }
+                onSeek={seek}
+              />
+            </>
+          )}
         </div>
 
         {loaded && (

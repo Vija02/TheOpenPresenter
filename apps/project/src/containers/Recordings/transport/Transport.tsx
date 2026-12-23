@@ -19,43 +19,17 @@ import { PiPauseFill, PiPlayFill } from "react-icons/pi";
 
 import { formatDateTime } from "../format";
 import type { Range } from "../timeline/timelineView";
+import { IconButton } from "./IconButton";
 import { VolumeControl } from "./VolumeControl";
 import type { Playback } from "./usePlayback";
 import { SHORTCUTS } from "./useShortcuts";
 import type { Volume } from "./useVolume";
 
-const SPEEDS = [1, 2, 4, 8, 16];
+export const SPEEDS = [1, 2, 4, 8, 16];
 
 export type SoundSource = { id: string; label: string };
 
-const selectClass = "h-7 rounded-sm border border-stroke px-1 text-xs";
-
-const IconButton = ({
-  title,
-  onClick,
-  disabled,
-  primary,
-  className,
-  children,
-}: {
-  title: string;
-  onClick: () => void;
-  disabled?: boolean;
-  primary?: boolean;
-  className?: string;
-  children: React.ReactNode;
-}) => (
-  <Button
-    size="icon"
-    variant={primary ? undefined : "ghost"}
-    title={title}
-    disabled={disabled}
-    onClick={onClick}
-    className={className}
-  >
-    {children}
-  </Button>
-);
+export const selectClass = "h-7 rounded-sm border border-stroke px-1 text-xs";
 
 export const Transport = ({
   ready,

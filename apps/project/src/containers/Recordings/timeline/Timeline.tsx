@@ -137,13 +137,20 @@ export const Timeline = ({
             }
             drag(e.clientX, false);
           }}
-          onPointerUp={(e) => isDragging(e) && drag(e.clientX, true)}
+          onPointerUp={(e) => {
+            if (!isDragging(e)) return;
+            const down = touch.current
+              ? Math.abs(e.clientY - touch.current.y)
+              : 0;
+            // A swipe where there was nothing to scroll
+            if (down < TOUCH_SLOP_PX) drag(e.clientX, true);
+          }}
           onPointerCancel={() => setDragAt(null)}
         >
           <div className="sticky top-0 z-20 bg-white **:data-lane:cursor-pointer **:data-lane:touch-none">
             <Lane
-              className="h-auto border-t-0 lg:h-[68px] [&>:first-child]:hidden lg:[&>:first-child]:flex"
-              trackClassName="h-[68px] overflow-hidden"
+              className="h-[68px] border-t-0 [&>:first-child]:hidden lg:[&>:first-child]:flex"
+              trackClassName="overflow-hidden"
               head={
                 <div className="flex h-full flex-col text-xs font-medium text-secondary">
                   <span className="mt-5 leading-7">Moments</span>
@@ -216,7 +223,7 @@ export const Timeline = ({
           {audio?.device && (
             <div className="**:data-lane:cursor-pointer **:data-lane:touch-pan-y">
               <Lane
-                className="h-auto lg:h-10"
+                className="h-10"
                 head={
                   <>
                     <button

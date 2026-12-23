@@ -710,7 +710,7 @@ test.describe("Recording audio", () => {
     await recordBlackScreen(page);
     await seedAudio(e2eCommand);
     await openRecording(page);
-    await page.setViewportSize({ width: 390, height: 640 });
+    await page.setViewportSize({ width: 1100, height: 640 });
     await showChannels(page);
     await expect(page.getByText(/^00:00 \/ /)).toBeVisible();
 
@@ -739,6 +739,80 @@ test.describe("Recording audio", () => {
     await expect(page.getByText(/^00:1\d \/ /)).toBeVisible();
   });
 
+  test("has a player of its own on phones", async ({ page, e2eCommand }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+    await page.setViewportSize({ width: 393, height: 852 });
+    await openRecording(page);
+    const play = page.getByRole("button", { name: "Play", exact: true });
+    await expect(play).toBeEnabled();
+    const button = (await play.boundingBox())!;
+    expect(button.x + button.width / 2).toBeCloseTo(393 / 2, 0);
+    const main = (await page.locator('[data-view="main"]').boundingBox())!;
+    expect([main.x, main.width]).toEqual([0, 393]);
+
+    // Halfway through 25 seconds
+    const scrubber = page.getByRole("slider", { name: "Position" });
+    await scrubber.click();
+    await expect(scrubber).toHaveAttribute("aria-valuetext", /^00:1[23]$/);
+    await page.getByRole("button", { name: "Back 10 seconds" }).click();
+    await expect(scrubber).toHaveAttribute("aria-valuetext", /^00:0[23]$/);
+
+    await page.getByRole("tab", { name: "Audio" }).click();
+    await page.getByRole("switch", { name: "Play Band" }).click();
+    await play.click();
+    await heard(page, 440);
+    await notHeard(page, 1250);
+  });
+
+  test("lists channels still uploading, and keeps them when a refresh fails", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    await seedAudio(e2eCommand);
+    await page.setViewportSize({ width: 393, height: 852 });
+    // Refreshes every second, not every 30
+    await page.addInitScript(() => {
+      const original = window.setInterval;
+      window.setInterval = ((fn: () => void, ms?: number, ...args: []) =>
+        original(fn, ms === 30_000 ? 1_000 : ms, ...args)) as any;
+    });
+    let state: "uploading" | "offline" | "uploaded" = "uploading";
+    let failed = 0;
+    await page.route("**/graphql", async (route) => {
+      if (!route.request().postData()?.includes("captureTracksByTakeId"))
+        return route.fallback();
+      if (state === "offline") {
+        failed++;
+        return route.abort();
+      }
+      const response = await route.fetch();
+      const body = await response.json();
+      if (state === "uploading")
+        for (const track of body.data.captureTake.captureTracksByTakeId.nodes)
+          track.captureTrackVersionsByTrackId.nodes = [];
+      return route.fulfill({ response, json: body });
+    });
+    await openRecording(page);
+    await page.getByRole("tab", { name: "Audio" }).click();
+    const band = page.getByRole("switch", { name: "Play Band" });
+    await expect(band).toBeVisible();
+    const waiting = page.getByText("Plays once its computer has uploaded it");
+    await expect(waiting.first()).toBeVisible();
+
+    state = "offline";
+    await expect.poll(() => failed).toBeGreaterThan(1);
+    await expect(band).toBeVisible();
+
+    state = "uploaded";
+    await expect(waiting).toHaveCount(0);
+    await page.getByRole("button", { name: "Play", exact: true }).click();
+    await heard(page, 440);
+  });
+
   test("everything stays in reach on low screens", async ({
     page,
     e2eCommand,
@@ -762,6 +836,8 @@ test.describe("Recording audio", () => {
     await expect(list).toBeInViewport();
     const main = await page.locator('[data-view="main"]').boundingBox();
     expect(main!.height).toBeGreaterThan(120);
+    await page.getByRole("tab", { name: "Audio" }).click();
+    await expect(page.getByLabel("Sound from").last()).toBeInViewport();
   });
 
   test("a channel that won't load goes quiet, and joins again once it does", async ({
