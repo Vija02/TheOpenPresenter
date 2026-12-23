@@ -1,5 +1,5 @@
 --! Previous: sha1:15824f86c77a1186835e1d0dcdafb5cfab383ace
---! Hash: sha1:875b0d49ff46e27307de8a8b0151a419645a0a4c
+--! Hash: sha1:4f3e0530257bb4688c3389f8fadaa706d7c64d9d
 
 --! split: 100-reset.sql
 drop table if exists app_public.capture_mixes cascade;
@@ -9,7 +9,8 @@ create table app_public.capture_mixes (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references app_public.organizations(id) on delete cascade,
   take_id uuid not null references app_public.capture_takes(id) on delete cascade,
-  name text not null check (length(name) between 1 and 60),
+  -- The app allows 60; syncing can add " (conflicted copy)"
+  name text not null check (length(name) between 1 and 200),
   mix jsonb not null check (jsonb_typeof(mix) = 'object'),
   
   made_default_at timestamptz,
@@ -34,7 +35,8 @@ create trigger _100_timestamps
   before insert or update on app_public.capture_mixes
   for each row execute procedure app_private.tg__timestamps();
 
-grant select, insert, update, delete on app_public.capture_mixes to :DATABASE_VISITOR;
+grant select, insert, delete on app_public.capture_mixes to :DATABASE_VISITOR;
+grant update (name, mix, made_default_at) on app_public.capture_mixes to :DATABASE_VISITOR;
 
 --! split: 800-capture-mixes-policies.sql
 alter table app_public.capture_mixes enable row level security;
@@ -46,6 +48,7 @@ create policy select_for_org_member on app_public.capture_mixes
 create policy insert_for_org_member on app_public.capture_mixes
   for insert with check (
     organization_id in (select app_public.current_user_member_organization_ids())
+    and (created_by is null or created_by = app_public.current_user_id())
     and take_id in (
       select t.id from app_public.capture_takes t
        where t.organization_id = capture_mixes.organization_id
