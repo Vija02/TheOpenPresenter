@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { type SavedMix, defaultMix, readMix } from "./mix";
+import { type SavedMix, defaultMix, readMix, unsaved } from "./mix";
 
 const saved = (id: string, madeDefaultAt: string | null): SavedMix => ({
   id,
@@ -54,5 +54,22 @@ describe("defaultMix", () => {
 
   it("is none until one is made default", () => {
     expect(defaultMix([saved("a", null)])).toBeNull();
+  });
+});
+
+describe("unsaved", () => {
+  const on = { on: true, volume: 1 };
+  const off = { on: false, volume: 1 };
+
+  it("drops edits the mix has, and keeps the rest", () => {
+    expect(unsaved({ a: on, b: off, c: on }, { a: on, b: on })).toEqual({
+      b: off,
+      c: on,
+    });
+  });
+
+  it("is the same object when nothing goes", () => {
+    const edits = { a: off };
+    expect(unsaved(edits, { a: on })).toBe(edits);
   });
 });
