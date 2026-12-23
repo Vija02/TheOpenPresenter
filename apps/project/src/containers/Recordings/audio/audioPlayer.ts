@@ -7,7 +7,6 @@ import { type Channel, Multitrack } from "./multitrack";
 const DRIFT_S = 0.3;
 /** Time to load before a start or seek is heard */
 const START_LEAD_S = 0.3;
-const SILENT_FROM_SPEED = 8;
 /** Longer than the replay's updates: it was paused */
 const UPDATE_MS = 200;
 const CORRECTOR_WITHIN_MS = 5000;
@@ -31,7 +30,7 @@ type Corrector = { node: StretchNode; latency: number };
 export class AudioPlayer {
   private context = new AudioContext({ latencyHint: "playback" });
   private engine: Multitrack<AudioContext>;
-  /** Brings a sped-up mix back to its own pitch */
+  /** Brings a sped-up or slowed mix back to its own pitch */
   private corrector: Promise<Corrector | null> | null = null;
   private route: { speed: number; ready: Promise<number> } | null = null;
   /** Between being sent out and reaching the speakers, in seconds */
@@ -129,8 +128,8 @@ export class AudioPlayer {
     return this.corrector;
   }
 
-  private audible = ({ position, playing, speed }: Replay) =>
-    position !== null && playing && speed < SILENT_FROM_SPEED;
+  private audible = ({ position, playing }: Replay) =>
+    position !== null && playing;
 
   /** Resolves to the delay the route adds, once it's in place */
   private routeFor(speed: number) {

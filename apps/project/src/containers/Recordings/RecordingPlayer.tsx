@@ -36,8 +36,6 @@ const WIDE_QUERY = "(min-width: 64rem)";
 const MAX_REPLAY_MS = 12 * 60 * 60_000;
 /** Small views playing at once; any more show stills */
 const LIVE_TILES = 3;
-/** Faster than this, only the big view plays */
-const LIVE_TILES_UP_TO_SPEED = 2;
 const SLIDES = "slides";
 
 const useViewPrefs = create<{
@@ -217,7 +215,7 @@ export const RecordingPlayer = ({
 
   const projectPath = `${orgSlug}/${session.projectSlug}`;
   const liveTiles = new Set(
-    speed > LIVE_TILES_UP_TO_SPEED || layout === "phone"
+    layout === "phone"
       ? []
       : cameras
           .filter((c) => c.id !== mainId)
