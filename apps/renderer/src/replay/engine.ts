@@ -1,4 +1,4 @@
-import { readOutputs, sortedOutputIds } from "@repo/layout";
+import { outputProgramId, readOutputs, sortedOutputIds } from "@repo/layout";
 import * as Y from "yjs";
 
 export const REPLAY_ORIGIN = Symbol("replay");
@@ -59,6 +59,7 @@ export const outputsOf = (doc: Y.Doc) => {
   return sortedOutputIds(outputs).map((id) => ({
     id,
     name: outputs[id]!.name || id,
+    programId: outputProgramId(outputs, id),
   }));
 };
 

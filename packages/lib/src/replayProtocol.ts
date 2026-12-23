@@ -11,7 +11,8 @@ export type ReplayCommand =
   | { type: "replay:pause" }
   | { type: "replay:output"; outputId: string };
 
-export type ReplayOutput = { id: string; name: string };
+/** `programId`: whose moments it shows */
+export type ReplayOutput = { id: string; name: string; programId: string };
 
 export type ReplayChange = {
   at: number;
@@ -21,6 +22,13 @@ export type ReplayChange = {
   activities: { kind: ActivityKind; label: string }[];
 };
 
+/** A program started showing another song, passage or scene. No title: nothing */
+export type ReplayMoment = {
+  at: number;
+  programId: string;
+  title: string | null;
+};
+
 export type ReplayEvent =
   | { type: "replay:ready" }
   | {
@@ -28,6 +36,7 @@ export type ReplayEvent =
       from: number;
       to: number;
       changes: ReplayChange[];
+      moments: ReplayMoment[];
       outputs: ReplayOutput[];
       truncated: boolean;
     }
