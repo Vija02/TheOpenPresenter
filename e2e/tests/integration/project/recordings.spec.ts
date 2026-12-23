@@ -766,6 +766,20 @@ test.describe("Recording audio", () => {
     await page.getByRole("button", { name: "Back 10 seconds" }).click();
     await expect(scrubber).toHaveAttribute("aria-valuetext", /^00:0[23]$/);
 
+    await page.getByRole("button", { name: "Share" }).click();
+    const sheet = page.getByRole("dialog", { name: "Share" });
+    await expect(sheet).toBeInViewport({ ratio: 1 });
+    await expect
+      .poll(async () => {
+        const box = (await sheet.boundingBox())!;
+        return [box.x, box.width, box.y + box.height];
+      })
+      .toEqual([0, 393, 852]);
+    await sheet.getByRole("button", { name: "Copy link" }).click();
+    await expect(sheet.getByRole("button", { name: "Copied" })).toBeVisible();
+    await sheet.getByRole("button", { name: "Close" }).click();
+    await expect(sheet).toHaveCount(0);
+
     await page.getByRole("tab", { name: "Audio" }).click();
     await page.getByRole("switch", { name: "Play Band" }).click();
     await play.click();

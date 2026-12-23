@@ -71,4 +71,33 @@
   .ui--dialog-description {
     @apply text-secondary text-sm;
   }
+
+  /* Sized to its content, resting on the keyboard when that's open */
+  @media (width < 48rem) {
+    .ui--dialog-popup__sheet {
+      @apply top-auto h-auto rounded-t-xl border-x-0 border-b-0;
+      bottom: var(--keyboard-inset, 0px);
+      max-height: min(90dvh, calc(var(--visible-height, 100dvh) - 1rem));
+      transform: translateX(-50%);
+
+      @starting-style {
+        transform: translate(-50%, 100%);
+      }
+    }
+    .ui--dialog-popup__sheet[data-ending-style] {
+      transform: translate(-50%, 100%);
+    }
+    /* Lets the body scroll when the keyboard leaves little room */
+    .ui--dialog-popup__sheet .ui--dialog-body {
+      @apply min-h-0;
+    }
+    .ui--dialog-popup__sheet .ui--dialog-footer {
+      @apply pt-2;
+    }
+    /* Clear of the iPhone home bar */
+    .ui--dialog-popup__sheet .ui--dialog-body:last-of-type,
+    .ui--dialog-popup__sheet .ui--dialog-footer {
+      padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+    }
+  }
 }

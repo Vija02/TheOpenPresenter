@@ -101,6 +101,25 @@ export const Sizes: Story = {
   ),
 };
 
+export const SheetOnPhones: Story = {
+  render: () => (
+    <Dialog>
+      <DialogTrigger render={<Button variant="outline" />}>Open</DialogTrigger>
+      <DialogContent phone="sheet">
+        <DialogHeader>
+          <DialogTitle>A bottom sheet on phones</DialogTitle>
+        </DialogHeader>
+        <DialogBody>
+          <p>Sized to its content instead of filling the screen.</p>
+        </DialogBody>
+        <DialogFooter>
+          <Button>Done</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  ),
+};
+
 export const Controlled: Story = {
   render: () => {
     const [open, setOpen] = useState(false);
