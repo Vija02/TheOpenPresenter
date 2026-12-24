@@ -31,7 +31,7 @@ const useNowAtChanges = (takes: CaptureTakeRow[]) => {
 export const CaptureHost = () => {
   const { projectId, experimentalFeaturesEnabled, isPublicAccess } =
     usePluginMetaData();
-  const enabled = experimentalFeaturesEnabled && !isPublicAccess && !!projectId;
+  const enabled = !isPublicAccess && !!projectId;
   const capture = useProjectCapture(projectId, enabled);
 
   const all = [...capture.scheduled, ...capture.takes];
@@ -39,7 +39,12 @@ export const CaptureHost = () => {
   const runningTake = all.find((t) => isRecording(t, now)) ?? null;
 
   useEffect(() => {
-    captureStore.setState({ ...capture, enabled, runningTake });
+    captureStore.setState({
+      ...capture,
+      enabled,
+      inputsEnabled: enabled && experimentalFeaturesEnabled,
+      runningTake,
+    });
   });
 
   return null;

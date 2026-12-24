@@ -418,6 +418,21 @@ test.describe("Recordings", () => {
     await expect(empty.getByText("Screens")).toBeVisible();
     await expect(empty.getByText("Cameras")).toHaveCount(0);
   });
+
+  test("hides cameras and audio without experimental features", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand, false);
+    await page.goto(`/app/${ORG_SLUG}/${PROJECT_SLUG}`);
+    await page
+      .getByRole("button", { name: "Record", exact: true })
+      .first()
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Recording" });
+    await expect(dialog.getByText("Not recording")).toBeVisible();
+    await expect(dialog.getByText("Inputs")).toHaveCount(0);
+  });
 });
 
 /** Taps what the page sends to the speakers, to tell which tones are heard */

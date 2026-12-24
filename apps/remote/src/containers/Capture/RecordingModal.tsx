@@ -92,8 +92,9 @@ const useAppLink = () => {
 
 const RecordingModal = () => {
   const { isOpen, onToggle } = useOverlayToggle();
-  const { takes, stale } = useCapture((s) => ({
+  const { takes, stale, inputsEnabled } = useCapture((s) => ({
     takes: s.takes,
+    inputsEnabled: s.inputsEnabled,
     stale: s.stale,
   }));
 
@@ -120,7 +121,7 @@ const RecordingModal = () => {
             )}
             <RecordCard />
             <Scheduled />
-            <Inputs />
+            {inputsEnabled && <Inputs />}
             <PastRecordings takes={takes} />
           </div>
         </DialogBody>
@@ -601,13 +602,16 @@ const Scheduled = () => {
 
 const RecordingHelp = () => {
   const appLink = useAppLink();
-  const recordingCategory = useCapture((s) => s.recordingCategory);
+  const { recordingCategory, inputsEnabled } = useCapture((s) => ({
+    recordingCategory: s.recordingCategory,
+    inputsEnabled: s.inputsEnabled,
+  }));
   const lead = recordingCategory?.leadMinutes ?? 15;
   const trail = recordingCategory?.trailMinutes ?? 30;
   return (
     <HelpSheet
       title="Recording"
-      description="A recording saves what this project shows as it happens: each slide, song and output, in order. You can play it back later to see exactly what was on screen and when. Add cameras to record video and sound along with it."
+      description={`A recording saves what this project shows as it happens: each slide, song and output, in order. You can play it back later to see exactly what was on screen and when.${inputsEnabled ? " Add cameras to record video and sound along with it." : ""}`}
       iconOnly
       data-testid="capture-help"
     >
@@ -667,26 +671,30 @@ const RecordingHelp = () => {
       <HelpTopic title="What if this device goes offline?">
         Recording carries on. The server keeps it, not this device.
       </HelpTopic>
-      <HelpTopic title="How do I record video?">
-        Press Camera next to Inputs. Use this computer, or scan the code with a
-        phone. It records whenever this project does, and its video plays next
-        to the screen when you watch.
-      </HelpTopic>
-      <HelpTopic title="What should the phone do while recording?">
-        Stay on the camera page with the screen on. A stand and a charger help:
-        an hour of video takes about 2 GB. Recordings are saved on the phone
-        first, so a weak connection only delays the upload.
-      </HelpTopic>
-      <HelpTopic title="The camera page won't use the camera">
-        Browsers only allow the camera on a secure (https) address. If this
-        project runs on a computer here, open it from the cloud and connect the
-        phone there instead.
-      </HelpTopic>
-      <HelpTopic title="How do I stop a camera recording?">
-        Turn it off, here or on the camera page. Turn it on again whenever you
-        like. To stop using it altogether, choose Disconnect from its ⋮ menu;
-        what it uploaded is kept. To use it again, press Connect.
-      </HelpTopic>
+      {inputsEnabled && (
+        <>
+          <HelpTopic title="How do I record video?">
+            Press Camera next to Inputs. Use this computer, or scan the code
+            with a phone. It records whenever this project does, and its video
+            plays next to the screen when you watch.
+          </HelpTopic>
+          <HelpTopic title="What should the phone do while recording?">
+            Stay on the camera page with the screen on. A stand and a charger
+            help: an hour of video takes about 2 GB. Recordings are saved on the
+            phone first, so a weak connection only delays the upload.
+          </HelpTopic>
+          <HelpTopic title="The camera page won't use the camera">
+            Browsers only allow the camera on a secure (https) address. If this
+            project runs on a computer here, open it from the cloud and connect
+            the phone there instead.
+          </HelpTopic>
+          <HelpTopic title="How do I stop a camera recording?">
+            Turn it off, here or on the camera page. Turn it on again whenever
+            you like. To stop using it altogether, choose Disconnect from its ⋮
+            menu; what it uploaded is kept. To use it again, press Connect.
+          </HelpTopic>
+        </>
+      )}
     </HelpSheet>
   );
 };

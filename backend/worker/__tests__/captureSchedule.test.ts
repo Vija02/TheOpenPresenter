@@ -153,7 +153,7 @@ describe("recording from the category", () => {
     expect(await takes(id)).toHaveLength(0);
   });
 
-  it("isn't there without experimental features", async () => {
+  it("doesn't need experimental features", async () => {
     const { id } = await makeProject(10);
     await query(
       `update app_public.organizations set experimental_features_enabled = false
@@ -161,7 +161,7 @@ describe("recording from the category", () => {
       [orgId],
     );
     await run();
-    expect(await takes(id)).toHaveLength(0);
+    expect(await takes(id)).toHaveLength(1);
   });
 
   it("doesn't start when told not to record", async () => {

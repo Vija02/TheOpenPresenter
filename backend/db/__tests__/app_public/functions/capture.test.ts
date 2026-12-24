@@ -169,7 +169,7 @@ describe("recording by hand", () => {
     await setStop(inMinutes(45));
   });
 
-  it("only lets members of an organization with experiments on in", async () => {
+  it("only lets members in, with or without experiments", async () => {
     await expect(
       as(otherSession, `select app_public.start_capture($1)`, [projectId]),
     ).rejects.toMatchObject({ code: "NTFND" });
@@ -179,9 +179,8 @@ describe("recording by hand", () => {
         where id = $1`,
       [orgId],
     );
-    await expect(
-      member(`select app_public.start_capture($1)`, [projectId]),
-    ).rejects.toMatchObject({ code: "NTFND" });
+    await member(`select app_public.start_capture($1)`, [projectId]);
+    expect(await takes()).toHaveLength(1);
   });
 
   it("doesn't let others stop or change a recording", async () => {

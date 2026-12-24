@@ -8,12 +8,14 @@ import type {
 
 export type CaptureState = ProjectCapture & {
   enabled: boolean;
+  inputsEnabled: boolean;
   runningTake: CaptureTakeRow | null;
 };
 
 /** Filled in by CaptureHost */
 export const captureStore = createStore<CaptureState>(() => ({
   enabled: false,
+  inputsEnabled: false,
   runningTake: null,
   takes: [],
   cameras: [],

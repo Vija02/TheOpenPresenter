@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict bkaaHhbkmTtfOaopNFRjJb8GrSNHeF88TcUPX2GbK0LFmwmnJW54BMhtXP93XDp
+\restrict cAhnQEV9i2fMAltgloQ1R143wvaECWTgwuvLF1KPa30h3tNOZNP2edF1xktQwDC
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -496,8 +496,7 @@ CREATE FUNCTION app_hidden.capture_window(project app_public.projects) RETURNS t
     )
   end
   from app_public.categories c
-  join app_public.organizations o on o.id = project.organization_id
-  where c.id = project.category_id and o.experimental_features_enabled;
+  where c.id = project.category_id;
 $$;
 
 
@@ -648,12 +647,33 @@ declare
 begin
   select p.* into project
     from app_public.projects p
-    join app_public.organizations o on o.id = p.organization_id
    where p.id = lock_project_for_capture.project_id
-     and o.experimental_features_enabled
      and p.organization_id in (select app_public.current_user_member_organization_ids())
      for update of p;
   if project.id is null then
+    raise exception 'Project not found' using errcode = 'NTFND';
+  end if;
+  return project;
+end;
+$$;
+
+
+--
+-- Name: lock_project_for_capture_source(uuid); Type: FUNCTION; Schema: app_hidden; Owner: -
+--
+
+CREATE FUNCTION app_hidden.lock_project_for_capture_source(project_id uuid) RETURNS app_public.projects
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  project app_public.projects;
+begin
+  project := app_hidden.lock_project_for_capture(project_id);
+  if not exists (
+    select 1 from app_public.organizations o
+     where o.id = project.organization_id and o.experimental_features_enabled
+  ) then
     raise exception 'Project not found' using errcode = 'NTFND';
   end if;
   return project;
@@ -3216,7 +3236,7 @@ declare
   project app_public.projects;
   token text := encode(gen_random_bytes(24), 'hex');
 begin
-  project := app_hidden.lock_project_for_capture(project_id);
+  project := app_hidden.lock_project_for_capture_source(project_id);
   delete from app_private.capture_invites i where i.expires_at < now();
   insert into app_private.capture_invites
     (token_hash, organization_id, project_id, created_by, expires_at)
@@ -4679,7 +4699,7 @@ CREATE FUNCTION app_public.register_capture_camera(project_id uuid, device_key t
 declare
   project app_public.projects;
 begin
-  project := app_hidden.lock_project_for_capture(project_id);
+  project := app_hidden.lock_project_for_capture_source(project_id);
   return app_hidden.claim_capture_source(project.organization_id, project.id, device_key, label);
 end;
 $$;
@@ -4706,7 +4726,7 @@ begin
   if kind not in ('camera', 'audio') then
     raise exception 'Unknown kind of device' using errcode = 'CHECK';
   end if;
-  project := app_hidden.lock_project_for_capture(project_id);
+  project := app_hidden.lock_project_for_capture_source(project_id);
   return app_hidden.claim_capture_source(
     project.organization_id, project.id, device_key, label, kind
   );
@@ -11774,6 +11794,14 @@ GRANT ALL ON FUNCTION app_hidden.lock_project_for_capture(project_id uuid) TO th
 
 
 --
+-- Name: FUNCTION lock_project_for_capture_source(project_id uuid); Type: ACL; Schema: app_hidden; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_hidden.lock_project_for_capture_source(project_id uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION app_hidden.lock_project_for_capture_source(project_id uuid) TO theopenpresenter_visitor;
+
+
+--
 -- Name: TABLE capture_takes; Type: ACL; Schema: app_public; Owner: -
 --
 
@@ -13916,5 +13944,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict bkaaHhbkmTtfOaopNFRjJb8GrSNHeF88TcUPX2GbK0LFmwmnJW54BMhtXP93XDp
+\unrestrict cAhnQEV9i2fMAltgloQ1R143wvaECWTgwuvLF1KPa30h3tNOZNP2edF1xktQwDC
 
