@@ -43,7 +43,7 @@ const OrganizationRecordingsPage = () => {
     <SharedOrgLayout title="Recordings" sharedOrgQuery={query}>
       {organizationLoadingElement ||
         (organization?.experimentalFeaturesEnabled ? (
-          <div className="stack-col items-stretch gap-3">
+          <div className="stack-col items-stretch gap-3 lg:min-h-[calc(100dvh-10rem)]">
             {showPlanNotice && (
               <Alert
                 title="Recordings is a Cloud plan feature"
@@ -58,7 +58,6 @@ const OrganizationRecordingsPage = () => {
                 }
               />
             )}
-            <h1 className="text-2xl font-bold">Recordings</h1>
             <RecordingList orgSlug={slug} />
           </div>
         ) : (
