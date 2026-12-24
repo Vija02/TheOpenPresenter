@@ -1,5 +1,7 @@
-import { CategoryFragment } from "@repo/graphql";
+import { CategoryFragment, OrganizationType } from "@repo/graphql";
 import {
+  WEEKDAY_NAMES,
+  Weekday,
   categoryEndsAt,
   describeCadence,
   fromDateValue,
@@ -84,3 +86,22 @@ export const lengthOptions = (current?: number | null) =>
   [...new Set([...LENGTHS, ...(current ? [current] : [])])]
     .sort((a, b) => a - b)
     .map((minutes) => ({ label: formatLength(minutes), value: minutes }));
+
+// What the org trigger names the first category of a church org
+const CHURCH_DEFAULT_CATEGORY = "Sunday Morning";
+
+/** Still as the org trigger made it, so it can be given a time */
+export const isUntouchedDefault = (
+  category: { name: string; recurrence?: string | null },
+  organizationType: OrganizationType,
+) =>
+  organizationType === OrganizationType.Church &&
+  category.name === CHURCH_DEFAULT_CATEGORY &&
+  !category.recurrence;
+
+/** e.g. "Sunday Morning" */
+export const dayPartName = (day: Weekday, time: string) => {
+  const hour = Number(time.slice(0, 2));
+  const part = hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening";
+  return `${WEEKDAY_NAMES[day]} ${part}`;
+};

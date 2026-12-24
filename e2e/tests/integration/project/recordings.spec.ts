@@ -407,16 +407,59 @@ test.describe("Recordings", () => {
     expect(await page.evaluate(() => (window as any).__copied)).toBe(link);
   });
 
-  test("is there without experimental features", async ({
+  test("is set up from the empty recordings page", async ({
     page,
     e2eCommand,
   }) => {
     await login(e2eCommand, false);
-    await page.goto(`/o/${ORG_SLUG}`);
-    await page.getByRole("link", { name: "Recordings" }).click();
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
     const empty = page.getByTestId("recordings-empty");
     await expect(empty.getByText("Screens")).toBeVisible();
     await expect(empty.getByText("Cameras")).toHaveCount(0);
+    await empty
+      .getByRole("button", { name: "Set up automatic recording" })
+      .click();
+    await expect(page.getByTestId("recording-setup")).toBeVisible();
+  });
+
+  test("explains how to record next to the list", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand, false);
+    await page.route("**/projectRecording/organizationSessions**", (route) =>
+      route.fulfill({
+        json: {
+          sessions: [
+            {
+              id: "recording-1",
+              projectId: "project-1",
+              projectName: PROJECT_NAME,
+              projectSlug: PROJECT_SLUG,
+              startedAt: "2026-01-04T10:00:00Z",
+              endedAt: "2026-01-04T11:00:00Z",
+              inProgress: false,
+              changes: 1,
+              authors: [USERNAME],
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    await expect(page.getByText(PROJECT_NAME)).toBeVisible();
+
+    await page.getByTestId("recordings-help").click();
+    const help = page.getByTestId("recordings-help-panel");
+    await expect(help.getByText("How do I record?")).toBeVisible();
+    await expect(help.getByRole("img")).toHaveCount(2);
+    await help.getByRole("button", { name: "Close" }).click();
+    await expect(help).toHaveCount(0);
+
+    await page
+      .getByRole("button", { name: "Automatic recording settings" })
+      .click();
+    await expect(page.getByTestId("recording-setup")).toBeVisible();
   });
 
   test("hides cameras and audio without experimental features", async ({
