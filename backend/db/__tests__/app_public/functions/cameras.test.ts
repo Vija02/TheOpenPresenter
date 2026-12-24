@@ -151,6 +151,12 @@ describe("create_capture_invite", () => {
     await expect(
       member(`select app_public.create_capture_invite($1)`, [projectId]),
     ).rejects.toThrow(/Project not found/);
+    await expect(
+      member(
+        `select app_public.register_capture_source($1, 'device-key-1', 'Mixer', 'audio')`,
+        [projectId],
+      ),
+    ).rejects.toThrow(/Project not found/);
   });
 });
 

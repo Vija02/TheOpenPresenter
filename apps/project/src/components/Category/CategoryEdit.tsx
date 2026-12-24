@@ -90,8 +90,6 @@ export type CategoryEditPropTypes = {
   initialCategory?: Partial<CategoryFragment>;
   projects: TemplateProjectOption[];
   screens: { id: string; name: string }[];
-  /** Recording is an experimental feature */
-  recordingEnabled?: boolean;
   onCreate: (category: CategoryValues) => Promise<any>;
   onCancel: () => void;
   onDelete?: () => void;
@@ -333,7 +331,6 @@ export function CategoryEdit({
   initialCategory = {},
   projects,
   screens,
-  recordingEnabled = false,
   onCreate,
   onCancel,
   onDelete,
@@ -912,51 +909,47 @@ export function CategoryEdit({
                       </>
                     ))}
 
-                  {recordingEnabled && (
-                    <>
-                      <CheckboxControl
+                  <CheckboxControl
+                    control={form.control}
+                    name="captureAutoRecord"
+                    label="Record automatically"
+                    description="Records each project, so you can watch it back later."
+                  />
+                  {values.captureAutoRecord && (
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <SelectControl
                         control={form.control}
-                        name="captureAutoRecord"
-                        label="Record automatically"
-                        description="Records each project, so you can watch it back later."
+                        name="captureLeadMinutes"
+                        label="Start"
+                        aria-label="Start"
+                        isSearchable={false}
+                        options={RECORD_LEAD_OPTIONS}
                       />
-                      {values.captureAutoRecord && (
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                          <SelectControl
-                            control={form.control}
-                            name="captureLeadMinutes"
-                            label="Start"
-                            aria-label="Start"
-                            isSearchable={false}
-                            options={RECORD_LEAD_OPTIONS}
-                          />
-                          <SelectControl
-                            control={form.control}
-                            name="captureTrailMinutes"
-                            label="Stop"
-                            aria-label="Stop"
-                            isSearchable={false}
-                            options={RECORD_TRAIL_OPTIONS}
-                          />
-                        </div>
-                      )}
-                      {values.captureAutoRecord && (
-                        <div
-                          className="flex items-start gap-3 rounded-md bg-surface-secondary p-3"
-                          data-testid="category-auto-record-summary"
-                        >
-                          <FaVideo className="mt-0.5 shrink-0 text-fill-success" />
-                          <RecordSummary
-                            {...describeAutoRecord(
-                              values.captureLeadMinutes,
-                              values.captureTrailMinutes,
-                              values.repeats ? values.startTime : null,
-                              values.durationMinutes,
-                            )}
-                          />
-                        </div>
-                      )}
-                    </>
+                      <SelectControl
+                        control={form.control}
+                        name="captureTrailMinutes"
+                        label="Stop"
+                        aria-label="Stop"
+                        isSearchable={false}
+                        options={RECORD_TRAIL_OPTIONS}
+                      />
+                    </div>
+                  )}
+                  {values.captureAutoRecord && (
+                    <div
+                      className="flex items-start gap-3 rounded-md bg-surface-secondary p-3"
+                      data-testid="category-auto-record-summary"
+                    >
+                      <FaVideo className="mt-0.5 shrink-0 text-fill-success" />
+                      <RecordSummary
+                        {...describeAutoRecord(
+                          values.captureLeadMinutes,
+                          values.captureTrailMinutes,
+                          values.repeats ? values.startTime : null,
+                          values.durationMinutes,
+                        )}
+                      />
+                    </div>
                   )}
                 </TabsContent>
 
