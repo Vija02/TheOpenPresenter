@@ -38,6 +38,7 @@ export type OnboardingData = {
   sampleOpenedAt?: string;
   lyricShownAt?: string;
   songAddedAt?: string;
+  recordingPromptDismissedAt?: string;
 
   guideStep?: GuideStep;
   guideSkippedAt?: string;
@@ -78,6 +79,7 @@ export const parseOnboardingData = (value: unknown): OnboardingData => {
     sampleOpenedAt: str(data.sampleOpenedAt),
     lyricShownAt: str(data.lyricShownAt),
     songAddedAt: str(data.songAddedAt),
+    recordingPromptDismissedAt: str(data.recordingPromptDismissedAt),
     guideStep: oneOf(guideSteps, data.guideStep),
     guideSkippedAt: str(data.guideSkippedAt),
     guideDoneAt: str(data.guideDoneAt),

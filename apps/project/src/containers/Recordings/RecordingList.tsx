@@ -1,10 +1,12 @@
 import { formatDuration, isMobileApp } from "@repo/lib";
-import { Input, Skeleton } from "@repo/ui";
+import { Button, Input, Skeleton } from "@repo/ui";
 import { useMemo, useState } from "react";
 import { MdChevronRight } from "react-icons/md";
+import { PiGearSix } from "react-icons/pi";
 import { Link } from "wouter";
 
 import { RecordingsEmpty } from "./RecordingsEmpty";
+import { RecordingsHelp } from "./RecordingsHelp";
 import { formatDay, initials } from "./format";
 import { type OrganizationSession, useSessions } from "./useSessions";
 
@@ -61,9 +63,13 @@ const Title = () =>
 
 export const RecordingList = ({
   orgSlug,
+  isAutoRecording,
+  onSetUp,
   inputsEnabled,
 }: {
   orgSlug: string;
+  isAutoRecording: boolean;
+  onSetUp: () => void;
   inputsEnabled: boolean;
 }) => {
   const { sessions, error } = useSessions(orgSlug);
@@ -102,11 +108,32 @@ export const RecordingList = ({
     );
   }
   if (sessions?.length === 0) {
-    return <RecordingsEmpty orgSlug={orgSlug} inputsEnabled={inputsEnabled} />;
+    return (
+      <RecordingsEmpty
+        orgSlug={orgSlug}
+        isAutoRecording={isAutoRecording}
+        onSetUp={onSetUp}
+        inputsEnabled={inputsEnabled}
+      />
+    );
   }
   return (
     <div className="stack-col items-stretch gap-3">
-      <Title />
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1">
+          <Title />
+          <RecordingsHelp orgSlug={orgSlug} />
+        </div>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Automatic recording settings"
+          title="Automatic recording settings"
+          onClick={onSetUp}
+        >
+          <PiGearSix className="size-5" />
+        </Button>
+      </div>
       <Input
         placeholder="Search projects or people"
         value={search}

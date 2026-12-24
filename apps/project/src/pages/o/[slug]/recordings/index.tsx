@@ -2,14 +2,15 @@ import { AuthRestrict, SharedLayout } from "@/components/SharedLayout";
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
 import { AppPage } from "@/containers/Recordings/PageShell";
 import { RecordingList } from "@/containers/Recordings/RecordingList";
+import { RecordingWalkthrough } from "@/containers/Walkthrough/Recording/RecordingWalkthrough";
 import {
   useOrganizationLoading,
   useOrganizationSlug,
 } from "@/lib/permissionHooks/organization";
 import { useOrganizationRecordingsPageQuery } from "@repo/graphql";
-import { appData, isMobileApp } from "@repo/lib";
-import { Alert } from "@repo/ui";
-import { Link, Redirect, useSearchParams } from "wouter";
+import { isMobileApp } from "@repo/lib";
+import { useState } from "react";
+import { Redirect, useSearchParams } from "wouter";
 
 const OrganizationRecordingsPage = () => {
   const slug = useOrganizationSlug();
@@ -18,13 +19,10 @@ const OrganizationRecordingsPage = () => {
 
   const organizationLoadingElement = useOrganizationLoading(query);
 
-  const billing = organization?.billingInfo;
-  const isSubscriber =
-    billing?.subscriptionStatus === "active" ||
-    billing?.subscriptionStatus === "trialing" ||
-    (billing?.lifetimeRoomCount ?? 0) > 0 ||
-    !!billing?.isSponsored;
   const [params] = useSearchParams();
+  // `?setup` is how the remote links here
+  const [setupOpen, setSetupOpen] = useState(() => params.has("setup"));
+
   // Links from before each recording had its own page
   const recordingId = params.get("recording");
   if (recordingId) {
@@ -39,35 +37,27 @@ const OrganizationRecordingsPage = () => {
     );
   }
 
-  const showPlanNotice = !!appData.getStripePublishableKey() && !isSubscriber;
-
-  const inApp = isMobileApp();
   const content = organizationLoadingElement || (
     <div className="stack-col items-stretch gap-3 lg:min-h-[calc(100dvh-10rem)]">
-      {showPlanNotice && (
-        <Alert
-          title="Recordings is a Cloud plan feature"
-          subtitle="You can use it for free while it's new. Later, you'll need to subscribe."
-          action={
-            !inApp && (
-              <Link
-                href={`/o/${slug}/billing`}
-                className="text-sm font-medium text-inherit! underline underline-offset-2"
-              >
-                See plans
-              </Link>
-            )
-          }
-        />
-      )}
       <RecordingList
         orgSlug={slug}
+        isAutoRecording={
+          !!organization?.categories.nodes.some((c) => c.captureAutoRecord)
+        }
+        onSetUp={() => setSetupOpen(true)}
         inputsEnabled={!!organization?.experimentalFeaturesEnabled}
+      />
+      <RecordingWalkthrough
+        organizationSlug={slug}
+        skipIntro
+        open={setupOpen}
+        onOpenChange={setSetupOpen}
+        onSaved={() => query[1]({ requestPolicy: "network-only" })}
       />
     </div>
   );
 
-  return inApp ? (
+  return isMobileApp() ? (
     <SharedLayout
       title="Recordings"
       query={query}

@@ -1,12 +1,4 @@
-import recordButton from "@/assets/record-button.webp";
-import recordDialog from "@/assets/record-dialog.webp";
-import {
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Link as UILink,
-} from "@repo/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 import type { ReactNode } from "react";
 import type { IconType } from "react-icons";
 import {
@@ -21,13 +13,18 @@ import {
   PiRecordFill,
   PiVideoCamera,
 } from "react-icons/pi";
-import { Link } from "wouter";
+
+import { ManualRecordingSteps } from "./ManualRecordingSteps";
 
 export const RecordingsEmpty = ({
   orgSlug,
+  isAutoRecording,
+  onSetUp,
   inputsEnabled,
 }: {
   orgSlug: string;
+  isAutoRecording: boolean;
+  onSetUp: () => void;
   /** Cameras and audio are experimental */
   inputsEnabled: boolean;
 }) => (
@@ -48,14 +45,14 @@ export const RecordingsEmpty = ({
       <Inputs enabled={inputsEnabled} />
 
       <div className="mt-8 flex flex-wrap gap-2">
-        <Button variant="success" asChild>
-          <Link
-            href={`/o/${orgSlug}/settings/categories`}
-            className="no-underline!"
-          >
-            <PiArrowsClockwise />
-            Set up automatic recording
-          </Link>
+        <Button
+          variant={isAutoRecording ? "outline" : "success"}
+          onClick={onSetUp}
+        >
+          <PiArrowsClockwise />
+          {isAutoRecording
+            ? "Change automatic recording"
+            : "Set up automatic recording"}
         </Button>
         <ManualRecording orgSlug={orgSlug} />
       </div>
@@ -77,50 +74,12 @@ const ManualRecording = ({ orgSlug }: { orgSlug: string }) => (
       align="start"
       className="w-96 max-w-[calc(100vw-2rem)] text-sm"
     >
-      <ol className="list-decimal space-y-2 pl-5">
-        <li>
-          Open a project from{" "}
-          <UILink asChild>
-            <Link href={`/o/${orgSlug}`}>Projects</Link>
-          </UILink>
-          .
-        </li>
-        <li>
-          Press the ● at the bottom.
-          <Screenshot
-            src={recordButton}
-            alt="The ● button at the bottom of a project"
-            width={960}
-            height={360}
-          />
-        </li>
-        <li>
-          Press <b>Record</b>. Press <b>Stop</b> when you&apos;re done.
-          <Screenshot
-            src={recordDialog}
-            alt="The Record button in the Recording window"
-            width={992}
-            height={320}
-          />
-        </li>
-      </ol>
+      <ManualRecordingSteps orgSlug={orgSlug} />
       <p className="mt-3 text-secondary">
         The recording then shows up on this page.
       </p>
     </PopoverContent>
   </Popover>
-);
-
-const Screenshot = (props: {
-  src: string;
-  alt: string;
-  width: number;
-  height: number;
-}) => (
-  <img
-    {...props}
-    className="mt-2 h-auto w-full rounded-sm border border-stroke"
-  />
 );
 
 const USE_CASES: { icon: IconType; label: string }[] = [
