@@ -97,7 +97,8 @@ files. All files in a part start at the same sample and are the same length.
 
 - **Uploading** (`audio/upload.rs`) uses the cameras' endpoints, one track per
   file, in 2 MB pieces. It never holds up the recording, and keeps trying while
-  the server is away. `upload.json` remembers what each file is on the server,
+  the server is away. It slows down when the connection is busy
+  (`audio/pace.rs`). `upload.json` remembers what each file is on the server,
   and the device's secret. A file is deleted once the server has all of it.
 
 Windows needs the mixer's ASIO driver and a build with `--features asio`, which

@@ -11,15 +11,28 @@ use anyhow::{anyhow, bail, Context, Result};
 use reqwest::{Method, StatusCode};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use serde_json::{json, Value};
+use tokio::sync::mpsc;
 use tokio::task::JoinSet;
+use tokio::time::{sleep, timeout};
+use tokio_stream::wrappers::ReceiverStream;
 
 use super::flac;
+use super::pace::Pace;
 use super::session::{self, Part};
 
 const STATE: &str = "upload.json";
 /// A piece always covers the same bytes, so changing this breaks resuming
 const PIECE: u64 = 2 * 1024 * 1024;
 const AT_ONCE: usize = 4;
+const CHUNK: usize = 16 * 1024;
+/// Bytes a second. Some routers share by connection, so extra ones crowd out a
+/// livestream.
+const PER_CONNECTION: f64 = 2.5e6;
+/// Node gives a request 5 minutes
+const PIECE_TIMEOUT: Duration = Duration::from_secs(280);
+const STALLED: Duration = Duration::from_secs(if cfg!(test) { 2 } else { 60 });
+/// Leaves time for heartbeats
+const ROUND: Duration = Duration::from_secs(10);
 const MAX_DROPOUTS: usize = 10_000;
 const POLL: Duration = Duration::from_secs(1);
 /// The server takes 3 minutes of nothing as having stopped
@@ -84,6 +97,7 @@ struct Api {
     client: reqwest::Client,
     server: String,
     credential: String,
+    pace: Pace,
 }
 
 #[derive(Deserialize)]
@@ -103,11 +117,14 @@ impl Api {
         let _ = rustls::crypto::ring::default_provider().install_default();
         Ok(Self {
             client: reqwest::Client::builder()
+                // Over HTTP/2, pings would wait behind the pieces
+                .http1_only()
                 .connect_timeout(Duration::from_secs(10))
-                .timeout(Duration::from_secs(120))
+                .timeout(Duration::from_secs(30))
                 .build()?,
             server: server.trim_end_matches('/').to_string(),
             credential: credential.to_string(),
+            pace: Pace::new(),
         })
     }
 
@@ -131,12 +148,38 @@ impl Api {
 
     async fn put_piece(&self, track: &str, seq: u64, data: Vec<u8>) -> Attempt<()> {
         let sum = top_runtime_manager::storage::cas::hash_bytes(&data);
+        let (chunks, body) = mpsc::channel::<std::io::Result<Vec<u8>>>(1);
         let request = self
             .request(Method::PUT, &format!("tracks/{track}/pieces/{seq}"))
+            .timeout(PIECE_TIMEOUT)
             .header("content-type", "application/octet-stream")
+            .header("content-length", data.len())
             .header("x-capture-sha256", sum)
-            .body(data);
-        answer::<Value>(request).await.map(|_| ())
+            .body(reqwest::Body::wrap_stream(ReceiverStream::new(body)));
+        let feed = async move {
+            for chunk in data.chunks(CHUNK) {
+                // Only counts as sent once the connection takes it
+                let Ok(Ok(space)) = timeout(STALLED, chunks.reserve()).await else {
+                    return;
+                };
+                self.pace.wait(chunk.len()).await;
+                space.send(Ok(chunk.to_vec()));
+            }
+            drop(chunks);
+            sleep(STALLED).await;
+        };
+        // A refusal can come before all of it was sent
+        tokio::select! {
+            answer = answer::<Value>(request) => answer.map(|_| ()),
+            () = feed => Err(Failure::Offline(anyhow!("The connection stalled"))),
+        }
+    }
+
+    async fn ping(&self) -> bool {
+        match self.request(Method::GET, "time").send().await {
+            Ok(response) => response.bytes().await.is_ok(),
+            Err(_) => false,
+        }
     }
 
     /// What to add to this computer's clock to get the server's, in ms
@@ -275,7 +318,19 @@ pub fn upload(
         resting: HashMap::new(),
         offset: None,
     };
-    runtime()?.block_on(uploader.run(stop, on_progress))
+    let api = uploader.api.clone();
+    let stopped = async {
+        while !stop() {
+            sleep(Duration::from_millis(100)).await;
+        }
+    };
+    runtime()?.block_on(async {
+        tokio::select! {
+            result = uploader.run(on_progress) => result,
+            () = stopped => Ok(()),
+            () = api.pace.watch(|| api.ping()) => Ok(()),
+        }
+    })
 }
 
 /// Keeps anything that wasn't sent. Returns whether nothing is left.
@@ -366,13 +421,9 @@ struct Round {
 }
 
 impl Uploader {
-    async fn run(
-        mut self,
-        stop: impl Fn() -> bool,
-        mut on_progress: impl FnMut(Progress),
-    ) -> Result<()> {
+    async fn run(mut self, mut on_progress: impl FnMut(Progress)) -> Result<()> {
         let mut backoff = POLL;
-        while !stop() {
+        loop {
             let wait = match self.round().await {
                 Ok(round) => {
                     backoff = POLL;
@@ -394,12 +445,8 @@ impl Uploader {
                 }
                 Err(Failure::Track(e) | Failure::All(e)) => return Err(e),
             };
-            let until = Instant::now() + wait;
-            while Instant::now() < until && !stop() {
-                tokio::time::sleep(Duration::from_millis(100)).await;
-            }
+            sleep(wait).await;
         }
-        Ok(())
     }
 
     fn outcome(&self) -> Result<()> {
@@ -488,6 +535,8 @@ impl Uploader {
             }
         }
 
+        // A round can end before all had a turn, so the oldest go first
+        jobs.sort_by_key(|(_, seq, _)| *seq);
         let busy = self.send(jobs).await?;
         Ok(Round {
             progress,
@@ -631,8 +680,11 @@ impl Uploader {
         let mut running = JoinSet::new();
         let mut failed = None;
         let mut arrived = false;
+        let began = Instant::now();
         loop {
-            while running.len() < AT_ONCE && failed.is_none() {
+            let extra = self.api.pace.rate() / PER_CONNECTION;
+            let at_once = (1 + extra as usize).min(AT_ONCE);
+            while running.len() < at_once && failed.is_none() && began.elapsed() < ROUND {
                 let Some((id, seq, path)) = jobs.next() else {
                     break;
                 };
@@ -939,6 +991,34 @@ mod tests {
         assert_eq!(track["audio"]["label"], "Vocals");
         let offset = track["clockOffsetMs"].as_i64().unwrap();
         assert!((59_000..61_000).contains(&offset), "{offset}");
+    }
+
+    #[test]
+    fn stopping_doesnt_wait_for_the_server() {
+        let server = Arc::new(Mutex::new(Server::default()));
+        let url = serve(server.clone());
+        let (dir, _) = recording(true);
+        let _stuck = server.lock().unwrap();
+        let began = Instant::now();
+        let stop = || began.elapsed() > Duration::from_millis(500);
+        upload(dir.path(), target(&url), stop, |_| {}).unwrap();
+        assert!(began.elapsed() < Duration::from_secs(3));
+    }
+
+    #[test]
+    fn a_dead_connection_is_given_up_on() {
+        // Too much to buffer, and all sent but never answered
+        for length in [64 * PIECE as usize, 1000] {
+            let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}", listener.local_addr().unwrap());
+            let began = Instant::now();
+            let sent = runtime().unwrap().block_on(async {
+                let api = Api::new(&url, "id:secret").unwrap();
+                api.put_piece("a", 0, vec![0; length]).await
+            });
+            assert!(matches!(sent, Err(Failure::Offline(_))));
+            assert!(began.elapsed() < Duration::from_secs(10));
+        }
     }
 
     #[test]

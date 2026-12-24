@@ -63,7 +63,7 @@ const RETRY_MS = 5000;
 const SKIP_MS = 60_000;
 const UPLOADS_AT_ONCE = 3;
 const UPLOAD_AGAIN_MS = 60_000;
-/** Long enough to finish the files and the piece being sent */
+/** Long enough to finish the files */
 const KILL_AFTER_MS = 15_000;
 const NOT_RECORDING = "isn't recording, or this device is turned off";
 const REMOVED = "was removed";
