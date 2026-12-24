@@ -15,12 +15,17 @@ export const originOf = (url: string) => {
 
 /** Pages on `origin` open in the app, signed in; anything else in the browser */
 export function openPage(url: string, origin: string) {
-  if (originOf(url) === origin) {
-    router.push({ pathname: "/page", params: { url } });
-  } else {
+  if (originOf(url) !== origin) {
     WebBrowser.openBrowserAsync(url).catch(() => {});
+  } else if (isRecordingsPath(new URL(url).pathname)) {
+    router.push({ pathname: "/recordings", params: { url } });
+  } else {
+    router.push({ pathname: "/page", params: { url } });
   }
 }
+
+export const isRecordingsPath = (pathname: string) =>
+  /^\/o\/[^/]+\/recordings(\/|$)/.test(pathname);
 
 export const isSameOrigin = (url: string, origin: string) =>
   originOf(url) === origin;

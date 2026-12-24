@@ -1,4 +1,4 @@
-import { formatDuration } from "@repo/lib";
+import { formatDuration, isMobileApp } from "@repo/lib";
 import { Switch } from "@repo/ui";
 import { useEffect, useState } from "react";
 import {
@@ -69,7 +69,9 @@ export const PhonePlayer = ({
   const shown = dragAt ?? at;
   const status = failed ? "Couldn't load" : ready ? null : "Loading…";
   return (
-    <div className="border-t border-stroke px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2.5">
+    <div
+      className={`border-t border-stroke px-4 pt-2.5 ${isMobileApp() ? "pb-3" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}
+    >
       <div className="flex h-7 items-center gap-3">
         <p className="min-w-0 flex-1 truncate text-sm font-medium">
           {status ??

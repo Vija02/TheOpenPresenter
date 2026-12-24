@@ -74,6 +74,10 @@ export default function RootLayout() {
             <Stack.Screen name="server" options={{ presentation: "modal" }} />
             <Stack.Screen name="settings" options={{ presentation: "modal" }} />
             <Stack.Screen name="page" options={{ presentation: "modal" }} />
+            <Stack.Screen
+              name="recordings"
+              options={{ presentation: "fullScreenModal" }}
+            />
             <Stack.Screen name="auth" options={{ animation: "none" }} />
             <Stack.Screen
               name="browser-return"

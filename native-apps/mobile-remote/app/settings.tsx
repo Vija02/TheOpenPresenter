@@ -19,6 +19,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { fetchCurrentUser, logout } from "../lib/auth";
 import { useKeepAwakePreference } from "../lib/preferences";
+import { fetchRecordingsEnabled, findCurrentOrg } from "../lib/projects";
 import { queryClient } from "../lib/queryClient";
 import { getServerUrl, serverLabel } from "../lib/server";
 import { colors, radius } from "../lib/theme";
@@ -29,6 +30,20 @@ export default function Settings() {
   const { data: user } = useQuery({
     queryKey: ["currentUser", server],
     queryFn: fetchCurrentUser,
+  });
+  const { data: recordingsOrg } = useQuery({
+    queryKey: ["recordingsOrg", server, user?.id],
+    queryFn: async () => {
+      const org = await findCurrentOrg(
+        user!.organizationMemberships.nodes.flatMap((m) =>
+          m.organization ? [m.organization] : [],
+        ),
+      );
+      return org && (await fetchRecordingsEnabled(org.slug)) ? org : null;
+    },
+    enabled: !!user,
+    // The org can be switched between visits
+    gcTime: 0,
   });
   const [keepAwake, setKeepAwake] = useKeepAwakePreference();
   const [signingOut, setSigningOut] = useState(false);
@@ -96,10 +111,28 @@ export default function Settings() {
           />
         </Group>
 
+        {recordingsOrg ? (
+          <Group title={recordingsOrg.name}>
+            <Row
+              label="Recordings"
+              detail="Watch your services back."
+              onPress={() =>
+                router.push({
+                  pathname: "/recordings",
+                  params: {
+                    url: `${server}/o/${encodeURIComponent(recordingsOrg.slug)}/recordings`,
+                  },
+                })
+              }
+              icon="chevron-forward"
+            />
+          </Group>
+        ) : null}
+
         <Group title="Remote">
           <Row
             label="Keep screen on"
-            detail="Your phone won't go to sleep while a project is open."
+            detail="Your phone won't go to sleep while a project or recording is open."
             right={
               <Switch
                 value={keepAwake}
