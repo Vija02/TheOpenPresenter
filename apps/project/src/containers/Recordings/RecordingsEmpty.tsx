@@ -23,7 +23,14 @@ import {
 } from "react-icons/pi";
 import { Link } from "wouter";
 
-export const RecordingsEmpty = ({ orgSlug }: { orgSlug: string }) => (
+export const RecordingsEmpty = ({
+  orgSlug,
+  inputsEnabled,
+}: {
+  orgSlug: string;
+  /** Cameras and audio are experimental */
+  inputsEnabled: boolean;
+}) => (
   <div
     className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,440px)] items-center lg:flex-1"
     data-testid="recordings-empty"
@@ -38,7 +45,7 @@ export const RecordingsEmpty = ({ orgSlug }: { orgSlug: string }) => (
       </p>
 
       <UseCases />
-      <Inputs />
+      <Inputs enabled={inputsEnabled} />
 
       <div className="mt-8 flex flex-wrap gap-2">
         <Button variant="success" asChild>
@@ -157,20 +164,22 @@ const INPUTS: { icon: IconType; title: string; body: string }[] = [
   },
 ];
 
-const Inputs = () => (
+const Inputs = ({ enabled }: { enabled: boolean }) => (
   <div className="rounded-sm border border-stroke bg-surface-secondary/60 p-3 text-sm">
     <p className="font-medium mb-3">What you can record</p>
-    <div className="grid gap-2 sm:grid-cols-3">
-      {INPUTS.map(({ icon: Icon, title, body }) => (
-        <div
-          key={title}
-          className="rounded-sm border border-stroke bg-surface-primary p-2.5"
-        >
-          <Icon className="size-5 text-secondary mb-1" />
-          <p className="font-medium">{title}</p>
-          <p className="text-xs text-tertiary">{body}</p>
-        </div>
-      ))}
+    <div className={enabled ? "grid gap-2 sm:grid-cols-3" : "grid gap-2"}>
+      {INPUTS.slice(0, enabled ? undefined : 1).map(
+        ({ icon: Icon, title, body }) => (
+          <div
+            key={title}
+            className="rounded-sm border border-stroke bg-surface-primary p-2.5"
+          >
+            <Icon className="size-5 text-secondary mb-1" />
+            <p className="font-medium">{title}</p>
+            <p className="text-xs text-tertiary">{body}</p>
+          </div>
+        ),
+      )}
     </div>
   </div>
 );

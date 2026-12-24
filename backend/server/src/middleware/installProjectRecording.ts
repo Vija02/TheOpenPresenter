@@ -19,7 +19,6 @@ const memberProject = async (
   req: Request,
   res: Response,
   projectId: unknown,
-  { experimental }: { experimental: boolean },
 ): Promise<{ projectId: string; userId: string } | null> => {
   if (typeof projectId !== "string" || !projectId) {
     res.status(400).json({ error: "projectId is required" });
@@ -38,11 +37,10 @@ const memberProject = async (
     const { rows } = await client.query(
       `select p.id, app_public.current_user_id() as user_id
          from app_public.projects p
-         join app_public.organizations o on o.id = p.organization_id
-        where p.id = $1 and (o.experimental_features_enabled or not $2)
+        where p.id = $1
           and p.organization_id in
             (select app_public.current_user_member_organization_ids())`,
-      [projectId, experimental],
+      [projectId],
     );
     return rows[0];
   });
@@ -54,11 +52,7 @@ const memberProject = async (
 };
 
 const projectForRequest = async (app: Express, req: Request, res: Response) =>
-  (
-    await memberProject(app, req, res, req.query.projectId, {
-      experimental: true,
-    })
-  )?.projectId ?? null;
+  (await memberProject(app, req, res, req.query.projectId))?.projectId ?? null;
 
 const cursor = (value: unknown) =>
   typeof value === "string" && /^\d{1,18}$/.test(value) ? value : "0";
@@ -87,7 +81,7 @@ const organizationForRequest = async (
   const row = await withUserPgPool(app, sessionId, async (client) => {
     const { rows } = await client.query(
       `select o.id from app_public.organizations o
-        where o.slug = $1 and o.experimental_features_enabled
+        where o.slug = $1
           and o.id in (select app_public.current_user_member_organization_ids())`,
       [slug],
     );
@@ -143,9 +137,7 @@ const installRecordingSync = (app: Express) => {
 
   app.get(cloud.RECORDING_PULL_PATH, async (req, res) => {
     try {
-      const member = await memberProject(app, req, res, req.query.projectId, {
-        experimental: false,
-      });
+      const member = await memberProject(app, req, res, req.query.projectId);
       if (!member) return;
       const page = await cloud.recordingsAfter(
         getRootPgPool(app),
@@ -175,9 +167,7 @@ const installRecordingSync = (app: Express) => {
           res.status(400).json({ error: "Invalid recordings" });
           return;
         }
-        const member = await memberProject(app, req, res, body.projectId, {
-          experimental: false,
-        });
+        const member = await memberProject(app, req, res, body.projectId);
         if (!member) return;
         await cloud.storeSyncedRecordings(
           getRootPgPool(app),

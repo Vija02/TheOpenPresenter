@@ -234,14 +234,12 @@ export function SharedOrgLayout({
               exact
             />
           )}
-          {experimentalFeaturesEnabled && (
-            <SidebarItem
-              href={`/o/${slug}/recordings`}
-              icon={<PiClockCounterClockwise />}
-              name="Recordings"
-              exact
-            />
-          )}
+          <SidebarItem
+            href={`/o/${slug}/recordings`}
+            icon={<PiClockCounterClockwise />}
+            name="Recordings"
+            exact
+          />
           <SidebarItem
             href={`/o/${slug}/billing`}
             icon={<MdCreditCard />}

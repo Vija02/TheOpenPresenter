@@ -43,7 +43,6 @@ const OrganizationRecordingPage = () => {
   const { recordingId } = useParams<{ recordingId: string }>();
   const query = useOrganizationRecordingsPageQuery({ variables: { slug } });
   const organizationLoadingElement = useOrganizationLoading(query);
-  const organization = query[0].data?.organizationBySlug;
 
   return (
     <SharedLayout
@@ -57,15 +56,8 @@ const OrganizationRecordingPage = () => {
         <RecordingLoading />
       ) : organizationLoadingElement ? (
         <Message slug={slug}>{organizationLoadingElement}</Message>
-      ) : organization?.experimentalFeaturesEnabled ? (
-        <Recording slug={slug} id={recordingId} />
       ) : (
-        <Message slug={slug}>
-          <p className="text-secondary">
-            Recordings are an experimental feature. Turn on experimental
-            features in this organization&apos;s settings to use them.
-          </p>
-        </Message>
+        <Recording slug={slug} id={recordingId} />
       )}
     </SharedLayout>
   );
