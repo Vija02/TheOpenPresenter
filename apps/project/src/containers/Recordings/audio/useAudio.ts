@@ -115,6 +115,7 @@ export const useAudio = ({
   const mixes = useMixes(recordingId);
   const [soloed, setSoloed] = useState<ReadonlySet<string>>(new Set());
   const { player, failing } = usePlayer(heard);
+  const [buffering, setBuffering] = useState(false);
 
   const deskKey = (owner: AudioDevice, track: AudioTrack) =>
     `${owner.label}|${track.id.split(":")[1]}`;
@@ -161,6 +162,7 @@ export const useAudio = ({
       volumes: new Map(on.map((track) => [track.id, choiceOf(track).volume])),
       level,
     });
+    setBuffering(player?.buffering ?? false);
   });
 
   return {
@@ -170,6 +172,7 @@ export const useAudio = ({
     edited,
     channels: () => Object.fromEntries(choices),
     failing,
+    buffering: heard && playing && (buffering || !mixes.loaded),
     on,
     soloed,
     toggleSolo,

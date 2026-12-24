@@ -834,6 +834,7 @@ test.describe("Recording audio", () => {
     await expect(waiting).toHaveCount(0);
     await page.getByRole("button", { name: "Play", exact: true }).click();
     await heard(page, 440);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
   });
 
   test("opens at the same place after a refresh", async ({
@@ -906,6 +907,35 @@ test.describe("Recording audio", () => {
     await expect(page.getByText(/^00:(\d\d) \/ 00:\1$/)).toBeVisible();
     await page.waitForTimeout(2_000);
     await expect(page.getByText(/^00:(\d\d) \/ 00:\1$/)).toBeVisible();
+  });
+
+  test("shows when the sound is still loading", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+    const mediaNames = await seedAudio(e2eCommand);
+    let arrive = () => {};
+    const held = new Promise<void>((resolve) => (arrive = resolve));
+    await page.route(`**/media/data/${mediaNames.Pulpit}`, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await openRecording(page);
+    const spinner = page.getByRole("status", { name: "Loading sound" });
+    await page.getByTitle(/^Play/).click();
+    await expect(spinner).toBeVisible();
+    const sound = page.getByRole("button", { name: "Recording sound" });
+    await sound.click();
+    await expect(spinner).toHaveCount(0);
+    await sound.click();
+    await expect(spinner).toBeVisible();
+    arrive();
+    await heard(page, 440);
+    await expect(spinner).toHaveCount(0);
+    await page.waitForTimeout(1_500);
+    await expect(spinner).toHaveCount(0);
   });
 
   test("everything stays in reach on low screens", async ({

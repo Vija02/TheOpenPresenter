@@ -149,6 +149,26 @@ export const RecordingPlayer = ({
     speed,
   });
 
+  const [loadingCameras, setLoadingCameras] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
+  const onCameraLoading = useCallback(
+    (id: string, loading: boolean) =>
+      setLoadingCameras((ids) => {
+        if (ids.has(id) === loading) return ids;
+        const next = new Set(ids);
+        if (loading) next.add(id);
+        else next.delete(id);
+        return next;
+      }),
+    [],
+  );
+  const pictureLoading =
+    (!loaded && !replay.error) || loadingCameras.has(mainId);
+  const soundLoading =
+    sound.level > 0 &&
+    (audio.buffering || (playing && loadingCameras.has(source)));
+
   const slidesLevel = source === SLIDES ? sound.level : 0;
   useEffect(() => {
     if (!loaded) return;
@@ -259,6 +279,7 @@ export const RecordingPlayer = ({
           }
           sound={camera.id === source ? sound : null}
           onSoundBlocked={onSoundBlocked}
+          onLoading={onCameraLoading}
         />
       ),
     })),
@@ -371,6 +392,13 @@ export const RecordingPlayer = ({
           onToggle={() => loaded && playback.toggle()}
           onFullscreen={toggleFullscreen}
           screenPicker={screenPicker}
+          loading={
+            pictureLoading
+              ? {}
+              : soundLoading
+                ? { label: "Loading sound" }
+                : null
+          }
           panel={
             <MomentsPanel
               loaded={loaded}
