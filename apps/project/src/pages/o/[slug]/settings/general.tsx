@@ -1,6 +1,5 @@
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
 import { organizationTypeOptions } from "@/lib/organizationType";
-import { timeZoneOptions } from "@/lib/timeZones";
 import {
   useOrganizationLoading,
   useOrganizationSlug,
@@ -22,9 +21,9 @@ import {
   Form,
   InputControl,
   OptionControl,
-  SelectControl,
+  TimeZoneControl,
 } from "@repo/ui";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import { UseQueryResponse } from "urql";
@@ -73,7 +72,6 @@ const OrganizationSettingsIndexPageInner = ({
 }: PropTypes) => {
   const organization = data?.organizationBySlug!;
   const { name, slug, isPublic, organizationType, timeZone } = organization;
-  const zones = useMemo(() => timeZoneOptions(timeZone), [timeZone]);
   const [, navigate] = useLocation();
 
   const [, updateOrganization] = useUpdateOrganizationMutation();
@@ -86,7 +84,8 @@ const OrganizationSettingsIndexPageInner = ({
       name,
       isPublic: isPublic ?? false,
       organizationType: organizationType ?? OrganizationType.Venue,
-      experimentalFeaturesEnabled: organization.experimentalFeaturesEnabled ?? false,
+      experimentalFeaturesEnabled:
+        organization.experimentalFeaturesEnabled ?? false,
       timeZone,
     },
   });
@@ -163,13 +162,11 @@ const OrganizationSettingsIndexPageInner = ({
             className="w-full"
           />
 
-          <SelectControl
+          <TimeZoneControl
             control={form.control}
             name="timeZone"
             label="Time zone"
             description="Let's us schedule things properly at the right time."
-            options={zones}
-            aria-label="Time zone"
             isDisabled={!userHaveAccess}
           />
 
@@ -188,7 +185,7 @@ const OrganizationSettingsIndexPageInner = ({
             description="Turn this on to access beta features before they are widely released."
             disabled={!userHaveAccess}
           />
-          
+
           {error ? (
             <Alert variant="destructive" title="Error updating organization">
               {extractError(error).message}
