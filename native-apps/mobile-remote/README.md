@@ -152,6 +152,8 @@ PostHog (`lib/analytics.ts`), off unless `EXPO_PUBLIC_ANALYTICS_KEY` is set at b
 
 `expo-updates` is set up with EAS Update (channels: development, preview, production). `runtimeVersion` uses the `fingerprint` policy, which includes the Rust sources (`fingerprint.config.js`). An update only reaches builds with the same native code, so a native change needs a new store build.
 
+The app version isn't part of the fingerprint. Bump the patch for an update (1.3.0 to 1.3.1) and the minor for a store build (1.4.0), in `app.json` and `package.json`.
+
 ```sh
 eas update --channel production --message "…"
 ```

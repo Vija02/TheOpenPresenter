@@ -18,7 +18,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tracing = { version = "0.1", features = ["log"] }
 # Same tunnel and discovery code as Studio, so both stay compatible
-top-studio-helper = { path = "../../../../studio-helper" }
+top-studio-helper = { path = "../../../../studio-helper", default-features = false }
 
 [target.'cfg(target_os = "android")'.dependencies]
 jni = { version = "0.21", default-features = false }
