@@ -248,6 +248,27 @@ export const getLastOrgSlug = () =>
 export const setLastOrgSlug = (slug: string) =>
   AsyncStorage.setItem(LAST_ORG_KEY, slug).catch(() => {});
 
+export async function findCurrentOrg<T extends { slug: string }>(orgs: T[]) {
+  const last = await getLastOrgSlug();
+  return orgs.find((o) => o.slug === last) ?? orgs[0] ?? null;
+}
+
+const RECORDINGS_ENABLED_QUERY = /* GraphQL */ `
+  query MobileRecordingsEnabled($slug: String!) {
+    organizationBySlug(slug: $slug) {
+      id
+      experimentalFeaturesEnabled
+    }
+  }
+`;
+
+export async function fetchRecordingsEnabled(orgSlug: string) {
+  const data = await gql<{
+    organizationBySlug: { experimentalFeaturesEnabled: boolean } | null;
+  }>(RECORDINGS_ENABLED_QUERY, { slug: orgSlug });
+  return !!data.organizationBySlug?.experimentalFeaturesEnabled;
+}
+
 export type LastProject = {
   orgSlug: string;
   projectSlug: string;

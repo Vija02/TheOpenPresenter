@@ -43,7 +43,11 @@ Android and iOS app for controlling presentations from a phone. It's a native sh
      - Signing in: the app sends the receiver a `/qr-auth/handoff` token once per cast, which the TV swaps for its own session (needs Redis).
      - Only for the default server, since the receiver page has one fixed address. Studio projects cast through the cloud copy.
      - Receiver ID `933BCAA7`, set in `app.config.js` (see "Google Cast" below).
-5. **Server** (`app/server.tsx`): defaults to `https://theopenpresenter.com`; self-hosters can enter their own address.
+5. **Recordings** (`app/recordings.tsx`): a full-screen WebView of `/o/:org/recordings`, opened from Settings or from a recording link in the remote. The web page drops its own navigation in the app (`isMobileApp()` in `packages/lib`).
+   - The page draws its own header and posts `top-header-ready`. The native one only shows until then, on errors, and on other pages or older servers. `top-close` leaves the screen.
+   - "Open project" opens the native remote.
+   - Settings only shows it when the org has experimental features on, like the website.
+6. **Server** (`app/server.tsx`): defaults to `https://theopenpresenter.com`; self-hosters can enter their own address.
 
 Ready for "auto open based on a setting" later: `lib/projects.ts` already stores the last org and project. `app/index.tsx` is where a launch-time redirect would go.
 
