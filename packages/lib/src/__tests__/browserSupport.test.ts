@@ -4,6 +4,7 @@ import {
   canFadeVideo,
   canOutlineUnderText,
   isCastReceiver,
+  isMobileApp,
 } from "../browserSupport";
 
 const CHROMECAST =
@@ -28,10 +29,16 @@ describe("browserSupport", () => {
     expect(canOutlineUnderText()).toBe(false);
   });
 
+  it("knows the phone app", () => {
+    browser(`${CHROME} TheOpenPresenterMobile/1.2.0`);
+    expect(isMobileApp()).toBe(true);
+  });
+
   it("leaves current browsers alone", () => {
     for (const userAgent of [CHROME, SAFARI]) {
       browser(userAgent);
       expect(isCastReceiver()).toBe(false);
+      expect(isMobileApp()).toBe(false);
       expect(canFadeVideo()).toBe(true);
       expect(canOutlineUnderText()).toBe(true);
     }

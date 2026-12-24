@@ -19,6 +19,7 @@ export type SharedLayoutSkeletonProps = {
   overrideTitle?: string;
   navbarLeft?: React.ReactNode;
   navbarRight?: React.ReactNode;
+  noHeader?: boolean;
   children?: React.ReactNode;
 };
 
@@ -27,6 +28,7 @@ export function SharedLayoutSkeleton({
   overrideTitle,
   navbarLeft,
   navbarRight,
+  noHeader = false,
   children,
 }: SharedLayoutSkeletonProps) {
   const finalTitle =
@@ -41,7 +43,7 @@ export function SharedLayoutSkeleton({
 
   return (
     <div>
-      {!isDesktop && (
+      {!isDesktop && !noHeader && (
         <StandardWidth
           style={{ background: "black", minHeight: `${HEADER_HEIGHT}px` }}
         >
@@ -58,7 +60,9 @@ export function SharedLayoutSkeleton({
           </div>
         </StandardWidth>
       )}
-      <div style={{ minHeight: contentMinHeight }}>{children}</div>
+      <div style={{ minHeight: noHeader ? "100dvh" : contentMinHeight }}>
+        {children}
+      </div>
     </div>
   );
 }

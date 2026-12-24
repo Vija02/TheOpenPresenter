@@ -56,6 +56,7 @@ export interface SharedLayoutProps {
   forbidWhen?: AuthRestrict;
   navbarLeft?: SharedLayoutSkeletonProps["navbarLeft"];
   navbarRight?: SharedLayoutSkeletonProps["navbarRight"];
+  noHeader?: boolean;
 }
 
 export function SharedLayout({
@@ -65,6 +66,7 @@ export function SharedLayout({
   noHandleErrors = false,
   navbarLeft,
   navbarRight,
+  noHeader,
   query,
   forbidWhen = AuthRestrict.NEVER,
   children,
@@ -153,6 +155,7 @@ export function SharedLayout({
         title={title}
         overrideTitle={overrideTitle}
         navbarLeft={navbarLeft}
+        noHeader={noHeader}
         navbarRight={
           navbarRight ?? (
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">

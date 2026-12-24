@@ -3,6 +3,10 @@ import NProgress from "nprogress";
 import { useEffect } from "react";
 import { Redirect, Route, Switch, useLocation, useSearchParams } from "wouter";
 
+import {
+  ListLoading,
+  RecordingLoading,
+} from "./containers/Recordings/PageShell";
 import ConnectPage from "./pages/connect";
 import ForgotPage from "./pages/forgot";
 import InvitationsAcceptPage from "./pages/invitations/accept";
@@ -58,12 +62,12 @@ const CameraPage = lazyWithRetry(() => import("./pages/camera"), {
 });
 const OrganizationSlugRecordingsPage = lazyWithRetry(
   () => import("./pages/o/[slug]/recordings"),
-  { fallback: <Skeleton className="h-40" />, catchCrashes: false },
+  { fallback: <ListLoading />, catchCrashes: false },
 );
 
 const OrganizationSlugRecordingPage = lazyWithRetry(
   () => import("./pages/o/[slug]/recordings/[recordingId]"),
-  { fallback: <Skeleton className="h-40" />, catchCrashes: false },
+  { fallback: <RecordingLoading />, catchCrashes: false },
 );
 
 // ========================================================================== //
