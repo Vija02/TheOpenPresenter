@@ -8,6 +8,8 @@ const chromeVersion = () => {
 
 export const isCastReceiver = () => userAgent().includes("CrKey");
 
+export const isMobileApp = () => userAgent().includes("TheOpenPresenterMobile");
+
 /**
  * Whether video can be faded with opacity. Underpowered devices draw video on a
  * hardware layer that can't be faded. So fading it there flickers or jumps.

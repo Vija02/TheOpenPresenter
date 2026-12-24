@@ -245,6 +245,46 @@ test.describe("Recordings", () => {
     await expect(page.getByText(/^00:02 \/ /)).toBeVisible();
   });
 
+  test("leaves the site's navigation out in the phone app", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand);
+    await recordBlackScreen(page);
+
+    await page.addInitScript(() => {
+      const userAgent = `${navigator.userAgent} TheOpenPresenterMobile/1.2.0`;
+      Object.defineProperty(navigator, "userAgent", { get: () => userAgent });
+    });
+    await page.setViewportSize({ width: 390, height: 760 });
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    const recording = page.getByRole("link", {
+      name: new RegExp(PROJECT_NAME),
+    });
+    await expect(recording).toBeVisible();
+    await expect(page.getByTestId("header-logout-button")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Recordings" })).toHaveCount(
+      1,
+    );
+
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route("**/organizationSessions**", async (route) => {
+      await held;
+      await route.continue();
+    });
+    await recording.click();
+    const back = page.getByRole("link", { name: "All recordings" });
+    await expect(back).toBeVisible();
+    await expect(page.getByTestId("header-login-button")).toHaveCount(0);
+    const loadingBar = await page.locator("header").boundingBox();
+    release();
+    await expect(page.getByTitle(/^(Play|Pause)$/)).toBeEnabled();
+    expect(await page.locator("header").boundingBox()).toEqual(loadingBar);
+    await back.click();
+    await expect(recording).toBeVisible();
+  });
+
   test("switches which screen is shown", async ({ page, e2eCommand }) => {
     await login(e2eCommand);
     await recordBlackScreen(page);

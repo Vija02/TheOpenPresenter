@@ -1,11 +1,13 @@
+import { AuthRestrict, SharedLayout } from "@/components/SharedLayout";
 import { SharedOrgLayout } from "@/components/SharedOrgLayout";
+import { AppPage } from "@/containers/Recordings/PageShell";
 import { RecordingList } from "@/containers/Recordings/RecordingList";
 import {
   useOrganizationLoading,
   useOrganizationSlug,
 } from "@/lib/permissionHooks/organization";
 import { useOrganizationRecordingsPageQuery } from "@repo/graphql";
-import { appData } from "@repo/lib";
+import { appData, isMobileApp } from "@repo/lib";
 import { Alert } from "@repo/ui";
 import { Link, Redirect, useSearchParams } from "wouter";
 
@@ -39,8 +41,9 @@ const OrganizationRecordingsPage = () => {
 
   const showPlanNotice = !!appData.getStripePublishableKey() && !isSubscriber;
 
-  return (
-    <SharedOrgLayout title="Recordings" sharedOrgQuery={query}>
+  const inApp = isMobileApp();
+  const content = (
+    <>
       {organizationLoadingElement ||
         (organization?.experimentalFeaturesEnabled ? (
           <div className="stack-col items-stretch gap-3 lg:min-h-[calc(100dvh-10rem)]">
@@ -49,12 +52,14 @@ const OrganizationRecordingsPage = () => {
                 title="Recordings is a Cloud plan feature"
                 subtitle="You can use it for free while it's new. Later, you'll need to subscribe."
                 action={
-                  <Link
-                    href={`/o/${slug}/billing`}
-                    className="text-sm font-medium text-inherit! underline underline-offset-2"
-                  >
-                    See plans
-                  </Link>
+                  !inApp && (
+                    <Link
+                      href={`/o/${slug}/billing`}
+                      className="text-sm font-medium text-inherit! underline underline-offset-2"
+                    >
+                      See plans
+                    </Link>
+                  )
                 }
               />
             )}
@@ -66,6 +71,22 @@ const OrganizationRecordingsPage = () => {
             features in this organization's settings to use them.
           </p>
         ))}
+    </>
+  );
+
+  return inApp ? (
+    <SharedLayout
+      title="Recordings"
+      query={query}
+      forbidWhen={AuthRestrict.LOGGED_OUT}
+      noPad
+      noHeader
+    >
+      <AppPage>{content}</AppPage>
+    </SharedLayout>
+  ) : (
+    <SharedOrgLayout title="Recordings" sharedOrgQuery={query}>
+      {content}
     </SharedOrgLayout>
   );
 };

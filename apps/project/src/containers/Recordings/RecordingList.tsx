@@ -1,4 +1,4 @@
-import { formatDuration } from "@repo/lib";
+import { formatDuration, isMobileApp } from "@repo/lib";
 import { Input, Skeleton } from "@repo/ui";
 import { useMemo, useState } from "react";
 import { MdChevronRight } from "react-icons/md";
@@ -56,7 +56,8 @@ const Row = ({
   </Link>
 );
 
-const Title = () => <h1 className="text-2xl font-bold">Recordings</h1>;
+const Title = () =>
+  isMobileApp() ? null : <h1 className="text-2xl font-bold">Recordings</h1>;
 
 export const RecordingList = ({ orgSlug }: { orgSlug: string }) => {
   const { sessions, error } = useSessions(orgSlug);
