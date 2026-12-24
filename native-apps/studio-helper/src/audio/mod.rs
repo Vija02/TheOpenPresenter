@@ -9,5 +9,6 @@ pub mod device;
 pub mod feed;
 pub mod flac;
 pub mod monitor;
+mod pace;
 pub mod session;
 pub mod upload;
