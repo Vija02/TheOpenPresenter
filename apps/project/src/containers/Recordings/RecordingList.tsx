@@ -59,7 +59,13 @@ const Row = ({
 const Title = () =>
   isMobileApp() ? null : <h1 className="text-2xl font-bold">Recordings</h1>;
 
-export const RecordingList = ({ orgSlug }: { orgSlug: string }) => {
+export const RecordingList = ({
+  orgSlug,
+  inputsEnabled,
+}: {
+  orgSlug: string;
+  inputsEnabled: boolean;
+}) => {
   const { sessions, error } = useSessions(orgSlug);
   const [search, setSearch] = useState("");
 
@@ -96,7 +102,7 @@ export const RecordingList = ({ orgSlug }: { orgSlug: string }) => {
     );
   }
   if (sessions?.length === 0) {
-    return <RecordingsEmpty orgSlug={orgSlug} />;
+    return <RecordingsEmpty orgSlug={orgSlug} inputsEnabled={inputsEnabled} />;
   }
   return (
     <div className="stack-col items-stretch gap-3">

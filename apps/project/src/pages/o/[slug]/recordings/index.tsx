@@ -42,36 +42,29 @@ const OrganizationRecordingsPage = () => {
   const showPlanNotice = !!appData.getStripePublishableKey() && !isSubscriber;
 
   const inApp = isMobileApp();
-  const content = (
-    <>
-      {organizationLoadingElement ||
-        (organization?.experimentalFeaturesEnabled ? (
-          <div className="stack-col items-stretch gap-3 lg:min-h-[calc(100dvh-10rem)]">
-            {showPlanNotice && (
-              <Alert
-                title="Recordings is a Cloud plan feature"
-                subtitle="You can use it for free while it's new. Later, you'll need to subscribe."
-                action={
-                  !inApp && (
-                    <Link
-                      href={`/o/${slug}/billing`}
-                      className="text-sm font-medium text-inherit! underline underline-offset-2"
-                    >
-                      See plans
-                    </Link>
-                  )
-                }
-              />
-            )}
-            <RecordingList orgSlug={slug} />
-          </div>
-        ) : (
-          <p className="text-secondary">
-            Recordings are an experimental feature. Turn on experimental
-            features in this organization's settings to use them.
-          </p>
-        ))}
-    </>
+  const content = organizationLoadingElement || (
+    <div className="stack-col items-stretch gap-3 lg:min-h-[calc(100dvh-10rem)]">
+      {showPlanNotice && (
+        <Alert
+          title="Recordings is a Cloud plan feature"
+          subtitle="You can use it for free while it's new. Later, you'll need to subscribe."
+          action={
+            !inApp && (
+              <Link
+                href={`/o/${slug}/billing`}
+                className="text-sm font-medium text-inherit! underline underline-offset-2"
+              >
+                See plans
+              </Link>
+            )
+          }
+        />
+      )}
+      <RecordingList
+        orgSlug={slug}
+        inputsEnabled={!!organization?.experimentalFeaturesEnabled}
+      />
+    </div>
   );
 
   return inApp ? (

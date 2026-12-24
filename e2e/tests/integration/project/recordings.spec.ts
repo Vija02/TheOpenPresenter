@@ -407,19 +407,16 @@ test.describe("Recordings", () => {
     expect(await page.evaluate(() => (window as any).__copied)).toBe(link);
   });
 
-  test("is only there with experimental features on", async ({
+  test("is there without experimental features", async ({
     page,
     e2eCommand,
   }) => {
     await login(e2eCommand, false);
     await page.goto(`/o/${ORG_SLUG}`);
-    await expect(page.getByRole("link", { name: "Projects" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "Recordings" })).toHaveCount(0);
-
-    await page.goto(`/o/${ORG_SLUG}/recordings`);
-    await expect(
-      page.getByText("Recordings are an experimental feature"),
-    ).toBeVisible();
+    await page.getByRole("link", { name: "Recordings" }).click();
+    const empty = page.getByTestId("recordings-empty");
+    await expect(empty.getByText("Screens")).toBeVisible();
+    await expect(empty.getByText("Cameras")).toHaveCount(0);
   });
 });
 
