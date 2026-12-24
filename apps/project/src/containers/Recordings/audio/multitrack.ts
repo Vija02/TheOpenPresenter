@@ -46,6 +46,7 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
   private opened = new Set<string>();
   private levels = new Map<string, number>();
   private failures = new Map<string, number>();
+  private scheduled = new Map<string, number>();
   private run: Run | null = null;
   private token = 0;
 
@@ -73,6 +74,19 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
     if (!run) return null;
     return (
       run.position + (this.context.currentTime - run.at) * 1000 * run.speed
+    );
+  }
+
+  get waiting() {
+    const position = this.position();
+    if (position === null) return false;
+    return [...this.channels].some(
+      ([key, { id, start, end }]) =>
+        start <= position &&
+        position < end &&
+        !this.failures.has(key) &&
+        this.levels.get(id) !== 0 &&
+        (this.scheduled.get(key) ?? 0) <= this.context.currentTime,
     );
   }
 
@@ -129,6 +143,7 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
   stop() {
     this.token++;
     this.run = null;
+    this.scheduled.clear();
     for (const sources of this.sources.values()) {
       for (const source of sources) source.stop();
       sources.clear();
@@ -148,6 +163,7 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
     }
     for (const source of this.sources.get(key) ?? []) source.stop();
     this.sources.delete(key);
+    this.scheduled.delete(key);
     this.channels.delete(key);
   }
 
@@ -191,7 +207,10 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
       );
       const from = (startAt - base) * rate;
       const until = ((channel.end - channel.start) / 1000) * channel.rate;
-      if (from >= until) return;
+      if (from >= until) {
+        this.scheduled.set(key, Infinity);
+        return;
+      }
 
       // Counted on from the first piece, so rounding never adds up
       let fileTime: number | null = null;
@@ -217,6 +236,7 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
         sources.add(source);
         source.start(Math.max(when, floor), offset);
         end = Math.max(when, floor) + (duration - offset) / rate;
+        this.scheduled.set(key, end);
         if (this.failures.delete(key)) this.onStatus(channel.id, null);
         const ahead = () => (when - this.context.currentTime) * run.speed;
         // Real time: a hidden tab can stretch the pause to a second
@@ -225,6 +245,7 @@ export class Multitrack<C extends BaseAudioContext = BaseAudioContext> {
         while (current() && ahead() > this.windowS) await pause(PAUSE_MS);
         if (!current()) return;
       }
+      if (current()) this.scheduled.set(key, Infinity);
     } catch (error) {
       if (!current()) return;
       const count = this.failures.get(key) ?? 0;

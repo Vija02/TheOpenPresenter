@@ -9,6 +9,29 @@ const LEAD_MS = 10_000;
 /** A picture off to the side only moves this often, to spare the computer */
 const STILL_EVERY_S = 5;
 
+const playPending = (el: HTMLVideoElement) =>
+  el.readyState < el.HAVE_FUTURE_DATA;
+
+/** Some browsers, eg. on phones, load nothing until it plays */
+const idlePending = (el: HTMLVideoElement) =>
+  el.readyState < el.HAVE_CURRENT_DATA &&
+  (el.seeking || el.networkState === el.NETWORK_LOADING);
+
+/** Any of these can change whether it has a picture to show */
+const LOADING_EVENTS = [
+  "loadstart",
+  "loadeddata",
+  "canplay",
+  "waiting",
+  "playing",
+  "pause",
+  "seeking",
+  "seeked",
+  "suspend",
+  "ended",
+  "error",
+];
+
 /** A camera's video, kept in step with the replay */
 export const CameraView = ({
   camera,
@@ -18,6 +41,7 @@ export const CameraView = ({
   live,
   sound,
   onSoundBlocked,
+  onLoading,
 }: {
   camera: Camera;
   position: number | null;
@@ -26,6 +50,7 @@ export const CameraView = ({
   live: boolean;
   sound: Volume | null;
   onSoundBlocked: () => boolean;
+  onLoading: (id: string, loading: boolean) => void;
 }) => {
   const video = useRef<HTMLVideoElement>(null);
   const volume = sound?.volume;
@@ -56,6 +81,12 @@ export const CameraView = ({
       return;
     }
     const expected = (position - part.start) / 1000;
+    // The file can be shorter than the part: hold its last frame
+    if (expected >= el.duration) {
+      if (!el.paused) el.pause();
+      if (el.duration - el.currentTime > 0.1) el.currentTime = el.duration;
+      return;
+    }
     if (playing && live) {
       // Mid-seek, where it is says nothing yet
       if (el.seeking) return;
@@ -82,6 +113,25 @@ export const CameraView = ({
         el.currentTime = expected;
     }
   }, [part, current, position, playing, speed, live, onSoundBlocked]);
+
+  const url = current?.url;
+  useEffect(() => {
+    const el = video.current;
+    if (!el || !url) return;
+    const update = () =>
+      onLoading(
+        camera.id,
+        !el.error &&
+          !el.ended &&
+          (el.paused ? idlePending(el) : playPending(el)),
+      );
+    update();
+    for (const event of LOADING_EVENTS) el.addEventListener(event, update);
+    return () => {
+      for (const event of LOADING_EVENTS) el.removeEventListener(event, update);
+      onLoading(camera.id, false);
+    };
+  }, [camera.id, url, onLoading]);
 
   if (!part) {
     if (position === null) return null;

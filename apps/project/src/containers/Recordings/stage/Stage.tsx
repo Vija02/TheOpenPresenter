@@ -1,6 +1,8 @@
 import type { CSSProperties } from "react";
 import { MdFullscreen, MdFullscreenExit } from "react-icons/md";
 
+import { Buffering } from "./Buffering";
+
 export type View = {
   id: string;
   label: string;
@@ -89,6 +91,7 @@ export const Stage = ({
   onToggle,
   onFullscreen,
   screenPicker,
+  loading,
   panel,
 }: {
   views: View[];
@@ -99,6 +102,7 @@ export const Stage = ({
   onToggle: () => void;
   onFullscreen: () => void;
   screenPicker: React.ReactNode;
+  loading: { label?: string } | null;
   panel: React.ReactNode;
 }) => {
   const phone = layout === "phone";
@@ -129,6 +133,7 @@ export const Stage = ({
                 className={`group relative aspect-video w-[min(100cqw,177.78cqh)] overflow-hidden bg-black ${phone ? "" : "rounded-sm"}`}
               >
                 {view.content}
+                {isMain && loading && <Buffering label={loading.label} />}
                 {/* Also keeps focus, and so the shortcuts, on this page */}
                 <button
                   type="button"

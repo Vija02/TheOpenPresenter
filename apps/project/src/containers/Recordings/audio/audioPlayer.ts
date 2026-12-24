@@ -101,6 +101,17 @@ export class AudioPlayer {
     });
   }
 
+  get buffering() {
+    const { replay, engine, context } = this;
+    return (
+      replay !== null &&
+      this.audible(replay) &&
+      replay.channels.length > 0 &&
+      context.state === "running" &&
+      (!engine.playing || engine.waiting)
+    );
+  }
+
   dispose() {
     window.removeEventListener("pointerdown", this.resume);
     window.removeEventListener("keydown", this.resume);
