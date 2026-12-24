@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { MdChevronRight } from "react-icons/md";
 import { Link } from "wouter";
 
+import { RecordingsEmpty } from "./RecordingsEmpty";
 import { formatDay, initials } from "./format";
 import { type OrganizationSession, useSessions } from "./useSessions";
 
@@ -55,6 +56,8 @@ const Row = ({
   </Link>
 );
 
+const Title = () => <h1 className="text-2xl font-bold">Recordings</h1>;
+
 export const RecordingList = ({ orgSlug }: { orgSlug: string }) => {
   const { sessions, error } = useSessions(orgSlug);
   const [search, setSearch] = useState("");
@@ -71,28 +74,32 @@ export const RecordingList = ({ orgSlug }: { orgSlug: string }) => {
 
   if (error) {
     return (
-      <p className="text-sm text-red-600">Couldn&apos;t load the recordings.</p>
+      <div className="stack-col items-stretch gap-3">
+        <Title />
+        <p className="text-sm text-red-600">
+          Couldn&apos;t load the recordings.
+        </p>
+      </div>
     );
   }
   if (!shown) {
     return (
-      <div className="stack-col items-stretch gap-2">
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
-        <Skeleton className="h-16" />
+      <div className="stack-col items-stretch gap-3">
+        <Title />
+        <div className="stack-col items-stretch gap-2">
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+          <Skeleton className="h-16" />
+        </div>
       </div>
     );
   }
   if (sessions?.length === 0) {
-    return (
-      <p className="rounded-sm border border-dashed border-stroke p-6 text-center text-sm text-secondary">
-        Nothing recorded yet. Press Record in a project, or turn on recording
-        for its category.
-      </p>
-    );
+    return <RecordingsEmpty orgSlug={orgSlug} />;
   }
   return (
     <div className="stack-col items-stretch gap-3">
+      <Title />
       <Input
         placeholder="Search projects or people"
         value={search}
