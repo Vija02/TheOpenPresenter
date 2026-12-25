@@ -25,6 +25,7 @@ import { toast } from "react-toastify";
 
 import { CreateStep } from "./CreateStep";
 import { DoneStep } from "./DoneStep";
+import { GiftStep } from "./GiftStep";
 import { ManualStep } from "./ManualStep";
 import { type Meeting, WhenStep } from "./WhenStep";
 
@@ -34,6 +35,8 @@ type RecordingWalkthroughProps = {
   organizationSlug: string;
   /** Start at automatic recording, for people who know how to press Record */
   skipIntro?: boolean;
+  /** Opens as a gift first. What they record: "service" or "event" */
+  giftNoun?: string;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -56,6 +59,7 @@ export const RecordingWalkthrough = ({
 );
 
 const LoadedWalkthrough = (props: RecordingWalkthroughProps) => {
+  const [giftSeen, setGiftSeen] = useState(false);
   const [{ data, error, fetching, stale }] = useRecordingSetupQuery({
     variables: { slug: props.organizationSlug },
     requestPolicy: "cache-and-network",
@@ -66,6 +70,15 @@ const LoadedWalkthrough = (props: RecordingWalkthroughProps) => {
     setOrganization(data.organizationBySlug);
   }
 
+  if (props.giftNoun && !giftSeen) {
+    return (
+      <GiftStep
+        noun={props.giftNoun}
+        onClose={props.onClose}
+        onNext={() => setGiftSeen(true)}
+      />
+    );
+  }
   if (organization) return <Steps {...props} organization={organization} />;
   return (
     <>

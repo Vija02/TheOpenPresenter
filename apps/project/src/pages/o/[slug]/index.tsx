@@ -4,6 +4,7 @@ import { DashboardCueGuide } from "@/containers/Dashboard/DashboardCueGuide";
 import { FounderWelcome } from "@/containers/Dashboard/FounderWelcome";
 import { HostProjects } from "@/containers/Dashboard/HostProjects";
 import { ProjectCard } from "@/containers/Dashboard/ProjectCard";
+import { RecordingPrompt } from "@/containers/Dashboard/RecordingPrompt";
 import { WhatsNewPanel } from "@/containers/Dashboard/WhatsNewPanel";
 import DuplicateProjectModal from "@/containers/DuplicateProjectModal";
 import EditProjectModal from "@/containers/EditProjectModal";
@@ -343,6 +344,17 @@ const OrganizationPage = () => {
             </OverlayToggle>
           </div>
           <aside className="project--dashboard-side stack-col items-stretch gap-4">
+            {data?.organizationBySlug && (
+              <RecordingPrompt
+                organizationSlug={slug}
+                isVenue={
+                  data.organizationBySlug.organizationType ===
+                  OrganizationType.Venue
+                }
+                categories={categories}
+                onSaved={() => query[1]({ requestPolicy: "network-only" })}
+              />
+            )}
             <WhatsNewPanel />
           </aside>
         </div>
