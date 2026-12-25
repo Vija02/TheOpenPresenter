@@ -7,6 +7,7 @@ import * as Y from "yjs";
 import { isEcho } from "../middleware/cloudDocumentBridge/protocol";
 import { AuthorResolver, type ResolvedAuthor } from "./authors";
 import { recordedProjects } from "./enabled";
+import { checkpointAtOrBefore, updatesBetween } from "./replay";
 
 export { isRecordingEnabled } from "./enabled";
 
@@ -83,6 +84,8 @@ class ProjectRecording {
   private bytesSinceCheckpoint = 0;
   private checkpointInFlight = false;
   private lastUpdateId: string | null = null;
+  /** Only a checkpoint can hold these */
+  private hasUnloggedChanges = false;
 
   constructor(
     private readonly pool: Pool,
@@ -108,6 +111,7 @@ class ProjectRecording {
 
   enqueue(task: () => Promise<void>): Promise<void> {
     this.chain = this.chain.then(task).catch((err) => {
+      this.hasUnloggedChanges = true;
       // Recording must never break editing
       logger.error(
         { err, projectId: this.projectId },
@@ -118,33 +122,71 @@ class ProjectRecording {
   }
 
   /** Runs first in the queue, so no row is written before we know the last stored id */
-  start(loadedState: Uint8Array, loadedAt: Date): Promise<void> {
+  start(
+    loadedState: Uint8Array,
+    loaded: Y.Snapshot,
+    loadedAt: Date,
+  ): Promise<void> {
     this.lastCheckpointSize = loadedState.byteLength;
     return this.enqueue(async () => {
       const {
         rows: [last],
-      } = await this.pool.query<{
-        last_id: string | null;
-        last_hash: string | null;
-      }>(
-        `select
-           (select max(id)::text from app_private.project_document_updates
-             where project_id = $1 and origin = 'local') as last_id,
-           (select state_hash from app_private.project_document_checkpoints
-             where project_id = $1 order by created_at desc, id desc limit 1)
-             as last_hash`,
+      } = await this.pool.query<{ last_id: string | null }>(
+        `select max(id)::text as last_id
+           from app_private.project_document_updates
+          where project_id = $1 and origin = 'local'`,
         [this.projectId],
       );
       this.lastUpdateId = last?.last_id ?? null;
-      this.lastCheckpointHash = last?.last_hash ?? null;
+      if (await this.isInLog(loaded, loadedAt)) return;
       // Catches changes made while closed: upgrades, imports, cloud merges
       await this.writeCheckpoint("load", loadedState, loadedAt);
     });
   }
 
+  /** Whether a replay would already give the loaded document */
+  private async isInLog(loaded: Y.Snapshot, loadedAt: Date) {
+    const checkpoint = await checkpointAtOrBefore(
+      this.pool,
+      this.projectId,
+      loadedAt,
+    );
+    if (!checkpoint) return false;
+    this.lastCheckpointHash = checkpoint.state_hash;
+
+    const rows = await updatesBetween(
+      this.pool,
+      this.projectId,
+      checkpoint.upto_update_id,
+      null,
+      loadedAt,
+      CHECKPOINT_EVERY_UPDATES + 1,
+    );
+    if (rows.length > CHECKPOINT_EVERY_UPDATES) return false;
+
+    const rebuilt = new Y.Doc();
+    Y.applyUpdate(rebuilt, checkpoint.state);
+    for (const row of rows) Y.applyUpdate(rebuilt, row.update);
+    // Not by hash: the same document can encode to different bytes
+    const same = Y.equalSnapshots(Y.snapshot(rebuilt), loaded);
+    rebuilt.destroy();
+    if (!same) return false;
+
+    // Carried over, so many short sessions still add up to a checkpoint
+    for (const row of rows) {
+      if (row.origin !== "local") continue;
+      this.updatesSinceCheckpoint += 1;
+      this.bytesSinceCheckpoint += row.update.byteLength;
+    }
+    return true;
+  }
+
   private onUpdate = (update: Uint8Array, origin: unknown) => {
     const author = authorFromOrigin(origin);
-    if (!author) return;
+    if (!author) {
+      this.hasUnloggedChanges = true;
+      return;
+    }
     this.pending.push({ update, createdAt: new Date(), author });
     this.pendingBytes += update.byteLength;
     if (this.pendingBytes >= FLUSH_MAX_BYTES) {
@@ -155,7 +197,7 @@ class ProjectRecording {
     }
   };
 
-  flush(checkpoint?: CheckpointReason): Promise<void> {
+  flush({ unloading = false } = {}): Promise<void> {
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -176,7 +218,12 @@ class ProjectRecording {
               CHECKPOINT_MIN_BYTES,
               this.lastCheckpointSize * CHECKPOINT_SHARE_OF_STATE,
             )));
-    const reason = checkpoint ?? (due ? "interval" : null);
+    const reason: CheckpointReason | null =
+      due || (unloading && this.hasUnloggedChanges)
+        ? unloading
+          ? "unload"
+          : "interval"
+        : null;
 
     // Taken with the batch, so it matches the rows written up to it
     const state =
@@ -186,7 +233,10 @@ class ProjectRecording {
       updates: this.updatesSinceCheckpoint,
       bytes: this.bytesSinceCheckpoint,
     };
-    if (state) this.checkpointInFlight = true;
+    if (state) {
+      this.checkpointInFlight = true;
+      this.hasUnloggedChanges = false;
+    }
 
     return this.enqueue(async () => {
       try {
@@ -300,7 +350,11 @@ export class ProjectRecorder {
       recording.flush();
     });
     recording.listen();
-    return recording.start(Y.encodeStateAsUpdate(doc), new Date());
+    return recording.start(
+      Y.encodeStateAsUpdate(doc),
+      Y.snapshot(doc),
+      new Date(),
+    );
   }
 
   /** The load failed: nothing of it should be kept */
@@ -318,7 +372,7 @@ export class ProjectRecorder {
   }
 
   async flushForUnload(projectId: string) {
-    await this.recordings.get(projectId)?.flush("unload");
+    await this.recordings.get(projectId)?.flush({ unloading: true });
   }
 
   async flushAll() {

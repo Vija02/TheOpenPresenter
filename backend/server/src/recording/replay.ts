@@ -97,6 +97,7 @@ type UpdateRow = {
   created_at: Date;
   author: string | null;
   source: "connection" | "server";
+  origin: "local" | "synced";
   update: Buffer;
 };
 
@@ -108,7 +109,7 @@ const toReplayUpdate = (r: UpdateRow): ReplayUpdate => ({
 });
 
 /** Synced rows are all included: the checkpoint may not hold them, and Yjs ignores repeats */
-const updatesBetween = async (
+export const updatesBetween = async (
   pool: Pool,
   projectId: string,
   uptoUpdateId: string | null,
@@ -118,7 +119,7 @@ const updatesBetween = async (
 ) =>
   (
     await pool.query<UpdateRow>(
-      `select d.created_at, d.source, d.update,
+      `select d.created_at, d.source, d.origin, d.update,
               ${AUTHOR} as author
          from app_private.project_document_updates d
          left join app_public.users u on u.id = d.author_user_id
@@ -133,7 +134,7 @@ const updatesBetween = async (
     )
   ).rows;
 
-const checkpointAtOrBefore = async (
+export const checkpointAtOrBefore = async (
   pool: Pool,
   projectId: string,
   at: Date,
