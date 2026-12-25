@@ -1,4 +1,5 @@
 export * from "./ai";
+export * from "./audioIsPlaying";
 export * from "./integrations";
 export * from "./mobileAppReturn";
 export * from "./pluginDatabase";
