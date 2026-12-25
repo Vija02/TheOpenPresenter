@@ -218,6 +218,151 @@ describe("ProjectRecorder", () => {
     expect(await checkpoints()).toHaveLength(1);
   });
 
+  const reopen = async (recorder: ProjectRecorder, doc: Y.Doc) => {
+    const next = new Y.Doc();
+    await recorder.flushForUnload(projectId);
+    Y.applyUpdate(next, Y.encodeStateAsUpdate(doc));
+    doc.destroy();
+    await recorder.startRecording(projectId, next);
+    return next;
+  };
+
+  it("doesn't copy the document when small changes are already in the log", async () => {
+    const recorder = new ProjectRecorder(pool);
+    let doc = new Y.Doc();
+    doc.getMap().set("slides", "x".repeat(200_000));
+    await recorder.startRecording(projectId, doc);
+
+    for (let i = 0; i < 5; i++) {
+      doc.getMap().set("slide", i);
+      doc = await reopen(recorder, doc);
+    }
+
+    expect((await checkpoints()).map((c) => c.reason)).toEqual(["load"]);
+    const now = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(now.getMap().toJSON()).toEqual(doc.getMap().toJSON());
+  });
+
+  it("adds up changes across sessions", async () => {
+    const recorder = new ProjectRecorder(pool);
+    let doc = new Y.Doc();
+    await recorder.startRecording(projectId, doc);
+
+    for (let i = 0; i < 4; i++) {
+      doc.getMap().set(`part${i}`, "x".repeat(20_000));
+      doc = await reopen(recorder, doc);
+    }
+
+    expect((await checkpoints()).map((c) => c.reason)).toEqual([
+      "load",
+      "unload",
+    ]);
+  });
+
+  it("copies the document on closing when a change isn't in the log", async () => {
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    await recorder.startRecording(projectId, doc);
+    doc.transact(() => doc.getMap().set("slide", "cloud"), BRIDGE_ORIGIN);
+    await reopen(recorder, doc);
+
+    expect((await checkpoints()).map((c) => c.reason)).toEqual([
+      "load",
+      "unload",
+    ]);
+    const now = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(now.getMap().get("slide")).toBe("cloud");
+  });
+
+  const flakyPool = () => {
+    const state = { failing: false };
+    const flaky = {
+      query: (text: string, params: unknown[]) =>
+        state.failing
+          ? Promise.reject(new Error("down"))
+          : pool.query(text, params),
+    } as unknown as Pool;
+    return { state, flaky };
+  };
+
+  it("copies the document on closing when writing a change failed", async () => {
+    const { state, flaky } = flakyPool();
+    const recorder = new ProjectRecorder(flaky);
+    const doc = new Y.Doc();
+    await recorder.startRecording(projectId, doc);
+
+    state.failing = true;
+    doc.getMap().set("slide", "lost");
+    await recorder.flushAll();
+    state.failing = false;
+    await recorder.flushForUnload(projectId);
+
+    expect(await updates()).toHaveLength(0);
+    const now = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(now.getMap().get("slide")).toBe("lost");
+  });
+
+  it("copies the document on closing when opening it couldn't", async () => {
+    const { state, flaky } = flakyPool();
+    const recorder = new ProjectRecorder(flaky);
+    const doc = new Y.Doc();
+    doc.getMap().set("slide", "imported");
+
+    state.failing = true;
+    await recorder.startRecording(projectId, doc);
+    state.failing = false;
+    await recorder.flushForUnload(projectId);
+
+    const now = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(now.getMap().get("slide")).toBe("imported");
+  });
+
+  it("copies the document when a newer synced copy would replay without it", async () => {
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    doc.getMap().set("slide", "local");
+    await recorder.startRecording(projectId, doc);
+    await sleep(5);
+    await query(
+      `insert into app_private.project_document_checkpoints
+         (project_id, created_at, reason, state, state_hash, origin)
+       values ($1, now(), 'load', $2, 'other', 'synced')`,
+      [projectId, Buffer.from(Y.encodeStateAsUpdate(new Y.Doc()))],
+    );
+    await sleep(5);
+    await reopen(recorder, doc);
+
+    const now = await rebuildDocumentAt(pool, projectId, new Date());
+    expect(now.getMap().get("slide")).toBe("local");
+  });
+
+  it("still copies the document when it changed while closed", async () => {
+    const recorder = new ProjectRecorder(pool);
+    const doc = new Y.Doc();
+    await recorder.startRecording(projectId, doc);
+    doc.getMap().set("slide", "1");
+    await recorder.flushForUnload(projectId);
+
+    const changed = new Y.Doc();
+    Y.applyUpdate(changed, Y.encodeStateAsUpdate(doc));
+    doc.destroy();
+    changed.getMap().delete("slide");
+    const from = new Date();
+    await sleep(5);
+    await recorder.startRecording(projectId, changed);
+
+    expect((await checkpoints()).map((c) => c.reason)).toEqual([
+      "load",
+      "load",
+    ]);
+    const window = await loadReplayWindow(pool, projectId, from, new Date());
+    const replayed = new Y.Doc();
+    Y.applyUpdate(replayed, window.checkpoint!.state);
+    expect(replayed.getMap().get("slide")).toBe("1");
+    window.updates.forEach((u) => Y.applyUpdate(replayed, u.update));
+    expect(replayed.getMap().get("slide")).toBeUndefined();
+  });
+
   it("only copies the whole document once changes add up to a real share of it", async () => {
     const recorder = new ProjectRecorder(pool);
     const doc = new Y.Doc();
@@ -572,7 +717,6 @@ describe("replay queries", () => {
       null,
     ]);
   });
-
 
   it("returns what's needed to rebuild at the start and play to the end", async () => {
     const [a, b, c] = changes(["1", "2", "3"]);
