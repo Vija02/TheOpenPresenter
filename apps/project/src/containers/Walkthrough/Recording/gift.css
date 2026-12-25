@@ -1,0 +1,170 @@
+.gift-scene--gift,
+.gift-scene--lid {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+/* From the middle of the graphic to the middle of the dialog */
+.gift-recording {
+  --gift-x: 0px;
+  --gift-y: calc(50dvh - 176px);
+
+  @media (width >= 40rem) {
+    --gift-x: -25vw;
+    --gift-y: 0px;
+  }
+  @media (width >= 48rem) {
+    --gift-x: -168px;
+  }
+}
+
+.gift-opening ~ .ui--dialog-popup__close {
+  z-index: 20;
+  color: white;
+
+  /* On phones the white text scrolls underneath */
+  @media (width < 48rem) {
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift-opening {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gift-scene[data-state="waiting"] .gift-scene--gift {
+    animation: gift-shake 3.5s ease-in-out 1s infinite;
+  }
+  .gift-scene[data-state="waiting"] .gift-scene--lid {
+    animation: gift-lid-hop 3.5s ease-in-out 1s infinite;
+  }
+
+  .gift-scene[data-state="opening"] .gift-scene--gift {
+    animation:
+      gift-shake-once 0.9s ease-in-out 0.3s backwards,
+      gift-leave 0.3s ease-in 1.7s both;
+  }
+  .gift-scene[data-state="opening"] .gift-scene--shadow {
+    animation: gift-leave 0.3s ease-in 1.7s both;
+  }
+  .gift-scene[data-state="opening"] .gift-scene--lid {
+    animation: gift-lid-off 0.6s cubic-bezier(0.3, 0, 0.6, 1) 1.2s both;
+  }
+
+  .gift-recording {
+    animation:
+      gift-rise 0.7s cubic-bezier(0.2, 1.3, 0.4, 1) 1.4s both,
+      gift-settle 0.6s ease-in-out 2.6s forwards;
+  }
+  .gift-opening {
+    animation: gift-reveal 0.6s ease-in-out 2.6s both;
+  }
+}
+
+@keyframes gift-shake {
+  0%,
+  24%,
+  100% {
+    transform: none;
+  }
+  4%,
+  12%,
+  20% {
+    transform: rotate(-4deg);
+  }
+  8%,
+  16% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes gift-lid-hop {
+  0%,
+  24%,
+  100% {
+    transform: none;
+  }
+  10%,
+  18% {
+    transform: translateY(-5px) rotate(3deg);
+  }
+  14% {
+    transform: translateY(-1px) rotate(-2deg);
+  }
+}
+
+@keyframes gift-shake-once {
+  0%,
+  100% {
+    transform: none;
+  }
+  20%,
+  60% {
+    transform: rotate(-5deg);
+  }
+  40%,
+  80% {
+    transform: rotate(5deg);
+  }
+}
+
+@keyframes gift-lid-off {
+  from {
+    transform: none;
+    opacity: 1;
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(60px, -70px) rotate(50deg);
+    opacity: 0;
+  }
+}
+
+@keyframes gift-leave {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes gift-rise {
+  from {
+    transform: translate(var(--gift-x), calc(var(--gift-y) + 100px)) scale(0.15);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    transform: translate(var(--gift-x), var(--gift-y));
+    opacity: 1;
+  }
+}
+
+@keyframes gift-settle {
+  from {
+    transform: translate(var(--gift-x), var(--gift-y));
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes gift-reveal {
+  from {
+    opacity: 1;
+    visibility: visible;
+  }
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}

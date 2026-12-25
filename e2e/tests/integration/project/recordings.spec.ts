@@ -407,6 +407,44 @@ test.describe("Recordings", () => {
     expect(await page.evaluate(() => (window as any).__copied)).toBe(link);
   });
 
+  test("is set up from the dashboard, without experimental features", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand, false);
+    // The gift is only there until February 2027
+    await page.clock.setFixedTime(new Date("2027-01-10T12:00:00Z"));
+    await page.goto(`/o/${ORG_SLUG}`);
+    await page
+      .getByTestId("recording-prompt")
+      .getByRole("button", { name: "Tell me more" })
+      .click();
+    const dialog = page.getByTestId("recording-setup");
+    await dialog.getByRole("button", { name: "Show me how" }).click();
+    await expect(dialog.getByText("Set up recording")).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "Set up automatic recording" })
+      .click();
+    await dialog.getByRole("button", { name: "Next" }).click();
+    await expect(
+      dialog.getByText("Want us to create each service for you?"),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Next" }).click();
+    await expect(dialog.getByText("Automatic recording is on")).toBeVisible();
+    await expect(dialog.getByText("Sunday Morning")).toBeVisible();
+    await dialog.getByRole("button", { name: "Got it" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.getByTestId("recording-prompt")).toHaveCount(0);
+
+    await page.getByRole("link", { name: "Recordings" }).click();
+    await page
+      .getByRole("button", { name: "Change automatic recording" })
+      .click();
+    await expect(
+      dialog.getByRole("checkbox", { name: "Sunday Morning" }),
+    ).toBeChecked();
+  });
+
   test("is set up from the empty recordings page", async ({
     page,
     e2eCommand,
