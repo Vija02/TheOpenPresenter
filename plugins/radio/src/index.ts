@@ -7,6 +7,7 @@ import {
   ServerPluginApi,
   TRPCObject,
   YjsWatcher,
+  setAudioIsPlaying,
 } from "@repo/base-plugin/server";
 import { TypedArray, extractMediaName } from "@repo/lib";
 import { createVideoPlaybackState } from "@repo/video";
@@ -206,8 +207,8 @@ const onRendererDataLoaded: RegisterOnRendererDataLoaded<PluginRendererData> = (
       !!rendererData.get("activeTrackId") &&
       !!rendererData.get("trackState")?.get("isPlaying");
 
-    rendererData.set(
-      "__audioIsPlaying",
+    setAudioIsPlaying(
+      rendererData,
       !!rendererData.get("isPlaying") || trackIsPlaying,
     );
   };

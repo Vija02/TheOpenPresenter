@@ -7,6 +7,7 @@ import {
   ServerPluginApi,
   TRPCObject,
   YjsWatcher,
+  setAudioIsPlaying,
 } from "@repo/base-plugin/server";
 import { TypedArray, TypedMap, extractMediaName } from "@repo/lib";
 import { logger as rawLogger } from "@repo/observability";
@@ -258,9 +259,9 @@ const onRendererDataLoaded: RegisterOnRendererDataLoaded<PluginRendererData> = (
         const videoState = rendererData.get("videoStates")?.get(activeVideoId);
         const isPlaying = videoState?.get("isPlaying");
 
-        rendererData.set("__audioIsPlaying", isPlaying);
+        setAudioIsPlaying(rendererData, isPlaying);
       } else {
-        rendererData.set("__audioIsPlaying", false);
+        setAudioIsPlaying(rendererData, false);
       }
     },
   );

@@ -5,6 +5,7 @@ import {
   ServerPluginApi,
   TRPCObject,
   getStaticPath,
+  setAudioIsPlaying,
 } from "@repo/base-plugin/server";
 import { OrganizationType } from "@repo/graphql";
 import { TypedArray, YjsWatcher } from "@repo/lib";
@@ -139,7 +140,7 @@ const onRendererDataLoaded: RegisterOnRendererDataLoaded<PluginRendererData> = (
   yjsWatcher.watchYjs(
     (x: PluginRendererData) => x.isPlaying,
     () => {
-      rendererData.set("__audioIsPlaying", rendererData.get("isPlaying"));
+      setAudioIsPlaying(rendererData, rendererData.get("isPlaying"));
     },
   );
 
