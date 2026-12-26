@@ -1,4 +1,5 @@
 import { isTransactionOrigin } from "@hocuspocus/server";
+import { recording as recordingLog } from "@repo/backend-shared";
 import { logger } from "@repo/observability";
 import { createHash } from "node:crypto";
 import type { Pool } from "pg";
@@ -7,7 +8,6 @@ import * as Y from "yjs";
 import { isEcho } from "../middleware/cloudDocumentBridge/protocol";
 import { AuthorResolver, type ResolvedAuthor } from "./authors";
 import { recordedProjects } from "./enabled";
-import { checkpointAtOrBefore, updatesBetween } from "./replay";
 
 export { isRecordingEnabled } from "./enabled";
 
@@ -146,7 +146,7 @@ class ProjectRecording {
 
   /** Whether a replay would already give the loaded document */
   private async isInLog(loaded: Y.Snapshot, loadedAt: Date) {
-    const checkpoint = await checkpointAtOrBefore(
+    const checkpoint = await recordingLog.checkpointAtOrBefore(
       this.pool,
       this.projectId,
       loadedAt,
@@ -154,7 +154,7 @@ class ProjectRecording {
     if (!checkpoint) return false;
     this.lastCheckpointHash = checkpoint.state_hash;
 
-    const rows = await updatesBetween(
+    const rows = await recordingLog.updatesBetween(
       this.pool,
       this.projectId,
       checkpoint.upto_update_id,

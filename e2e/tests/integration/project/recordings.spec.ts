@@ -460,6 +460,78 @@ test.describe("Recordings", () => {
     await expect(page.getByTestId("recording-setup")).toBeVisible();
   });
 
+  test("adds past recordings that are picked", async ({ page, e2eCommand }) => {
+    await login(e2eCommand, false);
+    const past = (id: string, projectName: string) => ({
+      id,
+      projectName,
+      startedAt: "2026-12-06T10:00:00Z",
+      endedAt: "2026-12-06T11:00:00Z",
+    });
+    let sent: any = null;
+    await page.route("**/projectRecording/pastSessions**", (route) => {
+      if (route.request().method() === "POST") {
+        sent = route.request().postDataJSON();
+        return route.fulfill({ json: { added: 1 } });
+      }
+      return route.fulfill({
+        json: {
+          sessions: sent ? [] : [past("p1", "Sunday"), past("p2", "Rehearsal")],
+        },
+      });
+    });
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    const button = page.getByRole("button", { name: /past recordings? found/ });
+    await button.click();
+
+    const dialog = page.getByRole("dialog", { name: "Past recordings" });
+    await expect(
+      dialog.getByRole("button", { name: "Add 2 recordings" }),
+    ).toBeVisible();
+    await dialog.getByRole("checkbox", { name: /Rehearsal/ }).click();
+    await dialog.getByRole("button", { name: "Add recording" }).click();
+
+    await expect(page.getByText("Recording added")).toBeVisible();
+    await expect(dialog).toHaveCount(0);
+    expect(sent).toEqual({ ids: ["p1"] });
+    await expect(button).toHaveCount(0);
+  });
+
+  test("hides past recordings nobody wants", async ({ page, e2eCommand }) => {
+    await login(e2eCommand, false);
+    let sent: any = null;
+    await page.route("**/projectRecording/pastSessions?**", (route) =>
+      route.fulfill({
+        json: {
+          sessions: sent
+            ? []
+            : [
+                {
+                  id: "p1",
+                  projectName: "Rehearsal",
+                  startedAt: "2026-12-06T10:00:00Z",
+                  endedAt: "2026-12-06T11:00:00Z",
+                },
+              ],
+        },
+      }),
+    );
+    await page.route("**/projectRecording/pastSessions/dismiss**", (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ json: {} });
+    });
+    await page.goto(`/o/${ORG_SLUG}/recordings`);
+    const button = page.getByRole("button", { name: "1 past recording found" });
+    await button.click();
+    await page
+      .getByRole("button", { name: "Don't show Rehearsal again" })
+      .click();
+
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await expect(button).toHaveCount(0);
+    expect(sent).toEqual({ ids: ["p1"] });
+  });
+
   test("explains how to record next to the list", async ({
     page,
     e2eCommand,

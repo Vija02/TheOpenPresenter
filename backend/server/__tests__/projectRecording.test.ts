@@ -3,18 +3,23 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import * as Y from "yjs";
 
 import { TEST_DATABASE_URL, poolFromUrl } from "../../__tests__/helpers";
+import {
+  listOrganizationSessions,
+  loadReplayWindow,
+  rebuildDocumentAt,
+} from "../../backend-shared/src/recording/replay";
 import { BRIDGE_ORIGIN } from "../src/middleware/cloudDocumentBridge/protocol";
 import { isProjectRecorded } from "../src/recording/enabled";
+import {
+  dismissPastSessions,
+  keepPastSessions,
+  listPastSessions,
+} from "../src/recording/pastSessions";
 import {
   ProjectRecorder,
   authorFromOrigin,
   groupByAuthor,
 } from "../src/recording/projectRecorder";
-import {
-  listOrganizationSessions,
-  loadReplayWindow,
-  rebuildDocumentAt,
-} from "../src/recording/replay";
 
 const ORG_PREFIX = "testprojectrecording";
 
@@ -741,5 +746,104 @@ describe("replay queries", () => {
     expect(doc.getMap().get("slide")).toBe("1");
     Y.applyUpdate(doc, window.updates[0]!.update);
     expect(doc.getMap().get("slide")).toBe("2");
+  });
+});
+
+describe("past sessions", () => {
+  const START = Date.parse("2026-12-06T10:00:00Z");
+  const at = (minutes: number) => new Date(START + minutes * 60_000);
+
+  const guess = async (from: number, to: number, presented = true) => {
+    const [{ id }] = await query(
+      `insert into app_private.past_session_guesses
+         (project_id, active_from, active_to, changes, started_at, ended_at)
+       values ($1, $2, $3, 10, $4, $5) returning id`,
+      [
+        projectId,
+        at(from),
+        at(to),
+        presented ? at(from) : null,
+        presented ? at(to) : null,
+      ],
+    );
+    return id as string;
+  };
+
+  it("lists the guesses newest first, and keeps them once", async () => {
+    const morning = await guess(0, 60);
+    const evening = await guess(480, 540);
+    await guess(1000, 1060, false);
+
+    const found = await listPastSessions(pool, orgId, 10);
+    expect(found).toEqual([
+      { id: evening, projectName: "P", startedAt: at(480), endedAt: at(540) },
+      { id: morning, projectName: "P", startedAt: at(0), endedAt: at(60) },
+    ]);
+
+    const user = await createUser("testrecording_a", "Alice");
+    const keep = () => keepPastSessions(pool, orgId, user.userId, [morning]);
+    expect((await Promise.all([keep(), keep()])).sort()).toEqual([0, 1]);
+
+    expect((await listPastSessions(pool, orgId, 10)).map((s) => s.id)).toEqual([
+      evening,
+    ]);
+    const sessions = await listOrganizationSessions(pool, orgId, 10);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]).toMatchObject({
+      startedAt: at(0),
+      endedAt: at(60),
+      inProgress: false,
+    });
+  });
+
+  it("leaves out ones already recorded", async () => {
+    await guess(0, 60);
+    const user = await createUser("testrecording_a", "Alice");
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, started_by, started_at, stopped_by, stopped_at)
+       values ($1, $2, $3, $4, $3, $5)`,
+      [orgId, projectId, user.userId, at(30), at(90)],
+    );
+    expect(await listPastSessions(pool, orgId, 10)).toEqual([]);
+  });
+
+  it("still lists when a recording's times are the wrong way round", async () => {
+    const id = await guess(0, 60);
+    const user = await createUser("testrecording_a", "Alice");
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, started_by, started_at, stopped_by, stopped_at)
+       values ($1, $2, $3, $4, $3, $5)`,
+      [orgId, projectId, user.userId, at(300), at(200)],
+    );
+    expect((await listPastSessions(pool, orgId, 10)).map((s) => s.id)).toEqual([
+      id,
+    ]);
+  });
+
+  it("doesn't list dismissed ones", async () => {
+    const id = await guess(0, 60);
+    const [other] = await query(
+      `insert into app_public.organizations (slug, name)
+       values ($1, 'Other') returning id`,
+      [`${ORG_PREFIX}-other-${Date.now()}`],
+    );
+    await dismissPastSessions(pool, other.id, [id]);
+    expect(await listPastSessions(pool, orgId, 10)).toHaveLength(1);
+    await dismissPastSessions(pool, orgId, [id]);
+    expect(await listPastSessions(pool, orgId, 10)).toEqual([]);
+  });
+
+  it("doesn't add another organization's", async () => {
+    const id = await guess(0, 60);
+    const user = await createUser("testrecording_a", "Alice");
+    const [other] = await query(
+      `insert into app_public.organizations (slug, name)
+       values ($1, 'Other') returning id`,
+      [`${ORG_PREFIX}-other-${Date.now()}`],
+    );
+    expect(await listPastSessions(pool, other.id, 10)).toEqual([]);
+    expect(await keepPastSessions(pool, other.id, user.userId, [id])).toBe(0);
   });
 });

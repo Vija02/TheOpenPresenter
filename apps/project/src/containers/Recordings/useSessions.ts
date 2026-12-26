@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 
 export type OrganizationSession = {
   id: string;
@@ -13,24 +13,16 @@ export type OrganizationSession = {
   authors: string[];
 };
 
-export const useSessions = (slug: string) => {
-  const [sessions, setSessions] = useState<OrganizationSession[] | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    let cancelled = false;
-    fetch(
-      `/projectRecording/organizationSessions?organizationSlug=${encodeURIComponent(slug)}`,
-    )
-      .then((res) => (res.ok ? res.json() : Promise.reject(res)))
-      .then((body: { sessions: OrganizationSession[] }) => {
-        if (!cancelled) setSessions(body.sessions);
-      })
-      .catch(() => {
-        if (!cancelled) setError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [slug]);
-  return { sessions, error };
-};
+export const useSessions = (slug: string) =>
+  useQuery({
+    queryKey: ["recordings", slug, "sessions"],
+    queryFn: async (): Promise<OrganizationSession[]> => {
+      const res = await fetch(
+        `/projectRecording/organizationSessions?organizationSlug=${encodeURIComponent(slug)}`,
+      );
+      if (!res.ok) throw new Error("Couldn't load the recordings");
+      return (await res.json()).sessions;
+    },
+    // Studio's server is on the same computer, so it works offline
+    networkMode: "always",
+  });

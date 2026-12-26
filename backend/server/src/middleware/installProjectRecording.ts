@@ -1,17 +1,19 @@
-import { cloud } from "@repo/backend-shared";
+import { cloud, recording } from "@repo/backend-shared";
 import { logger } from "@repo/observability";
 import { json } from "body-parser";
 import { Express, Request, Response } from "express";
 
 import {
-  listOrganizationSessions,
-  loadReplayWindow,
-} from "../recording/replay";
+  dismissPastSessions,
+  keepPastSessions,
+  listPastSessions,
+} from "../recording/pastSessions";
 import { withUserPgPool } from "../utils/withUserPgPool";
 import { getRootPgPool } from "./installDatabasePools";
 
 const MAX_WINDOW_MS = 12 * 60 * 60_000;
 const MAX_SESSIONS = 200;
+const MAX_PAST_SESSIONS = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const memberProject = async (
@@ -67,7 +69,7 @@ const organizationForRequest = async (
   app: Express,
   req: Request,
   res: Response,
-): Promise<string | null> => {
+): Promise<{ organizationId: string; userId: string } | null> => {
   const slug = req.query.organizationSlug;
   if (typeof slug !== "string" || !slug) {
     res.status(400).json({ error: "organizationSlug is required" });
@@ -80,7 +82,8 @@ const organizationForRequest = async (
   }
   const row = await withUserPgPool(app, sessionId, async (client) => {
     const { rows } = await client.query(
-      `select o.id from app_public.organizations o
+      `select o.id, app_public.current_user_id() as user_id
+         from app_public.organizations o
         where o.slug = $1
           and o.id in (select app_public.current_user_member_organization_ids())`,
       [slug],
@@ -91,8 +94,15 @@ const organizationForRequest = async (
     res.status(404).json({ error: "Organization not found" });
     return null;
   }
-  return row.id as string;
+  return { organizationId: row.id, userId: row.user_id };
 };
+
+const parseIds = (value: unknown): string[] | null =>
+  Array.isArray(value) &&
+  value.length <= MAX_PAST_SESSIONS &&
+  value.every((id) => typeof id === "string" && UUID.test(id))
+    ? value
+    : null;
 
 const visibleProjects = (app: Express, sessionId: string, ids: string[]) =>
   withUserPgPool(app, sessionId, async (client) => {
@@ -190,11 +200,11 @@ export default (app: Express) => {
 
   app.get("/projectRecording/organizationSessions", async (req, res) => {
     try {
-      const organizationId = await organizationForRequest(app, req, res);
-      if (!organizationId) return;
-      const sessions = await listOrganizationSessions(
+      const member = await organizationForRequest(app, req, res);
+      if (!member) return;
+      const sessions = await recording.listOrganizationSessions(
         getRootPgPool(app),
-        organizationId,
+        member.organizationId,
         MAX_SESSIONS,
       );
       res.json({ sessions });
@@ -203,6 +213,69 @@ export default (app: Express) => {
       res.status(500).json({ error: "Failed to list recordings" });
     }
   });
+
+  app.get("/projectRecording/pastSessions", async (req, res) => {
+    try {
+      const member = await organizationForRequest(app, req, res);
+      if (!member) return;
+      const sessions = await listPastSessions(
+        getRootPgPool(app),
+        member.organizationId,
+        MAX_PAST_SESSIONS,
+      );
+      res.json({ sessions });
+    } catch (err) {
+      logger.error({ err }, "Failed to list past sessions");
+      res.status(500).json({ error: "Failed to load past recordings" });
+    }
+  });
+
+  app.post("/projectRecording/pastSessions", json(), async (req, res) => {
+    try {
+      const member = await organizationForRequest(app, req, res);
+      if (!member) return;
+      const ids = parseIds(req.body?.ids);
+      if (!ids) {
+        res.status(400).json({ error: "ids is invalid" });
+        return;
+      }
+      const added = await keepPastSessions(
+        getRootPgPool(app),
+        member.organizationId,
+        member.userId,
+        ids,
+      );
+      res.json({ added });
+    } catch (err) {
+      logger.error({ err }, "Failed to add past sessions");
+      res.status(500).json({ error: "Failed to add recordings" });
+    }
+  });
+
+  app.post(
+    "/projectRecording/pastSessions/dismiss",
+    json(),
+    async (req, res) => {
+      try {
+        const member = await organizationForRequest(app, req, res);
+        if (!member) return;
+        const ids = parseIds(req.body?.ids);
+        if (!ids) {
+          res.status(400).json({ error: "ids is invalid" });
+          return;
+        }
+        await dismissPastSessions(
+          getRootPgPool(app),
+          member.organizationId,
+          ids,
+        );
+        res.json({});
+      } catch (err) {
+        logger.error({ err }, "Failed to dismiss past sessions");
+        res.status(500).json({ error: "Failed to dismiss recordings" });
+      }
+    },
+  );
 
   app.get("/projectRecording/window", async (req, res) => {
     try {
@@ -215,7 +288,7 @@ export default (app: Express) => {
       const projectId = await projectForRequest(app, req, res);
       if (!projectId) return;
 
-      const window = await loadReplayWindow(
+      const window = await recording.loadReplayWindow(
         getRootPgPool(app),
         projectId,
         from,

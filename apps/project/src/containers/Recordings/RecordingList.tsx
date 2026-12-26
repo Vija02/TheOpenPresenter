@@ -5,6 +5,7 @@ import { MdChevronRight } from "react-icons/md";
 import { PiGearSix } from "react-icons/pi";
 import { Link } from "wouter";
 
+import { PastRecordings } from "./PastRecordings";
 import { RecordingsEmpty } from "./RecordingsEmpty";
 import { RecordingsHelp } from "./RecordingsHelp";
 import { formatDay, initials } from "./format";
@@ -72,7 +73,7 @@ export const RecordingList = ({
   onSetUp: () => void;
   inputsEnabled: boolean;
 }) => {
-  const { sessions, error } = useSessions(orgSlug);
+  const { data: sessions, error } = useSessions(orgSlug);
   const [search, setSearch] = useState("");
 
   const shown = useMemo(() => {
@@ -119,20 +120,23 @@ export const RecordingList = ({
   }
   return (
     <div className="stack-col items-stretch gap-3">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1">
           <Title />
           <RecordingsHelp orgSlug={orgSlug} />
         </div>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Automatic recording settings"
-          title="Automatic recording settings"
-          onClick={onSetUp}
-        >
-          <PiGearSix className="size-5" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <PastRecordings orgSlug={orgSlug} />
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Automatic recording settings"
+            title="Automatic recording settings"
+            onClick={onSetUp}
+          >
+            <PiGearSix className="size-5" />
+          </Button>
+        </div>
       </div>
       <Input
         placeholder="Search projects or people"
