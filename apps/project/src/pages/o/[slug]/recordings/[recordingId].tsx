@@ -20,12 +20,13 @@ const Message = ({ slug, children }: { slug: string; children: ReactNode }) =>
   );
 
 const Recording = ({ slug, id }: { slug: string; id: string }) => {
-  const { sessions, error } = useSessions(slug);
+  const { data: sessions, error, isFetching } = useSessions(slug);
+  // The list's copy can be out of date, eg. while it's still recording
+  if (isFetching) return <RecordingLoading />;
   const session = sessions?.find((s) => s.id === id);
   if (session) {
     return <RecordingPlayer key={id} session={session} orgSlug={slug} />;
   }
-  if (!sessions && !error) return <RecordingLoading />;
   return (
     <Message slug={slug}>
       <p className="mb-2">

@@ -10,7 +10,7 @@ import {
   recordingsAfter,
   storeSyncedRecordings,
 } from "../../backend-shared/src/cloud/sync/recordings/store";
-import { rebuildDocumentAt } from "../src/recording/replay";
+import { rebuildDocumentAt } from "../../backend-shared/src/recording/replay";
 
 /** The cloud's half of recording sync: what it serves, and what it stores */
 

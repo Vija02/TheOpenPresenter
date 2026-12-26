@@ -11,6 +11,7 @@ export const SLOW_TASKS = [
   "medias__transcodeAudio",
   "medias__transcodeVideoToHLS",
   "medias__transcodeVideoToMP4",
+  "past_sessions__guess",
 ];
 
 /** One-off data upgrades can walk every project */

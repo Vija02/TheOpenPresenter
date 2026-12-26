@@ -14,6 +14,7 @@ import {
 
 import { ExampleRecording } from "./ExampleRecording";
 import { ManualRecordingSteps } from "./ManualRecordingSteps";
+import { PastRecordings } from "./PastRecordings";
 
 export const RecordingsEmpty = ({
   orgSlug,
@@ -54,6 +55,7 @@ export const RecordingsEmpty = ({
             : "Set up automatic recording"}
         </Button>
         <ManualRecording orgSlug={orgSlug} />
+        <PastRecordings orgSlug={orgSlug} />
       </div>
     </div>
 

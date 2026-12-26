@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict cAhnQEV9i2fMAltgloQ1R143wvaECWTgwuvLF1KPa30h3tNOZNP2edF1xktQwDC
+\restrict aWNSSCRkuCvuHA2LxbHEZhKqBO7ZSrgAZgoo9gmh43gTIxabqVHYBnQdFMu0Nyq
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6496,6 +6496,79 @@ CREATE TABLE app_private.organization_lifetime_purchases (
 
 
 --
+-- Name: past_session_checks; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.past_session_checks (
+    project_id uuid NOT NULL,
+    last_update_id bigint NOT NULL,
+    screen_count integer NOT NULL,
+    checked_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE past_session_checks; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON TABLE app_private.past_session_checks IS 'What each project had when it was last checked for guesses, so only ones with something new are checked again.';
+
+
+--
+-- Name: past_session_guesses; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.past_session_guesses (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    project_id uuid NOT NULL,
+    active_from timestamp with time zone NOT NULL,
+    active_to timestamp with time zone NOT NULL,
+    changes integer NOT NULL,
+    started_at timestamp with time zone,
+    ended_at timestamp with time zone,
+    dismissed_at timestamp with time zone,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT past_session_guesses_check CHECK (((started_at IS NULL) = (ended_at IS NULL))),
+    CONSTRAINT past_session_guesses_check1 CHECK ((started_at < ended_at))
+);
+
+
+--
+-- Name: TABLE past_session_guesses; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON TABLE app_private.past_session_guesses IS 'Each stretch a project was in use on a real screen, and when we think someone presented in it.';
+
+
+--
+-- Name: COLUMN past_session_guesses.active_from; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.past_session_guesses.active_from IS 'The whole stretch, with any setup or rehearsal.';
+
+
+--
+-- Name: COLUMN past_session_guesses.changes; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.past_session_guesses.changes IS 'How many changes it was guessed from. It is guessed again when more arrive late.';
+
+
+--
+-- Name: COLUMN past_session_guesses.started_at; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.past_session_guesses.started_at IS 'When we think they presented. Null when it did not look like presenting.';
+
+
+--
+-- Name: COLUMN past_session_guesses.dismissed_at; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.past_session_guesses.dismissed_at IS 'Someone said not to suggest it again.';
+
+
+--
 -- Name: project_document_checkpoints; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -7495,6 +7568,30 @@ ALTER TABLE ONLY app_private.organization_lifetime_purchases
 
 ALTER TABLE ONLY app_private.organization_sponsorships
     ADD CONSTRAINT organization_sponsorships_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: past_session_checks past_session_checks_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.past_session_checks
+    ADD CONSTRAINT past_session_checks_pkey PRIMARY KEY (project_id);
+
+
+--
+-- Name: past_session_guesses past_session_guesses_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.past_session_guesses
+    ADD CONSTRAINT past_session_guesses_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: past_session_guesses past_session_guesses_project_id_active_from_active_to_key; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.past_session_guesses
+    ADD CONSTRAINT past_session_guesses_project_id_active_from_active_to_key UNIQUE (project_id, active_from, active_to);
 
 
 --
@@ -9707,6 +9804,22 @@ ALTER TABLE ONLY app_private.organization_sponsorships
 
 
 --
+-- Name: past_session_checks past_session_checks_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.past_session_checks
+    ADD CONSTRAINT past_session_checks_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: past_session_guesses past_session_guesses_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.past_session_guesses
+    ADD CONSTRAINT past_session_guesses_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
 -- Name: project_document_checkpoints project_document_checkpoints_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -10543,6 +10656,18 @@ ALTER TABLE app_private.integration_intents ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE app_private.organization_sponsorships ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: past_session_checks; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.past_session_checks ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: past_session_guesses; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.past_session_guesses ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: project_document_checkpoints; Type: ROW SECURITY; Schema: app_private; Owner: -
@@ -13944,5 +14069,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict cAhnQEV9i2fMAltgloQ1R143wvaECWTgwuvLF1KPa30h3tNOZNP2edF1xktQwDC
+\unrestrict aWNSSCRkuCvuHA2LxbHEZhKqBO7ZSrgAZgoo9gmh43gTIxabqVHYBnQdFMu0Nyq
 

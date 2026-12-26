@@ -1,6 +1,9 @@
-import { cloud } from "@repo/backend-shared";
 import type { Pool } from "pg";
 import * as Y from "yjs";
+
+import { RECORDING_AUTHOR_SQL } from "../cloud/sync/recordings/protocol";
+
+type Queryable = Pick<Pool, "query">;
 
 export type ReplayUpdate = {
   at: Date;
@@ -21,7 +24,7 @@ export type ReplayWindow = {
 
 const MAX_UPDATES = 20_000;
 
-const AUTHOR = cloud.RECORDING_AUTHOR_SQL;
+const AUTHOR = RECORDING_AUTHOR_SQL;
 
 /** A recording someone started (or the schedule did), with what changed in it */
 export type OrganizationSession = {
@@ -38,7 +41,7 @@ export type OrganizationSession = {
 };
 
 export const listOrganizationSessions = async (
-  pool: Pool,
+  pool: Queryable,
   organizationId: string,
   limit: number,
 ): Promise<OrganizationSession[]> => {
@@ -110,7 +113,7 @@ const toReplayUpdate = (r: UpdateRow): ReplayUpdate => ({
 
 /** Synced rows are all included: the checkpoint may not hold them, and Yjs ignores repeats */
 export const updatesBetween = async (
-  pool: Pool,
+  pool: Queryable,
   projectId: string,
   uptoUpdateId: string | null,
   after: Date | null,
@@ -135,7 +138,7 @@ export const updatesBetween = async (
   ).rows;
 
 export const checkpointAtOrBefore = async (
-  pool: Pool,
+  pool: Queryable,
   projectId: string,
   at: Date,
   { localOnly = false } = {},
@@ -161,7 +164,7 @@ export const checkpointAtOrBefore = async (
   ).rows[0];
 
 export const loadReplayWindow = async (
-  pool: Pool,
+  pool: Queryable,
   projectId: string,
   from: Date,
   to: Date,
@@ -266,7 +269,7 @@ export const loadReplayWindow = async (
 };
 
 export const rebuildDocumentAt = async (
-  pool: Pool,
+  pool: Queryable,
   projectId: string,
   at: Date,
 ): Promise<Y.Doc> => {
