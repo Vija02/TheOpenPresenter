@@ -121,7 +121,7 @@ export type OutputPresence = {
   deviceId: string;
   outputId: string;
   /** "tv": over AirPlay or a cable */
-  where: "studio" | "window" | "tab" | "here" | "virtual" | "tv";
+  where: "studio" | "window" | "tab" | "here" | "virtual" | "tv" | "ndi";
   fullscreen: boolean;
   screenName: string | null;
   /** From displayKey() */

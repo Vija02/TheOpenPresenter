@@ -19,6 +19,7 @@ import { FullscreenButton } from "./FullscreenButton";
 import { OrganizationFonts } from "./OrganizationFonts";
 import { OutputPresenceReporter } from "./OutputPresence";
 import { Screen } from "./Screen";
+import { isNdiPage, isTransparentPage } from "./pageOptions";
 import { LookSample } from "./preview/LookSample";
 
 const ReplayRoot = lazy(() =>
@@ -86,7 +87,9 @@ function Root() {
   );
 
   useEffect(() => {
-    if (!hostElementId && !hostSpec && !lookSample) return;
+    if (!hostElementId && !hostSpec && !lookSample && !isTransparentPage) {
+      return;
+    }
 
     const { documentElement, body } = document;
     documentElement.style.backgroundColor = "transparent";
@@ -208,7 +211,7 @@ export const AppInner = ({
       ) : (
         <>
           <Body hostElementId={hostElementId} hostSpec={hostSpec} />
-          {!hideFullscreenButton && (
+          {!hideFullscreenButton && !isNdiPage && (
             // Unattended: its audience shouldn't see the button
             <FullscreenButton revealOnOpen={!virtualScreen} />
           )}
