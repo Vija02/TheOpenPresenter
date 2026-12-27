@@ -7,15 +7,8 @@
           color="gray"
           font-size="12px"
           font-family="Inter, Lato, Helvetica, Arial, sans-serif"
-          padding="10px 25px 0"
-          >Best, [[projectName]] Team</mj-text
-        >
-        <mj-text
-          align="center"
-          color="gray"
-          font-size="12px"
-          font-family="Inter, Lato, Helvetica, Arial, sans-serif"
           padding="10px 25px"
+          line-height="1.6"
           >You're getting this because you signed up for [[projectName]].<br />
           <a ses:no-track href="[[unsubscribeLink]]" style="color: gray">Unsubscribe</a>
           &middot;

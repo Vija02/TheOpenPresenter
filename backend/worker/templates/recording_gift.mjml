@@ -1,0 +1,215 @@
+<mjml>
+  <mj-head>
+    <mj-include path="./common/head.mjml" />
+    <mj-preview
+      >Recording is free for everyone until the start of February.</mj-preview
+    >
+    <mj-attributes>
+      <mj-text
+        color="#3f3f46"
+        font-size="16px"
+        line-height="1.7"
+        font-family="Inter, Lato, Helvetica, Arial, sans-serif"
+        padding="8px 40px"
+      />
+      <mj-divider border-width="1px" border-color="#ececec" padding="24px 40px" />
+      <mj-button
+        color="#FFF"
+        font-size="16px"
+        font-weight="bold"
+        border-radius="8px"
+        font-family="Inter, Helvetica"
+        inner-padding="14px 24px"
+        width="280px"
+      />
+    </mj-attributes>
+  </mj-head>
+  <mj-body background-color="#ffffff" width="640px">
+    <mj-section padding="0">
+      <mj-column>
+        <mj-image
+          src="https://theopenpresenter.com/images/email/recording-gift.jpg"
+          alt="A wrapped gift in the snow"
+          width="640px"
+        />
+      </mj-column>
+    </mj-section>
+
+    <!-- Intro -->
+    <mj-section padding="24px 0 0">
+      <mj-column>
+        <mj-text
+          align="center"
+          font-size="30px"
+          line-height="1.25"
+          font-weight="800"
+          color="#1d1d20"
+          font-family="'Red Hat Display', Lato, Helvetica, Arial, sans-serif"
+          padding="0 40px 12px"
+          >Merry Christmas!<br />We got you a replay button</mj-text
+        >
+        <mj-text>Hi [[name]],</mj-text>
+        <mj-text
+          >You can now record your services in [[projectName]], and it's
+          <strong>free for everyone until the start of February</strong>.</mj-text
+        >
+        <mj-button
+          href="https://theopenpresenter.com/o?to=recordings&amp;setup=gift"
+          background-color="#2f855a"
+          padding="16px 40px 0"
+          >Open my gift</mj-button
+        >
+        <mj-divider />
+      </mj-column>
+    </mj-section>
+
+    <!-- What it is -->
+    <mj-section padding="0">
+      <mj-column>
+        <mj-text font-size="20px" font-weight="700" color="#1d1d20" padding="0 40px 4px"
+          >What is it?</mj-text
+        >
+        <mj-text
+          >It records what's on your screens during a service: every slide,
+          song and video as it happened. Afterwards, you can watch it
+          back whenever you want to. It won't slow down anything and will not take any extra storage.</mj-text
+        >
+        <mj-image
+          src="https://theopenpresenter.com/images/email/recording-player.png"
+          alt="A recorded service, with the lyrics on screen and a list of songs to jump to"
+          width="400px"
+          padding="16px 40px"
+        />
+        <mj-text
+          >By default, it records your screens only. Later on, you can also record audio and add a camera for a full recap.</mj-text
+        >
+
+        <mj-text font-size="20px" font-weight="700" color="#1d1d20" padding="24px 40px 4px"
+          >What is it good for?</mj-text
+        >
+        <mj-text>
+          <p style="margin: 0 0 12px">
+            <strong>Seeing how it went.</strong> Wrong slide? Late lyrics? Go
+            back and look.
+          </p>
+          <p style="margin: 0 0 12px">
+            <strong>Training new volunteers.</strong> Show them a real service
+            from previous weeks.
+          </p>
+          <p style="margin: 0">
+            <strong>Catching up.</strong> If you missed a Sunday, you can see
+            what was on screen.
+          </p>
+        </mj-text>
+
+        <mj-text font-size="20px" font-weight="700" color="#1d1d20" padding="24px 40px 4px"
+          >How do I start?</mj-text
+        >
+        <mj-text
+          ><a
+            href="https://theopenpresenter.com/o?to=recordings&amp;setup=gift"
+            style="color: #2f855a; text-decoration: underline"
+            >Open your gift</a
+          >
+          and tell us when you meet. We'll record each service for you.</mj-text
+        >
+
+        <mj-text font-size="20px" font-weight="700" color="#1d1d20" padding="24px 40px 4px"
+          >Prefer to record it yourself?</mj-text
+        >
+        <mj-text><strong>1.</strong> Open your project and press the ● at the bottom.</mj-text>
+        <mj-image
+          src="https://theopenpresenter.com/images/email/record-button.png"
+          alt="The ● button at the bottom of a project"
+          width="480px"
+          border="1px solid #e4e4e7"
+          border-radius="8px"
+          padding="8px 40px 16px"
+        />
+        <mj-text
+          ><strong>2.</strong> Press <strong>Record</strong>. Press
+          <strong>Stop</strong> when you're done.</mj-text
+        >
+        <mj-image
+          src="https://theopenpresenter.com/images/email/record-dialog.png"
+          alt="The Record button in the Recording window"
+          width="480px"
+          border="1px solid #e4e4e7"
+          border-radius="8px"
+          padding="8px 40px 16px"
+        />
+        <mj-text
+          ><strong>3.</strong> Watch it back from <strong>Recordings</strong>
+          in the menu.</mj-text
+        >
+        <mj-divider />
+      </mj-column>
+    </mj-section>
+
+    <!-- Past services. Needs the old recordings feature to be live -->
+    <mj-section padding="0">
+      <mj-column>
+        <mj-text font-size="20px" font-weight="700" color="#1d1d20" padding="0 40px 4px"
+          >Your past services may be there too</mj-text
+        >
+        <mj-text
+          >[[projectName]] already keeps a history of what changes in your
+          projects. From that, we can often rebuild a service from before
+          recording existed. Open <strong>Recordings</strong> in the menu to
+          see what we found.</mj-text
+        >
+        <mj-divider />
+      </mj-column>
+    </mj-section>
+
+    <!-- February -->
+    <mj-wrapper padding="0 40px">
+      <mj-section
+        background-color="#fffbeb"
+        border="2px solid #fde68a"
+        border-radius="14px"
+        padding="20px 0"
+      >
+        <mj-column>
+          <mj-text font-size="20px" font-weight="700" color="#1d1d20" padding="4px 20px"
+            >What happens in February?</mj-text
+          >
+          <mj-text padding="4px 20px"
+            >Recording becomes part of our Cloud plan. You won't be charged
+            unless you choose to upgrade, and anything you've recorded by then
+            is yours to keep watching.</mj-text
+          >
+          <mj-text padding="4px 20px"
+            >If your church has under 50 people on a Sunday,
+            <a
+              href="https://theopenpresenter.com/church/sponsorship"
+              style="color: #2f855a; text-decoration: underline"
+              >you can get Cloud for free</a
+            >.</mj-text
+          >
+        </mj-column>
+      </mj-section>
+    </mj-wrapper>
+
+    <!-- Sign-off -->
+    <mj-section padding="24px 0 16px">
+      <mj-column>
+        <mj-text
+          >If you set it up this week, you'll have every Sunday in January to
+          try it.</mj-text
+        >
+        <mj-text
+          >If you have a question, or find something fun in an old service,
+          just reply to this email. I'd love to hear about it.</mj-text
+        >
+        <mj-text padding="16px 40px 8px"
+          >[[senderName]]<br /><span style="color: #888"
+            >[[projectName]]</span
+          ></mj-text
+        >
+      </mj-column>
+    </mj-section>
+
+    <mj-include path="./common/footer_optional.mjml" />
+  </mj-body>
+</mjml>
