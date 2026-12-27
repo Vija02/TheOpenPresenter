@@ -86,7 +86,7 @@ describe("product update emails", () => {
       expect(message.from.address).toEqual(
         "hello@updates.theopenpresenter.com",
       );
-      expect(message.headers["X-SES-CONFIGURATION-SET"]).toEqual("marketing");
+      expect(message.headers["X-SES-CONFIGURATION-SET"]).toEqual("Marketing");
       expect(message.headers["X-SES-MESSAGE-TAGS"]).toEqual(
         "campaign=app_launch",
       );

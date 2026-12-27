@@ -7,4 +7,4 @@ export const sponsorshipEmail = "sponsorship@theopenpresenter.com";
 
 export const updatesFromEmail =
   '"TheOpenPresenter" <hello@updates.theopenpresenter.com>';
-export const updatesSesConfigurationSet = "marketing";
+export const updatesSesConfigurationSet = "Marketing";
