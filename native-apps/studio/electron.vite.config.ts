@@ -10,7 +10,7 @@ const analyticsDefines = {
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
+    plugins: [externalizeDepsPlugin({ include: ["grandiose"] })],
     define: analyticsDefines,
   },
   preload: {
@@ -30,6 +30,7 @@ export default defineConfig({
           disconnected: resolve(__dirname, "src/renderer/disconnected.html"),
           screens: resolve(__dirname, "src/renderer/screens.html"),
           screenstatus: resolve(__dirname, "src/renderer/screenstatus.html"),
+          ndiaudio: resolve(__dirname, "src/renderer/ndiaudio.html"),
         },
       },
     },

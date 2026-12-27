@@ -30,6 +30,10 @@ a tray icon, and an optional local server.
 - `host.ts` — reachability probing and session cookie checks.
 - `ipc.ts` — the whole IPC surface, shared by the shell UI and the web app.
 - `tray.ts` — tray icon and menu.
+- `ndi/` — sends outputs over NDI: an offscreen window per output, its frames
+  passed to a worker thread that owns the NDI library (`grandiose`). A hidden
+  page (`renderer/ndiaudio.ts`) records the window's sound, since offscreen
+  windows only give frames. Draws at 1 fps until something receives it.
 
 ### Preload — `src/preload/index.ts`
 
@@ -152,6 +156,14 @@ switch every time they present.
 
 **Escape is registered on focus, not globally.** A global Escape fires while
 the operator is typing in the main window.
+
+**`grandiose` is an optional dependency.** npm carries on without it when it
+can't download the NDI SDK or compile, and NDI then fails to start in the app.
+CI checks it was built. It must stay external in `electron.vite.config.ts`: a
+bundled copy can't find its addon.
+
+**NDI's windows are hidden.** Use `userWindows()` rather than
+`BrowserWindow.getAllWindows()` to ask whether the app still has a window.
 
 ## Related
 

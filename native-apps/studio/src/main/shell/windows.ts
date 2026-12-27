@@ -31,7 +31,7 @@ export function onMainWindowCreated(
   return () => mainWindowListeners.delete(listener);
 }
 
-export { baseWebPreferences };
+export { baseWebPreferences, guardNavigation };
 
 /**
  * Stop a window navigating itself somewhere we did not sanction
@@ -111,7 +111,8 @@ export function loadShellUI(
     | "unreachable"
     | "update"
     | "setupbar"
-    | "disconnected",
+    | "disconnected"
+    | "ndiaudio",
   panel?: string,
 ): void {
   const hash = panel ? `#${panel}` : "";

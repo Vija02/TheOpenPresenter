@@ -41,6 +41,18 @@ const api = {
     ipcRenderer.invoke("present:close", rendererId),
   listPresentWindows: () => ipcRenderer.invoke("present:list"),
 
+  // -- NDI ------------------------------------------------------------------
+  ndi: {
+    list: () => ipcRenderer.invoke("ndi:list"),
+    options: (rendererId: string) =>
+      ipcRenderer.invoke("ndi:options", rendererId),
+    start: (url: string, rendererId: string, outputName: string) =>
+      ipcRenderer.invoke("ndi:start", { url, rendererId, outputName }),
+    configure: (rendererId: string, options: unknown) =>
+      ipcRenderer.invoke("ndi:configure", { rendererId, options }),
+    stop: (rendererId: string) => ipcRenderer.invoke("ndi:stop", rendererId),
+  },
+
   // -- Files ----------------------------------------------------------------
   /** Where a dropped or picked file is on disk; "" if it isn't a real file */
   getPathForFile: (file: File) => {

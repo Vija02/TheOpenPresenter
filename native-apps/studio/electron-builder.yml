@@ -8,6 +8,16 @@ files:
   - out/**
   - package.json
   - "!node_modules/@repo/**"
+  # NDI: only its addon and the library beside it. The rest builds them
+  - "!node_modules/grandiose/{ndi,src,scratch,.github}"
+  - "!node_modules/grandiose/build/**"
+  - node_modules/grandiose/build/Release/grandiose.node
+  - node_modules/grandiose/build/Release/libndi.so.6
+  - node_modules/grandiose/build/Release/libndi.dylib
+  - node_modules/grandiose/build/Release/Processing.NDI.Lib.x64.dll
+  - "!node_modules/{got,execa,cross-zip,shelljs,mkdirp,tmp}/**"
+# Its addon works in any Node version, so what npm built is what ships
+npmRebuild: false
 publish:
   provider: github
   owner: Vija02
@@ -35,6 +45,7 @@ mac:
     NSLocalNetworkUsageDescription: Find and connect to other TheOpenPresenter Studios on your network.
     NSBonjourServices:
       - _theopenpresenter._udp
+      - _ndi._tcp
 dmg:
   artifactName: ${productName}-${arch}.${ext}
 linux:
@@ -55,6 +66,11 @@ appImage:
 # the unpacked app to /opt (deb, rpm, pacman). AppImage and tar.gz are not
 # installed by a package manager, so they have no post-install hook.
 deb:
+  recommends:
+    - libappindicator3-1
+    # NDI is found through it
+    - avahi-daemon
+    - libavahi-client3
   afterInstall: packaging/postinst.sh
   afterRemove: packaging/postrm.sh
 rpm:
