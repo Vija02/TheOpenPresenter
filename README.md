@@ -42,7 +42,7 @@ ProPresenter is powerful, but it's hard to learn, especially for volunteers who 
 - **Use the slides you already have.** Bring them in straight from Canva or Google Slides, with no exporting. PowerPoint works too, animations included.
 - **It's yours.** The code is open source, and you can host it yourself.
 
-For most small to mid-sized churches, TheOpenPresenter can fully replace ProPresenter. There are still areas where ProPresenter is ahead, such as SDI and NDI output, show control and CCLI SongSelect. Our [full comparison](https://theopenpresenter.com/compare/propresenter-alternative) covers both sides.
+For most small to mid-sized churches, TheOpenPresenter can fully replace ProPresenter. There are still areas where ProPresenter is ahead, such as SDI output and show control. Our [full comparison](https://theopenpresenter.com/compare/propresenter-alternative) covers both sides.
 
 ### How it works
 
