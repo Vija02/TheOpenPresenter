@@ -580,6 +580,25 @@ test.describe("Recordings", () => {
     await expect(page.getByTestId("recording-setup")).toBeVisible();
   });
 
+  test("lists a recording as soon as it's stopped", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand, false);
+    await page.goto(`/app/${ORG_SLUG}/${PROJECT_SLUG}`);
+    await page
+      .getByRole("button", { name: "Record", exact: true })
+      .first()
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Recording" });
+    const none = dialog.getByText("Nothing recorded in this project yet.");
+    await expect(none).toBeVisible();
+    await dialog.getByRole("button", { name: "Record", exact: true }).click();
+    await dialog.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(none).toHaveCount(0);
+    await expect(dialog.getByRole("link", { name: "Watch" })).toHaveCount(1);
+  });
+
   test("hides cameras and audio without experimental features", async ({
     page,
     e2eCommand,
