@@ -152,20 +152,6 @@ jobs:
           done
           ls -la native-apps/studio/resources
 
-      - name: The sidecars run on older Linux
-        if: runner.os == 'Linux'
-        shell: bash
-        run: |
-          set -euo pipefail
-          for BIN in top-runtime-manager top-studio-helper; do
-            NEEDS=$(objdump -T "native-apps/studio/resources/$BIN" | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1)
-            echo "$BIN needs $NEEDS"
-            if [ "$(printf '%s\n' "$NEEDS" GLIBC_2.31 | sort -V | tail -1)" != GLIBC_2.31 ]; then
-              echo "::error::$BIN needs $NEEDS, newer than the glibc 2.31 we support"
-              exit 1
-            fi
-          done
-
       - name: Build the shared UI package
         shell: bash
         run: |
@@ -174,7 +160,41 @@ jobs:
 
       - name: Install shell dependencies
         working-directory: native-apps/studio
-        run: npm ci || npm install
+        shell: bash
+        run: |
+          # grandiose is C++, so built for the same old glibc as the sidecars.
+          # CC is only set here: cargo's debug build below can't use it
+          if [ "${{ matrix.cargo_build }}" = zigbuild ]; then
+            ZIG="$RUNNER_TEMP/zig/bin"
+            for TOOL in cc c++; do
+              printf '#!/bin/sh\nexec "%s" -m ziglang %s -target x86_64-linux-gnu.2.31 "$@"\n' \
+                "$ZIG/python" "$TOOL" > "$ZIG/zig-$TOOL"
+              chmod +x "$ZIG/zig-$TOOL"
+            done
+            export CC="$ZIG/zig-cc" CXX="$ZIG/zig-c++"
+          fi
+          npm ci || npm install
+
+      # npm skips an optional dependency it can't build without failing
+      - name: NDI was built
+        working-directory: native-apps/studio/node_modules/grandiose/build/Release
+        shell: bash
+        run: ls -la grandiose.node ${{ runner.os == 'Linux' && 'libndi.so.6' || runner.os == 'macOS' && 'libndi.dylib' || 'Processing.NDI.Lib.x64.dll' }}
+
+      - name: The binaries run on older Linux
+        if: runner.os == 'Linux'
+        working-directory: native-apps/studio
+        shell: bash
+        run: |
+          set -euo pipefail
+          for BIN in resources/top-runtime-manager resources/top-studio-helper node_modules/grandiose/build/Release/{grandiose.node,libndi.so.6}; do
+            NEEDS=$(objdump -T "$BIN" | grep -o 'GLIBC_2\.[0-9]*' | sort -uV | tail -1)
+            echo "$BIN needs $NEEDS"
+            if [ "$(printf '%s\n' "$NEEDS" GLIBC_2.31 | sort -V | tail -1)" != GLIBC_2.31 ]; then
+              echo "::error::$BIN needs $NEEDS, newer than the glibc 2.31 we support"
+              exit 1
+            fi
+          done
 
       - name: Typecheck
         working-directory: native-apps/studio
@@ -357,8 +377,12 @@ jobs:
           TOP_ANALYTICS_KEY: ${{ vars.ANALYTICS_KEY }}
         run: cargo build --release --manifest-path native-apps/runtime-manager/Cargo.toml
 
-      - name: Install ALSA headers
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      # NDI sources are announced through Avahi
+      - name: Install ALSA headers and Avahi
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libasound2-dev avahi-daemon libavahi-client3
+          sudo systemctl start avahi-daemon
 
       - name: Build the helper
         run: cargo build --release --manifest-path native-apps/studio-helper/Cargo.toml
@@ -466,6 +490,13 @@ jobs:
             exit 1
           }
           echo 'Smoke test passed: the shipped helper speaks its protocol.'
+
+          for FILE in grandiose.node libndi.so.6; do
+            [ -n "$(find unpacked -path "*app.asar.unpacked*" -name "$FILE")" ] || {
+              echo "The packaged app does not contain NDI's $FILE."
+              exit 1
+            }
+          done
 
   release:
     permissions:
