@@ -466,6 +466,36 @@ test.describe("Recordings", () => {
     ).toBeChecked();
   });
 
+  test("opens as a gift from the announcement email", async ({
+    page,
+    e2eCommand,
+  }) => {
+    await login(e2eCommand, false);
+    // The gift is only there until February 2027
+    await page.clock.setFixedTime(new Date("2027-01-10T12:00:00Z"));
+    await page.goto("/o?to=recordings&setup=gift");
+    await expect(page).toHaveURL(
+      new RegExp(`/o/${ORG_SLUG}/recordings\\?setup=gift`),
+    );
+    const dialog = page.getByTestId("recording-setup");
+    await dialog.getByRole("button", { name: "Show me how" }).click();
+    await expect(dialog.getByText("Set up recording")).toBeVisible();
+
+    await page.goto("/o?to=settings/categories");
+    await expect(page).toHaveURL(
+      new RegExp(`/o/${ORG_SLUG}/settings/categories$`),
+    );
+    await page.goto("/o?to=nothing-here");
+    await expect(page).toHaveURL(new RegExp(`/o/${ORG_SLUG}$`));
+
+    await page.context().clearCookies();
+    await page.goto("/o?to=recordings&setup=gift");
+    await expect(page).toHaveURL(/\/login\?next=/);
+    expect(new URL(page.url()).searchParams.get("next")).toBe(
+      "/o?to=recordings&setup=gift",
+    );
+  });
+
   test("is set up from the empty recordings page", async ({
     page,
     e2eCommand,

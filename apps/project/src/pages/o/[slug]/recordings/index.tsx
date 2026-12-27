@@ -3,11 +3,15 @@ import { SharedOrgLayout } from "@/components/SharedOrgLayout";
 import { AppPage } from "@/containers/Recordings/PageShell";
 import { RecordingList } from "@/containers/Recordings/RecordingList";
 import { RecordingWalkthrough } from "@/containers/Walkthrough/Recording/RecordingWalkthrough";
+import { GIFT_ENDS } from "@/containers/Walkthrough/Recording/giftOffer";
 import {
   useOrganizationLoading,
   useOrganizationSlug,
 } from "@/lib/permissionHooks/organization";
-import { useOrganizationRecordingsPageQuery } from "@repo/graphql";
+import {
+  OrganizationType,
+  useOrganizationRecordingsPageQuery,
+} from "@repo/graphql";
 import { isMobileApp } from "@repo/lib";
 import { useState } from "react";
 import { Redirect, useSearchParams } from "wouter";
@@ -20,8 +24,15 @@ const OrganizationRecordingsPage = () => {
   const organizationLoadingElement = useOrganizationLoading(query);
 
   const [params] = useSearchParams();
-  // `?setup` is how the remote links here
+  // The remote links here with `?setup`, emails with `?setup=gift`
   const [setupOpen, setSetupOpen] = useState(() => params.has("setup"));
+  const [isGift, setIsGift] = useState(
+    () => params.get("setup") === "gift" && new Date() < GIFT_ENDS,
+  );
+  const noun =
+    organization?.organizationType === OrganizationType.Venue
+      ? "event"
+      : "service";
 
   // Links from before each recording had its own page
   const recordingId = params.get("recording");
@@ -49,9 +60,13 @@ const OrganizationRecordingsPage = () => {
       />
       <RecordingWalkthrough
         organizationSlug={slug}
-        skipIntro
+        skipIntro={!isGift}
+        giftNoun={isGift ? noun : undefined}
         open={setupOpen}
-        onOpenChange={setSetupOpen}
+        onOpenChange={(open) => {
+          setSetupOpen(open);
+          if (!open) setIsGift(false);
+        }}
         onSaved={() => query[1]({ requestPolicy: "network-only" })}
       />
     </div>
