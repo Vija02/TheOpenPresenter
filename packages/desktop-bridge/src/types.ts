@@ -64,6 +64,18 @@ export type ProjectAudioRecording = {
   } | null;
 };
 
+export type NdiOptions = {
+  transparent: boolean;
+  fps: number;
+};
+
+export type NdiOutput = NdiOptions & {
+  rendererId: string;
+  name: string;
+  url: string;
+  receivers: number;
+};
+
 export type ElectronBridge = {
   isDesktop: true;
   shell: "electron";
@@ -74,6 +86,17 @@ export type ElectronBridge = {
   nodeId?(): Promise<string | null>;
   watchLinkedFiles?(filePaths: string[]): Promise<string[]>;
   readLinkedFile?(filePath: string): Promise<Uint8Array>;
+  ndi?: {
+    list(): Promise<NdiOutput[]>;
+    options(rendererId: string): Promise<NdiOptions & { frameRates: number[] }>;
+    start(
+      url: string,
+      rendererId: string,
+      outputName: string,
+    ): Promise<NdiOutput[]>;
+    configure(rendererId: string, options: NdiOptions): Promise<void>;
+    stop(rendererId: string): Promise<NdiOutput[]>;
+  };
   audio?: {
     devices(): Promise<AudioDevice[]>;
     setups(): Promise<AudioSetup[]>;

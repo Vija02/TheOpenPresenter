@@ -31,6 +31,15 @@ export {
   setProjectAudioRecording,
   watchAutoRecording,
 } from "./audio";
+export {
+  canSendNdi,
+  configureNdi,
+  getNdiOptions,
+  listNdiOutputs,
+  startNdi,
+  stopNdi,
+  watchNdiOutputs,
+} from "./ndi";
 export type {
   AudioChannel,
   AudioDevice,
@@ -39,6 +48,8 @@ export type {
   DesktopHost,
   ProjectAudioRecording,
   Monitor,
+  NdiOptions,
+  NdiOutput,
 } from "./types";
 export type { WindowManagementPermission } from "./web/screens";
 export { displayKey, watchCurrentScreen } from "./web/screens";

@@ -9,6 +9,7 @@ import {
   isOpenedByRemote,
   isOwnWindow,
   newWindowId,
+  stopNdi,
   watchCurrentScreen,
 } from "@repo/desktop-bridge";
 import {
@@ -18,6 +19,8 @@ import {
   usePluginMetaData,
 } from "@repo/shared";
 import { useEffect, useMemo, useRef, useState } from "react";
+
+import { isNdiPage } from "./pageOptions";
 
 const goFullscreen = () =>
   document.documentElement.requestFullscreen?.().catch(() => {});
@@ -64,7 +67,8 @@ const useCloseWhenAsked = (windowId: string, rendererId: string) => {
       if (handled.current.has(key)) continue;
       handled.current.add(key);
 
-      if (desktop.isDesktop) void desktop.stopPresenting(rendererId);
+      if (isNdiPage) void stopNdi(rendererId);
+      else if (desktop.isDesktop) void desktop.stopPresenting(rendererId);
       else window.close();
     }
   }, [awarenessData, windowId, rendererId]);
@@ -92,19 +96,23 @@ export const OutputPresenceReporter = ({
     [],
   );
   const fullscreen = useIsFullscreen();
-  const screen = useCurrentScreen();
+  const currentScreen = useCurrentScreen();
+  // An NDI window is hidden, so not on the display it reports
+  const screen = isNdiPage ? null : currentScreen;
 
-  const where: OutputPresence["where"] = virtualScreen
-    ? "virtual"
-    : tvName !== null
-      ? "tv"
-      : !ownWindow
-        ? "here"
-        : desktop.isDesktop
-          ? "studio"
-          : isOpenedByRemote()
-            ? "window"
-            : "tab";
+  const where: OutputPresence["where"] = isNdiPage
+    ? "ndi"
+    : virtualScreen
+      ? "virtual"
+      : tvName !== null
+        ? "tv"
+        : !ownWindow
+          ? "here"
+          : desktop.isDesktop
+            ? "studio"
+            : isOpenedByRemote()
+              ? "window"
+              : "tab";
 
   useReportPresence({
     windowId,
@@ -121,6 +129,7 @@ export const OutputPresenceReporter = ({
     browser: browserName(),
     canClose:
       where === "studio" ||
+      where === "ndi" ||
       ((where === "window" || where === "tab") && canCloseSelf()),
   });
   useCloseWhenAsked(windowId, rendererId);

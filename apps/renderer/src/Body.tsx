@@ -59,6 +59,7 @@ import { useDisposable } from "use-disposable";
 import * as Y from "yjs";
 
 import { outputVolume } from "./outputVolume";
+import { isTransparentPage } from "./pageOptions";
 import { parseHostSpec } from "./preview/hostSpec";
 import { SampleImageContext } from "./preview/sampleImage";
 import { trpcClient } from "./trpc";
@@ -133,14 +134,14 @@ export const Body = ({
   }
 
   if (!output) {
-    return <Landing />;
+    return isTransparentPage ? null : <Landing />;
   }
 
   if (
     simple?.look === MAIN_LOOK_KEY &&
     !data.renderer[simple.programId]?.currentScene
   ) {
-    return <Landing />;
+    return isTransparentPage ? null : <Landing />;
   }
 
   return (
@@ -154,7 +155,7 @@ export const Body = ({
 
 const LayoutWithFeeds = ({
   doc,
-  background = "#000",
+  background = isTransparentPage ? "transparent" : "#000",
 }: {
   doc: LayoutDoc;
   background?: string;
@@ -240,6 +241,8 @@ export const HostBox = ({ element }: { element: HostElement }) => {
   const follows = (parentFollows ?? true) && element.followOverlay !== false;
   const programId = source.kind === "self" ? null : source.rendererId;
   const lookKey = element.look ?? MAIN_LOOK_KEY;
+  // Boxes inside this one are covered by this black already
+  const blackFrom = follows && parentFollows === null ? programId : null;
 
   const content = (() => {
     switch (source.kind) {
@@ -291,14 +294,32 @@ export const HostBox = ({ element }: { element: HostElement }) => {
   return (
     <FollowOverlayContext.Provider value={follows}>
       <div style={{ position: "absolute", inset: 0, overflow: "hidden" }}>
-        {content}
-        {/* Boxes inside this one are covered by this black already */}
-        {follows && parentFollows === null && programId && (
-          <BlackOverlay programId={programId} />
+        {blackFrom && isTransparentPage ? (
+          <HideOnBlack programId={blackFrom}>{content}</HideOnBlack>
+        ) : (
+          content
+        )}
+        {blackFrom && !isTransparentPage && (
+          <BlackOverlay programId={blackFrom} />
         )}
       </div>
     </FollowOverlayContext.Provider>
   );
+};
+
+/** Black over a camera would cover it, so show nothing instead */
+const HideOnBlack = ({
+  programId,
+  children,
+}: {
+  programId: string;
+  children: ReactNode;
+}) => {
+  const data = useData();
+  const { className } = useFade(
+    data.renderer[programId]?.overlay?.type !== "black",
+  );
+  return <div className={cx(className, "absolute inset-0")}>{children}</div>;
 };
 
 const BlackOverlay = ({ programId }: { programId: string }) => {
