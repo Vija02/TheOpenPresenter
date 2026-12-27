@@ -108,6 +108,27 @@ const showChannels = (page: Page) => page.getByTitle("Show channels").click();
 const activity = (page: Page, label: string) =>
   page.locator("[data-index]", { hasText: label });
 
+const showOneRecording = (page: Page) =>
+  page.route("**/projectRecording/organizationSessions**", (route) =>
+    route.fulfill({
+      json: {
+        sessions: [
+          {
+            id: "recording-1",
+            projectId: "project-1",
+            projectName: PROJECT_NAME,
+            projectSlug: PROJECT_SLUG,
+            startedAt: "2026-01-04T10:00:00Z",
+            endedAt: "2026-01-04T11:00:00Z",
+            inProgress: false,
+            changes: 1,
+            authors: [USERNAME],
+          },
+        ],
+      },
+    }),
+  );
+
 test.describe("Recordings", () => {
   test.beforeEach(async ({ e2eCommand, page }) => {
     await e2eCommand.serverCommand("clearOrganizationBySlug", {
@@ -481,8 +502,9 @@ test.describe("Recordings", () => {
       });
     });
     await page.goto(`/o/${ORG_SLUG}/recordings`);
-    const button = page.getByRole("button", { name: /past recordings? found/ });
-    await button.click();
+    const banner = page.getByTestId("past-recordings-banner");
+    await expect(banner.getByText("2 past recordings found")).toBeVisible();
+    await banner.getByRole("button", { name: "Show me" }).click();
 
     const dialog = page.getByRole("dialog", { name: "Past recordings" });
     await expect(
@@ -494,11 +516,12 @@ test.describe("Recordings", () => {
     await expect(page.getByText("Recording added")).toBeVisible();
     await expect(dialog).toHaveCount(0);
     expect(sent).toEqual({ ids: ["p1"] });
-    await expect(button).toHaveCount(0);
+    await expect(banner).toHaveCount(0);
   });
 
   test("hides past recordings nobody wants", async ({ page, e2eCommand }) => {
     await login(e2eCommand, false);
+    await showOneRecording(page);
     let sent: any = null;
     await page.route("**/projectRecording/pastSessions?**", (route) =>
       route.fulfill({
@@ -537,25 +560,7 @@ test.describe("Recordings", () => {
     e2eCommand,
   }) => {
     await login(e2eCommand, false);
-    await page.route("**/projectRecording/organizationSessions**", (route) =>
-      route.fulfill({
-        json: {
-          sessions: [
-            {
-              id: "recording-1",
-              projectId: "project-1",
-              projectName: PROJECT_NAME,
-              projectSlug: PROJECT_SLUG,
-              startedAt: "2026-01-04T10:00:00Z",
-              endedAt: "2026-01-04T11:00:00Z",
-              inProgress: false,
-              changes: 1,
-              authors: [USERNAME],
-            },
-          ],
-        },
-      }),
-    );
+    await showOneRecording(page);
     await page.goto(`/o/${ORG_SLUG}/recordings`);
     await expect(page.getByText(PROJECT_NAME)).toBeVisible();
 
