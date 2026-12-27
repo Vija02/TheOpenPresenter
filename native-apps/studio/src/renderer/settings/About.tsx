@@ -79,6 +79,10 @@ export function About() {
         </dl>
       </div>
 
+      <p className="muted small">
+        NDI® is a registered trademark of Vizrt NDI AB.
+      </p>
+
       <div className="row">
         <Button variant="outline" onClick={() => void copy()} disabled={!info}>
           {copied ? "Copied" : "Copy details"}

@@ -2,6 +2,7 @@ import { BrowserWindow, app, screen } from "electron";
 
 import { startAutoRecording, stopAutoRecording } from "./autoRecord";
 import { registerIPC } from "./ipc";
+import { stopAllNdi, userWindows } from "./ndi/outputs";
 import { runtime } from "./runtime/client";
 import { helper } from "./runtime/helper";
 import { registerTicket } from "./runtime/remote";
@@ -162,7 +163,15 @@ if (!gotLock) {
     void checkAtLaunch();
 
     app.on("activate", () => {
-      if (BrowserWindow.getAllWindows().length === 0) void startupRoute();
+      if (userWindows().length === 0) void startupRoute();
+    });
+  });
+
+  // NDI's windows are hidden, and would keep an app nobody can see running
+  app.on("browser-window-created", (_event, win) => {
+    win.on("closed", () => {
+      if (routing || process.platform === "darwin") return;
+      if (userWindows().length === 0) stopAllNdi();
     });
   });
 
@@ -191,6 +200,7 @@ if (!gotLock) {
     event.preventDefault();
     shuttingDown = true;
     closeAllPresentWindows();
+    stopAllNdi();
     runtime
       .shutdown()
       .catch((err) => logShell("error", "[main] runtime shutdown failed:", err))

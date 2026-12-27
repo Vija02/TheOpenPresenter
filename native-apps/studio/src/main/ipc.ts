@@ -4,6 +4,7 @@ import { registerCloudIPC } from "./cloud/ipc";
 import { registerLinkedFilesIPC } from "./files/linked";
 import { registerJoinIPC } from "./join";
 import { registerLocalSetupIPC } from "./local";
+import { registerNdiIPC } from "./ndi/ipc";
 import { registerRuntimeIPC } from "./runtime/ipc";
 import { registerScreensIPC } from "./screens/ipc";
 import { registerSettingsIPC } from "./settings/ipc";
@@ -16,6 +17,7 @@ export function registerIPC(): void {
   registerRuntimeIPC();
   registerAppIPC();
   registerPresentIPC();
+  registerNdiIPC();
   registerLocalSetupIPC();
   registerScreensIPC();
   registerJoinIPC();

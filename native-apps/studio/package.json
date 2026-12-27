@@ -44,5 +44,8 @@
     "typescript": "~5.8.3",
     "vite": "^5.4.0",
     "vitest": "^2.1.8"
+  },
+  "optionalDependencies": {
+    "grandiose": "github:ChurchApps/grandiose#fb1d7d07a2159215c9a65a2d8c16e818bfbf4efb"
   }
 }
