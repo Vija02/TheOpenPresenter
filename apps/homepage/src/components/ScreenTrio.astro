@@ -1,0 +1,44 @@
+---
+// One slide, live at once on the main screen, the stage display and the
+// livestream. The text matches what each output's look renders in the app.
+import { Image } from "astro:assets";
+import worship from "../assets/images/signage/main-room-worship.jpg";
+---
+
+<div
+  class="grid grid-cols-2 gap-3 sm:gap-4"
+  role="img"
+  aria-label="One lyric on three screens: over a motion background on the main screen, with the next lines in yellow on the confidence monitor, and as a lower third on the livestream"
+>
+  <figure class="col-span-2">
+    <div class="relative aspect-video rounded-lg overflow-hidden shadow-lg ring-1 ring-white/10 bg-black">
+      <video data-feature-clip class="absolute inset-0 w-full h-full object-cover" poster="/videos/home/how-bg.jpg" muted loop playsinline preload="none" aria-hidden="true">
+        <source src="/videos/home/how-bg.mp4" type="video/mp4" />
+      </video>
+      <div class="absolute inset-0 grid place-items-center text-center text-white font-bold leading-snug text-[clamp(1rem,3vw,1.9rem)] [text-shadow:0_2px_10px_rgba(0,0,0,.6)]">
+        <p>When the music fades<br />All is stripped away<br />And I simply come</p>
+      </div>
+    </div>
+    <figcaption class="mt-2 text-sm font-semibold text-gray-600 dark:text-gray-400">Main screen</figcaption>
+  </figure>
+  <figure>
+    <div class="aspect-video rounded-lg overflow-hidden shadow-lg ring-1 ring-white/10 bg-black text-center font-bold leading-tight p-[4%] flex flex-col justify-center gap-[7%] text-[clamp(0.55rem,1.4vw,0.9rem)]">
+      <p class="text-white">When the music fades<br />All is stripped away<br />And I simply come</p>
+      <p class="text-[#FACC15]">Longing just to bring<br />something that's of worth</p>
+    </div>
+    <figcaption class="mt-2 text-sm font-semibold text-gray-600 dark:text-gray-400">Confidence monitor</figcaption>
+  </figure>
+  <figure>
+    <div class="relative aspect-video rounded-lg overflow-hidden shadow-lg ring-1 ring-white/10 bg-black">
+      <Image src={worship} widths={[320, 640]} sizes="(min-width: 768px) 280px, 45vw" alt="" class="absolute inset-0 w-full h-full object-cover" />
+      <div class="absolute inset-x-0 bottom-0 pt-[14%] pb-[5%] bg-gradient-to-t from-black/80 to-transparent text-white text-center font-bold leading-tight text-[clamp(0.45rem,1.1vw,0.75rem)]">
+        When the music fades<br />All is stripped away
+      </div>
+    </div>
+    <figcaption class="mt-2 text-sm font-semibold text-gray-600 dark:text-gray-400">Livestream</figcaption>
+  </figure>
+</div>
+
+<script>
+  import "../scripts/feature-clips";
+</script>

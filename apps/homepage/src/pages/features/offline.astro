@@ -1,0 +1,120 @@
+---
+import DefaultLayout from "../../layouts/DefaultLayout.astro";
+import PageIllustration from "../../components/PageIllustration.astro";
+import CtaSignup from "../../components/CtaSignup.astro";
+import FeatureHero from "../../components/feature/FeatureHero.astro";
+import SignageFaq from "../../components/signage/SignageFaq.astro";
+
+const week = [
+  { when: "During the week", title: "Prepare online", body: "Everyone adds their part in the browser, from home." },
+  { when: "Before Sunday", title: "It syncs by itself", body: "The church computer downloads the service, with its songs, slides and media." },
+  { when: "On Sunday", title: "The internet can drop", body: "The service is on your computer, so the screens carry on. Changes sync when you're back online." },
+];
+
+const extras = [
+  { title: "Straight to the projector", body: "Pick a display and the presentation opens on it, full screen." },
+  { title: "Screens that start themselves", body: "Turn the computer on and a lobby TV or projector shows the right thing." },
+  { title: "Linked PowerPoint files", body: "Edit in PowerPoint and save. The slides update by themselves." },
+  { title: "Other devices on your network", body: "Phones and laptops on the church Wi-Fi can still control it with no internet." },
+];
+
+const faqs = [
+  {
+    q: "Which computers does it run on?",
+    a: "Windows 10 or newer, Macs with Apple Silicon (M1 or newer), and Linux.",
+  },
+  {
+    q: "Do I need an account?",
+    a: "No. The app works on its own. Connect an account if you want to prepare online and sync.",
+  },
+  {
+    q: "What still needs the internet?",
+    a: "Anything that lives online, such as searching for songs, importing from Google Slides or Canva, AI formatting and YouTube. Do those before the service.",
+  },
+  {
+    q: "Is it free?",
+    a: "Yes. It's the same open-source app, and there's no limit on how many computers you install it on.",
+  },
+];
+---
+
+<DefaultLayout
+  title="Offline Church Presentation Software for Windows, Mac and Linux | TheOpenPresenter"
+  description="A free desktop app that keeps your service running without internet. Prepare online with your team, sync to the church computer and present offline."
+  demoWidget={false}
+>
+  <div class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1" aria-hidden="true">
+    <PageIllustration />
+  </div>
+
+  <FeatureHero
+    title="The Wi-Fi went down."
+    highlight="The service didn't."
+    body="Our free desktop app keeps everything on your own computer, so Sunday doesn't rely on the internet."
+    secondary={{ label: "Download the app", href: "/download" }}
+  >
+    <div class="relative max-w-3xl mx-auto" role="img" aria-label="Lyrics still showing on the main screen while the internet is disconnected">
+      <div class="relative aspect-video rounded-xl overflow-hidden bg-black ring-1 ring-white/15 border-[6px] sm:border-[10px] border-[#0b0b0c] shadow-2xl">
+        <video data-feature-clip class="absolute inset-0 w-full h-full object-cover" poster="/videos/home/bml-bg.jpg" muted loop playsinline preload="none" aria-hidden="true">
+          <source src="/videos/home/bml-bg.mp4" type="video/mp4" />
+        </video>
+        <p class="absolute inset-0 grid place-items-center text-center text-white font-bold leading-snug text-[clamp(0.95rem,3.6vw,2.3rem)] [text-shadow:0_2px_14px_rgba(0,0,0,.6)]">
+          <span>Holy, there is no one like You<br />There is none beside You</span>
+        </p>
+      </div>
+      <div class="relative z-1 -mt-6 mx-auto w-max max-w-full flex items-center gap-3 rounded-full bg-gray-800 ring-1 ring-white/15 shadow-xl px-5 py-3 font-semibold">
+        <svg class="w-6 h-6 text-brand-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3l18 18 M8.5 15.5a5 5 0 017 0 M5 12a10 10 0 015-2.7 M14.5 9.5A10 10 0 0119 12 M2 8.5a15 15 0 014.5-2.8 M11 5a15 15 0 0111 3.5 M12 19h.01"></path>
+        </svg>
+        No internet. Still running.
+      </div>
+    </div>
+  </FeatureHero>
+
+  <section>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="h2 font-red-hat-display mb-10 md:mb-14 text-center">Prepare online, present offline</h2>
+        <ol class="grid gap-8 md:grid-cols-3">
+          {
+            week.map((step) => (
+              <li class="border-t-4 border-brand-500 pt-5">
+                <p class="text-sm font-semibold uppercase tracking-wide text-brand-500 mb-2">{step.when}</p>
+                <h3 class="text-xl font-red-hat-display font-black mb-2">{step.title}</h3>
+                <p class="text-gray-600 dark:text-gray-400">{step.body}</p>
+              </li>
+            ))
+          }
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="h2 font-red-hat-display mb-10 text-center">More the desktop app can do</h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          {
+            extras.map((item) => (
+              <div class="rounded-2xl border border-gray-200 dark:border-gray-800 p-6">
+                <h3 class="text-xl font-red-hat-display font-black mb-2">{item.title}</h3>
+                <p class="text-gray-600 dark:text-gray-400">{item.body}</p>
+              </div>
+            ))
+          }
+        </div>
+        <p class="mt-8 text-center">
+          <a class="text-brand-600 dark:text-brand-400 hover:underline font-medium" href="/how-to/use-studio-for-church">How to set it up for your church &rarr;</a>
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <SignageFaq faqs={faqs} />
+  <CtaSignup title="Be ready for a bad connection" highlight="Start free." demo={false} body="Free on Windows, Mac and Linux, on as many computers as you like." />
+</DefaultLayout>
+
+<script>
+  import "../../scripts/feature-clips";
+</script>

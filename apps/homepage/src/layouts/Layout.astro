@@ -12,6 +12,7 @@ const { title = "The Open Presenter", description = "Present everything with a f
 // One canonical URL per page, without the trailing slash
 const canonicalPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const canonicalUrl = new URL(canonicalPath, Astro.site);
+const shareImage = new URL("/images/share.jpg", Astro.site);
 ---
 
 <!doctype html>
@@ -21,6 +22,15 @@ const canonicalUrl = new URL(canonicalPath, Astro.site);
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="TheOpenPresenter" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={shareImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link
       rel="alternate"

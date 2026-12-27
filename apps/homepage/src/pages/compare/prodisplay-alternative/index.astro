@@ -82,7 +82,7 @@ const comparison = [
   {
     feature: "Bring in existing slides",
     pd: "Export from ProPresenter",
-    top: "PowerPoint import and Google Slides sync",
+    top: "Import from PowerPoint, Google Slides and Canva",
     winner: "tie",
   },
   {
@@ -301,7 +301,7 @@ const lose = "text-gray-600 dark:text-gray-300";
           checked
         />
         <span
-          class="block rounded-full border border-gray-300 dark:border-gray-700 px-4 py-1.5 text-sm text-gray-600 dark:text-gray-300 peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-on-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500"
+          class="block rounded-full border border-gray-300 dark:border-gray-700 px-4 py-1.5 text-sm text-gray-600 dark:text-gray-300 peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-on-brand dark:peer-checked:text-on-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500"
           >Billed yearly</span
         >
       </label>
@@ -314,7 +314,7 @@ const lose = "text-gray-600 dark:text-gray-300";
           class="peer sr-only"
         />
         <span
-          class="block rounded-full border border-gray-300 dark:border-gray-700 px-4 py-1.5 text-sm text-gray-600 dark:text-gray-300 peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-on-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500"
+          class="block rounded-full border border-gray-300 dark:border-gray-700 px-4 py-1.5 text-sm text-gray-600 dark:text-gray-300 peer-checked:border-brand-500 peer-checked:bg-brand-500 peer-checked:text-on-brand dark:peer-checked:text-on-brand peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500"
           >Billed monthly</span
         >
       </label>
@@ -576,7 +576,7 @@ const lose = "text-gray-600 dark:text-gray-300";
     Feature comparison
   </h2>
   <div class="overflow-x-auto mb-6">
-    <table class="w-full text-left border-collapse">
+    <table class="compare-table w-full text-left border-collapse">
       <thead>
         <tr>
           <th

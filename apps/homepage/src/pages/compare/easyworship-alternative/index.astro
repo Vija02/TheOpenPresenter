@@ -65,16 +65,16 @@ const comparison = [
     winner: "top",
   },
   {
-    feature: "Google Slides sync",
+    feature: "Import from Google Slides and Canva",
     ew: "No",
-    top: "Yes, sync directly",
+    top: "Yes, straight from your account",
     winner: "top",
   },
   { feature: "PowerPoint import", ew: "Yes", top: "Yes", winner: "tie" },
   {
     feature: "Bible / scripture display",
     ew: "90+ translations, many are a paid add-on",
-    top: "2,300+ translations included, plus custom upload",
+    top: "1,500+ translations included, plus custom upload",
     winner: "top",
   },
   {
@@ -141,13 +141,13 @@ const comparison = [
   {
     feature: "Stage display / confidence monitor",
     ew: "Yes, foldback with clock and alerts",
-    top: "Beta",
+    top: "Yes, with custom layouts, but no alerts",
     winner: "ew",
   },
   {
     feature: "Lower thirds / overlays / alpha channel",
     ew: "Yes",
-    top: "No",
+    top: "Lyric lower thirds only",
     winner: "ew",
   },
   {
@@ -159,7 +159,7 @@ const comparison = [
   {
     feature: "Livestream integration (OBS / vMix)",
     ew: "Yes, via NDI and alpha channel",
-    top: "No",
+    top: "Lyrics on black, to key over your camera",
     winner: "ew",
   },
   {
@@ -211,7 +211,7 @@ const faqs = [
   },
   {
     q: "Can I move my EasyWorship songs and slides over?",
-    a: "There's no direct EasyWorship file import. You can bring content in via PowerPoint import, Google Slides sync, or a Planning Center service plan, and for loose song lyrics our AI formatting turns pasted text into slides in an instant.",
+    a: "There's no direct EasyWorship file import. You can bring content in via PowerPoint, Google Slides or Canva import, or a Planning Center service plan, and for loose song lyrics our AI formatting turns pasted text into slides in an instant.",
   },
   {
     q: "Can multiple people control it at once?",
@@ -223,7 +223,7 @@ const faqs = [
   },
   {
     q: "What about livestreaming?",
-    a: "This is where EasyWorship is stronger. It sends NDI and alpha channel video straight into OBS or vMix. We don't do NDI yet, so if lyrics have to be keyed over your stream, stay where you are.",
+    a: "This is where EasyWorship is stronger. It sends NDI and alpha channel video straight into OBS or vMix. We don't do NDI. You can open our Overlay output on the computer that runs your stream, which shows the lyrics as a lower third on black, and key them over your camera. If your setup depends on NDI, stay where you are.",
   },
   {
     q: "Does it handle CCLI / SongSelect?",
@@ -231,7 +231,7 @@ const faqs = [
   },
   {
     q: "Do I have to pay extra for Bible translations?",
-    a: "Not with us. EasyWorship includes a set of free Bibles and sells many modern translations as add-ons. TheOpenPresenter includes 2,300+ translations, and you can upload your own.",
+    a: "Not with us. EasyWorship includes a set of free Bibles and sells many modern translations as add-ons. TheOpenPresenter includes 1,500+ translations, and you can upload your own.",
   },
   {
     q: "Can I use it for digital signage too?",
@@ -295,7 +295,7 @@ const lose = "text-gray-600 dark:text-gray-300";
         </li>
         <li class="flex gap-3">
           <span class="text-brand-500 shrink-0">&#10003;</span>
-          Google Slides synced straight onto the screen
+          Google Slides and Canva imported straight in
         </li>
         <li class="flex gap-3">
           <span class="text-brand-500 shrink-0">&#10003;</span>
@@ -328,7 +328,7 @@ const lose = "text-gray-600 dark:text-gray-300";
         </li>
         <li class="flex gap-3">
           <span class="text-gray-400 shrink-0">&bull;</span>
-          A fully offline machine in the booth with a mature stage display
+          A fully offline machine in the booth with alerts to the stage
         </li>
       </ul>
     </div>
@@ -339,7 +339,7 @@ const lose = "text-gray-600 dark:text-gray-300";
     Feature comparison
   </h2>
   <div class="overflow-x-auto mb-6">
-    <table class="w-full text-left border-collapse">
+    <table class="compare-table w-full text-left border-collapse">
       <thead>
         <tr>
           <th
@@ -381,8 +381,7 @@ const lose = "text-gray-600 dark:text-gray-300";
     We've highlighted the wins on each side deliberately. EasyWorship is clearly
     ahead on livestream output (NDI and alpha channel), <strong
       class="font-semibold">CCLI SongSelect</strong
-    > with automatic reporting, its bundled media library, and a mature stage
-    display. TheOpenPresenter is ahead on price, real-time collaboration,
+    > with automatic reporting, and its bundled media library. TheOpenPresenter is ahead on price, real-time collaboration,
     web and phone control from anywhere, Google Slides, included Bible translations,
     screen share, digital signage, and openness. Which column matters more depends
     entirely on your church. The exception worth noting: Planning Center. Churches
@@ -402,10 +401,10 @@ const lose = "text-gray-600 dark:text-gray-300";
       <span class="text-gray-400 shrink-0">&bull;</span>
       <span>
         <strong class="font-semibold text-gray-900 dark:text-gray-100"
-          >You livestream with lyrics on the stream.</strong
+          >Your livestream runs on NDI.</strong
         > EasyWorship sends NDI and alpha channel video into OBS, vMix, or a mixer,
-        so lyrics key over your camera feed. We don't do NDI, so that workflow isn't
-        possible with us yet.
+        so lyrics key over your camera feed. We can show lyrics as a lower third on
+        black for you to key, but we don't do NDI.
       </span>
     </li>
     <li class="flex gap-3">
@@ -440,9 +439,10 @@ const lose = "text-gray-600 dark:text-gray-300";
       <span class="text-gray-400 shrink-0">&bull;</span>
       <span>
         <strong class="font-semibold text-gray-900 dark:text-gray-100"
-          >You depend on a polished stage display.</strong
-        > Foldback in EasyWorship has years behind it, with next-item previews, a clock,
-        and alerts to the stage. Ours is still in beta.
+          >You send alerts to the stage.</strong
+        > EasyWorship's foldback has next-item previews, a clock, and alerts to the
+        stage. We have a confidence monitor with ready-made and custom layouts, but no
+        stage alerts.
       </span>
     </li>
   </ul>
@@ -503,12 +503,12 @@ const lose = "text-gray-600 dark:text-gray-300";
 
     <div>
       <h3 class="text-xl font-red-hat-display font-black mb-2">
-        Google Slides, synced
+        Google Slides, imported
       </h3>
       <p class="text-gray-600 dark:text-gray-300">
         Build announcements and sermon slides in Google Slides, where your team
-        already works, and sync them straight onto the screen. With EasyWorship
-        you'd export to PowerPoint and re-import every time something changes.
+        already works, and import them straight in. With EasyWorship you'd
+        export to PowerPoint first.
       </p>
     </div>
 
@@ -531,7 +531,7 @@ const lose = "text-gray-600 dark:text-gray-300";
       </h3>
       <p class="text-gray-600 dark:text-gray-300">
         EasyWorship gives you a handful of free translations and charges for
-        many of the modern ones. We include 2,300+ translations, and you can
+        many of the modern ones. We include 1,500+ translations, and you can
         upload your own if yours isn't there.
       </p>
     </div>
@@ -583,7 +583,7 @@ const lose = "text-gray-600 dark:text-gray-300";
     </li>
     <li>
       <strong class="font-semibold">Bring your existing slides.</strong>
-      Import PowerPoint files, or sync from Google Slides. For songs, paste the lyrics
+      Import from PowerPoint, Google Slides or Canva. For songs, paste the lyrics
       in and let the AI formatting split them into slides.
     </li>
     <li>

@@ -1,0 +1,76 @@
+---
+// Only what ProPresenter doesn't do as well, checked against Renewed Vision's
+// own pages 2026-12-26. The rest is in /compare/propresenter-alternative.
+const reasons = [
+  {
+    title: "No more exporting slides",
+    body: "Pick a deck straight from Google Slides or Canva. No saving it as a PowerPoint first.",
+    href: "/features/google-slides-canva",
+    icon: "M4 4h16v11H4z M12 21v-9 M8.5 15.5L12 12l3.5 3.5",
+  },
+  {
+    title: "Simpler to use",
+    body: "Designed to be clean and purposeful, so what you need on Sunday is right in front of you.",
+    href: "/features/lyrics",
+    icon: "M9 11V5.5a1.5 1.5 0 013 0V11l5.5 1.2a2 2 0 011.5 2.3L18 20H10l-4.5-5.5a1.4 1.4 0 012-2L9 14z",
+  },
+  {
+    title: "Online from day one",
+    body: "Your team works on the same service, live, in the browser. It's how we were built, not something added later.",
+    href: "/features/collaboration",
+    icon: "M7 18a4.5 4.5 0 01-.5-8.97A6 6 0 0118 10.5a3.8 3.8 0 01-.5 7.5z",
+  },
+  {
+    title: "Preachers run their own slides",
+    body: "Notes, a timer and drawing on the live slide, from any tablet or laptop.",
+    href: "/features/slides#speaker",
+    icon: "M4 20l1-4L16.5 4.5a2.1 2.1 0 013 3L8 19z M14 7l3 3",
+  },
+  {
+    title: "Watch the service back",
+    body: "Record it, then replay every song and slide just as it happened.",
+    href: "/features/recording",
+    icon: "M12 3a9 9 0 100 18 9 9 0 000-18z M10 8.5v7l5.5-3.5z",
+  },
+  {
+    title: "Free and open source",
+    body: "ProPresenter is $289 a year for one computer. We're free on as many as you like.",
+    href: "/pricing",
+    icon: "M3 12V4h8l10 10-8 8z M7.5 8.5h.01",
+  },
+];
+---
+
+<section>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800">
+      <div class="max-w-3xl mx-auto text-center pb-10 md:pb-12">
+        <h2 class="h3 font-red-hat-display mb-3">Why switch from ProPresenter?</h2>
+        <p class="max-w-xl mx-auto text-lg text-gray-600 dark:text-gray-400 text-pretty">
+          ProPresenter is powerful but hard to learn. So we built something
+          modern from the ground up, and made it very easy to use.
+        </p>
+      </div>
+
+      <ul class="grid grid-cols-1 gap-x-10 gap-y-8 md:grid-cols-2 lg:grid-cols-3 md:gap-y-10" data-aos="fade-up">
+        {
+          reasons.map((reason) => (
+            <li>
+              <a href={reason.href} class="group block">
+                <svg class="w-8 h-8 text-brand-500 mb-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d={reason.icon} />
+                </svg>
+                <h3 class="text-lg font-red-hat-display font-black mb-1 group-hover:text-brand-400">{reason.title}</h3>
+                <p class="text-gray-600 dark:text-gray-400 text-pretty">{reason.body}</p>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+
+      <p class="mt-10 md:mt-12 text-center">
+        <a href="/compare/propresenter-alternative" class="text-brand-600 dark:text-brand-400 hover:underline font-medium">See the full comparison with ProPresenter &rarr;</a>
+      </p>
+    </div>
+  </div>
+</section>

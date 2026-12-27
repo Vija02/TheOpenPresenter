@@ -1,0 +1,31 @@
+---
+const steps = [
+  { title: "Sign up free", body: "No card, and nothing to install." },
+  { title: "Add this week's songs", body: "And your slides, from PowerPoint, Google Slides or Canva." },
+  { title: "Try it midweek", body: "Run a rehearsal or small group from your phone." },
+  { title: "Use it on Sunday", body: "Keep ProPresenter ready as a backup until you trust it." },
+];
+---
+
+<section>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800">
+      <h2 class="h3 font-red-hat-display mb-10 md:mb-12 text-center">Switch without risking a Sunday</h2>
+      <ol class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4" data-aos="fade-up">
+        {
+          steps.map((step, i) => (
+            <li>
+              <span class="block text-2xl font-red-hat-display font-black text-brand-500 mb-2" aria-hidden="true">{i + 1}</span>
+              <h3 class="text-lg font-red-hat-display font-black mb-1">{step.title}</h3>
+              <p class="text-gray-600 dark:text-gray-400">{step.body}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="mt-10 md:mt-12 text-center text-gray-600 dark:text-gray-400 text-pretty">
+        Rely on SDI, NDI, MIDI or CCLI SongSelect? Stay with ProPresenter for now.
+        <a href="/compare/propresenter-alternative" class="text-brand-600 dark:text-brand-400 hover:underline font-medium whitespace-nowrap">Compare every feature &rarr;</a>
+      </p>
+    </div>
+  </div>
+</section>

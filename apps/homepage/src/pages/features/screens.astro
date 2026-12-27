@@ -1,0 +1,113 @@
+---
+import { Image } from "astro:assets";
+import DefaultLayout from "../../layouts/DefaultLayout.astro";
+import PageIllustration from "../../components/PageIllustration.astro";
+import ScreenTrio from "../../components/ScreenTrio.astro";
+import CtaSignup from "../../components/CtaSignup.astro";
+import FeatureFrame from "../../components/feature/FeatureFrame.astro";
+import FeatureHero from "../../components/feature/FeatureHero.astro";
+import FeatureList from "../../components/feature/FeatureList.astro";
+import FeatureRow from "../../components/feature/FeatureRow.astro";
+import SignageFaq from "../../components/signage/SignageFaq.astro";
+import looks from "../../assets/images/features/screens/looks.webp";
+import outputs from "../../assets/images/features/screens/outputs.webp";
+
+const link = "text-brand-600 dark:text-brand-400 hover:underline font-medium";
+
+const faqs = [
+  {
+    q: "Do the screens need to be plugged into one computer?",
+    a: "No. Each screen can be its own device, such as a TV stick, an old laptop or a tablet. They only need to be online, or on the same network as the desktop app.",
+  },
+  {
+    q: "How many screens can I have?",
+    a: "Open as many as you like in a browser. Virtual screens, which stay connected and can start by themselves, are limited to three on the free plan and unlimited on Cloud.",
+  },
+  {
+    q: "How do I get lyrics on my livestream?",
+    a: "Add an Overlay output and open it on the computer that runs your stream. It shows the lyrics as a lower third on black, so you can key them over your camera.",
+  },
+  {
+    q: "Do you support NDI or SDI?",
+    a: "Not yet. If your production depends on them, ProPresenter is the better choice for now.",
+  },
+];
+---
+
+<DefaultLayout
+  title="Confidence Monitors and Multiple Screens for Church | TheOpenPresenter"
+  description="Show lyrics to the room, the next lines to the band and a lower third on your livestream, all from one tap. Use TVs, tablets and old laptops as screens."
+  demoWidget={false}
+>
+  <div class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1" aria-hidden="true">
+    <PageIllustration />
+  </div>
+
+  <FeatureHero
+    title="Press once."
+    highlight="Every screen keeps up."
+    body="The room, the stage and the livestream each need something different. Set them up once and they all follow the same tap."
+    secondary={{ label: "See how it works", href: "#outputs" }}
+  >
+    <div class="max-w-4xl mx-auto"><ScreenTrio /></div>
+  </FeatureHero>
+
+  <FeatureRow id="outputs" eyebrow="Outputs" title="Choose what each screen is for">
+    <p>Add an output for each kind of screen you have:</p>
+    <FeatureList
+      items={[
+        "Confidence monitor, with what's live and what's next",
+        "Overlay, for lyrics on your livestream",
+        "Mirror, for a second screen in the room",
+        "Custom layout, with a timer, notes or your own text",
+      ]}
+    />
+    <Fragment slot="media">
+      <FeatureFrame frame="card" class="max-w-xl mx-auto">
+        <Image src={outputs} widths={[600, 1200]} sizes="(min-width: 768px) 576px, 100vw" alt="Adding an output, with a choice of confidence monitor, mirror, overlay or custom layout" class="w-full h-auto" />
+      </FeatureFrame>
+    </Fragment>
+  </FeatureRow>
+
+  <FeatureRow eyebrow="Looks" title="Style it once for every service" flip>
+    <p>
+      A look decides how lyrics, Bible verses and slides appear on a screen.
+      Pick a ready-made one or design your own, and it's there in every
+      project.
+    </p>
+    <Fragment slot="media">
+      <FeatureFrame frame="card">
+        <Image src={looks} widths={[700, 1400]} sizes="(min-width: 768px) 640px, 100vw" alt="The Looks screen, with previews for the main view, confidence monitors and overlays" class="w-full h-auto" />
+      </FeatureFrame>
+    </Fragment>
+  </FeatureRow>
+
+  <section>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800">
+        <div class="max-w-3xl mx-auto text-center pb-10">
+          <h2 class="h2 font-red-hat-display mb-4">Almost anything can be a screen</h2>
+          <p class="text-xl text-gray-600 dark:text-gray-400">No long cable runs from the back of the room.</p>
+        </div>
+        <div class="grid gap-4 md:grid-cols-3">
+          {
+            [
+              { title: "A TV", body: "Add our app on Fire TV, Android TV or Google TV. No laptop needed at the screen." },
+              { title: "A projector or HDMI display", body: "Plug it into any computer. The desktop app can open it by itself when the computer starts." },
+              { title: "A tablet or old laptop", body: "Open a link in the browser. Good for a music stand or a side room." },
+            ].map((item) => (
+              <div class="rounded-2xl border border-gray-200 dark:border-gray-800 p-6">
+                <h3 class="text-xl font-red-hat-display font-black mb-2">{item.title}</h3>
+                <p class="text-gray-600 dark:text-gray-400">{item.body}</p>
+              </div>
+            ))
+          }
+        </div>
+        <p class="mt-8 text-center"><a class={link} href="/how-to/present-on-tv">How to present on a TV &rarr;</a></p>
+      </div>
+    </div>
+  </section>
+
+  <SignageFaq faqs={faqs} />
+  <CtaSignup title="Set up your screens" highlight="Start free." demo={false} body="Main screen and confidence monitor are there from the start. No card needed." />
+</DefaultLayout>

@@ -1,0 +1,37 @@
+---
+// The room's screen, the confidence monitor and the phone running them. Sizes
+// follow its own width (cqw), so it fits a whole row or half of one.
+import { Image } from "astro:assets";
+import PhoneScreen from "../PhoneScreen.astro";
+import phone from "../../assets/images/home/phone.webp";
+---
+
+<div
+  class="@container relative pb-[7%] px-[7%] sm:px-[9%]"
+  role="img"
+  aria-label="The Heart of Worship on a church's main screen, with the next lines on a confidence monitor, both controlled from a phone"
+>
+  <div class="relative aspect-video rounded-xl overflow-hidden bg-black ring-1 ring-white/15 border-[6px] sm:border-[10px] border-[#0b0b0c] shadow-2xl">
+    <video data-feature-clip class="absolute inset-0 w-full h-full object-cover" poster="/videos/home/how-bg.jpg" muted loop playsinline preload="none" aria-hidden="true">
+      <source src="/videos/home/how-bg.mp4" type="video/mp4" />
+    </video>
+    <p class="absolute inset-0 flex items-center justify-center text-center text-white font-bold leading-snug text-[4.5cqw] [text-shadow:0_2px_14px_rgba(0,0,0,.6)]">
+      When the music fades<br />All is stripped away<br />And I simply come
+    </p>
+  </div>
+  <div class="absolute left-0 bottom-0 w-[21%] max-w-[215px] aspect-video rounded-lg bg-black ring-1 ring-white/20 border-2 sm:border-4 border-[#0b0b0c] shadow-2xl flex flex-col justify-center gap-[6%] text-center font-bold leading-tight text-[1.15cqw]">
+    <p class="text-white">When the music fades<br />All is stripped away<br />And I simply come</p>
+    <p class="text-[#FACC15]">Longing just to bring<br />something that's of worth</p>
+  </div>
+  <div class="absolute right-0 bottom-0 w-[21%] max-w-[215px] rounded-[3.8cqw] bg-[#0b0b0c] p-[1%] ring-1 ring-white/25 shadow-2xl">
+    <div class="rounded-[3cqw] overflow-hidden bg-white">
+      <PhoneScreen>
+        <Image src={phone} widths={[260, 520]} sizes="(min-width: 1024px) 240px, 18vw" alt="" class="block w-full h-auto" loading="eager" />
+      </PhoneScreen>
+    </div>
+  </div>
+</div>
+
+<script>
+  import "../../scripts/feature-clips";
+</script>

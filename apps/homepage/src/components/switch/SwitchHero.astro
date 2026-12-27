@@ -1,0 +1,38 @@
+---
+import HomeMinistries from "../home/HomeMinistries.astro";
+import HeroScreens from "./HeroScreens.astro";
+---
+
+<section>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <div class="pt-32 pb-12 md:pt-36 md:pb-16">
+      <div class="max-w-6xl mx-auto text-center">
+        <a href="/about" class="inline-block mb-5 text-sm font-semibold text-brand-400 hover:underline" data-aos="fade-down">
+          <span aria-hidden="true">🎉</span> Celebrating 3 years &rarr;
+        </a>
+        <h1 class="h1 max-sm:text-[2.1rem] font-red-hat-display font-black leading-[1.12] mb-6 text-balance" data-aos="fade-down">
+          Free ProPresenter alternative
+          <span class="lg:block lg:w-fit lg:mx-auto bg-clip-text text-transparent bg-gradient-to-r from-brand-400 to-accent-500">that's easy to use</span>
+        </h1>
+        <p class="max-w-3xl mx-auto text-lg md:text-xl text-gray-600 dark:text-gray-400 mb-8 text-pretty" data-aos="fade-down" data-aos-delay="75">
+          Made for church volunteers, with hardly any training needed. Run
+          lyrics, slides, Bible and video from the phones and laptops you
+          already have.
+        </p>
+        <div class="flex flex-col sm:flex-row gap-3 justify-center mb-5" data-aos="fade-down" data-aos-delay="150">
+          <a class="btn text-on-brand bg-brand-500 hover:bg-brand-400" href="/register">Try it free</a>
+          <a class="btn text-brand-500 bg-white hover:bg-gray-50 border border-brand-500 dark:bg-transparent dark:hover:bg-gray-800" href="/#demo" data-init-demo-jump>
+            See the live demo
+          </a>
+        </div>
+        <p class="text-sm text-gray-500 dark:text-gray-400" data-aos="fade-down" data-aos-delay="200">
+          No card needed. Works on Windows, Mac, Linux and Chromebook.
+        </p>
+      </div>
+
+      <div class="mt-8 md:mt-10" data-aos="fade-up" data-aos-delay="200"><HomeMinistries /></div>
+
+      <div class="max-w-5xl mx-auto mt-8 md:mt-10"><HeroScreens /></div>
+    </div>
+  </div>
+</section>

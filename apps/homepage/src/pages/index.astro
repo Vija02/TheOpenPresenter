@@ -1,33 +1,88 @@
 ---
 import DefaultLayout from "../layouts/DefaultLayout.astro";
 import PageIllustration from "../components/PageIllustration.astro";
-import HomeHero from "../components/home/HomeHero.astro";
-import HomeTeam from "../components/home/HomeTeam.astro";
-import HomeIntegrations from "../components/home/HomeIntegrations.astro";
-import HomeWhy from "../components/home/HomeWhy.astro";
-import TestimonialsBlocks from "../components/TestimonialsBlocks.astro";
-import HomeSwitching from "../components/home/HomeSwitching.astro";
-import HomeWhoItsFor from "../components/home/HomeWhoItsFor.astro";
-import HomeCta from "../components/home/HomeCta.astro";
+import ScreenTrio from "../components/ScreenTrio.astro";
+import CtaSignup from "../components/CtaSignup.astro";
+import FeatureList from "../components/feature/FeatureList.astro";
+import FeatureRow from "../components/feature/FeatureRow.astro";
+import SignageFaq from "../components/signage/SignageFaq.astro";
+import SongLibrary from "../components/switch/SongLibrary.astro";
+import SwitchDemo from "../components/switch/SwitchDemo.astro";
+import SwitchFounder from "../components/switch/SwitchFounder.astro";
+import SwitchHero from "../components/switch/SwitchHero.astro";
+import SwitchSteps from "../components/switch/SwitchSteps.astro";
+import SwitchStory from "../components/switch/SwitchStory.astro";
+import SwitchWhy from "../components/switch/SwitchWhy.astro";
+
+const link = "text-brand-600 dark:text-brand-400 hover:underline font-medium";
+
+const faqs = [
+  {
+    q: "Is it really free?",
+    a: "Yes. The free plan has unlimited users and no time limit. The Cloud plan adds storage and AI, and churches with under 50 people get it free. It's also open source, so you can host it yourself.",
+  },
+  {
+    q: "Can it fully replace ProPresenter?",
+    a: "For most small and mid-sized churches, yes. If you rely on SDI or NDI video, MIDI and macros, or CCLI SongSelect, ProPresenter is still the better choice.",
+  },
+  {
+    q: "Do I need a new computer?",
+    a: "No. It runs in the browser on what you already have, including Linux and Chromebooks. You can even present from a Fire TV Stick or Google TV with no computer at the screen.",
+  },
+  {
+    q: "Who do we ask if we get stuck?",
+    a: "Email hello@theopenpresenter.com. It comes straight to the people who build it, not a call centre.",
+  },
+  {
+    q: "What if it isn't for us?",
+    a: "Then you've lost nothing. There's no card, no contract and nothing to cancel on the free plan.",
+  },
+];
 ---
 
 <DefaultLayout
-  title="TheOpenPresenter | Free Church Presentation Software for Your Whole Team"
-  description="Open-source presentation software for churches. Plan the service together from home, then run it from any phone or laptop on Sunday. Free to start, no licence fee."
+  title="Free ProPresenter Alternative for Churches | TheOpenPresenter"
+  description="An open-source ProPresenter alternative any volunteer can run. Lyrics, slides, Bible and video from any phone or laptop, with no cost per seat. Start free."
 >
-  <!-- Page illustration -->
-  <div
-    class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1"
-    aria-hidden="true"
-  >
+  <div class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1" aria-hidden="true">
     <PageIllustration />
   </div>
-  <HomeHero />
-  <HomeTeam />
-  <HomeIntegrations />
-  <HomeWhy />
-  <TestimonialsBlocks />
-  <HomeSwitching />
-  <HomeWhoItsFor />
-  <HomeCta />
+  <SwitchHero />
+  <SwitchWhy />
+
+  <SwitchDemo />
+
+  <FeatureRow id="songs" title="Bring your songs with you">
+    <p>
+      Search a library of thousands of worship songs and import the lyrics in
+      one click.
+    </p>
+    <p>
+      Already use Planning Center or ChurchSuite? Import your whole setlist,
+      with chords and metadata included.
+    </p>
+    <p><a class={link} href="/features/lyrics">More about lyrics &rarr;</a></p>
+    <Fragment slot="media"><SongLibrary /></Fragment>
+  </FeatureRow>
+
+  <SwitchStory />
+
+  <FeatureRow title="Ready for this Sunday" flip>
+    <FeatureList
+      items={[
+        "Works with the TVs, projectors and laptops you already have",
+        "The band sees the next lines on their own screen",
+        "Your livestream gets the lyrics as a lower third",
+        "The desktop app keeps going if the internet drops",
+      ]}
+    />
+    <p><a class={link} href="/features/screens">Multiple screens</a> &middot; <a class={link} href="/features/offline">Working offline</a></p>
+    <Fragment slot="media"><ScreenTrio /></Fragment>
+  </FeatureRow>
+
+  <SwitchSteps />
+  <SwitchFounder />
+
+  <SignageFaq faqs={faqs} />
+  <CtaSignup title="Give it a go this week." body="No card, no licence fee, and no limit on how many people can help run it." />
 </DefaultLayout>

@@ -1,0 +1,50 @@
+---
+// Searching the song library, and the services a setlist can come from.
+import planningCenter from "../../assets/logos/planningcenter.svg?raw";
+import churchSuite from "../../assets/logos/churchsuite.svg?raw";
+
+const sources = [
+  { name: "Planning Center", logo: planningCenter },
+  { name: "ChurchSuite", logo: churchSuite },
+];
+const slides = [
+  ["When the music fades", "All is stripped away", "And I simply come"],
+  ["Longing just to bring", "Something that's of worth", "That will bless Your heart"],
+];
+---
+
+<div class="max-w-sm mx-auto">
+  <div class="rounded-xl bg-white text-gray-900 shadow-lg p-4" role="img" aria-label="Searching the song library for Heart of Worship, and the song split into slides">
+    <div class="flex items-center gap-2 rounded-lg border border-gray-300 px-3 py-2 text-sm">
+      <svg class="w-4 h-4 shrink-0 text-gray-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 4a7 7 0 100 14 7 7 0 000-14z M16 16l4.5 4.5" /></svg>
+      heart of worship
+    </div>
+    <div class="flex items-center justify-between gap-4 my-3">
+      <div>
+        <div class="font-semibold">The Heart of Worship</div>
+        <div class="text-sm text-gray-500">Matt Redman</div>
+      </div>
+      <span class="rounded-md bg-gray-900 text-white text-xs font-semibold px-3 py-1.5">Import</span>
+    </div>
+    <div class="grid grid-cols-2 gap-2">
+      {
+        slides.map((lines) => (
+          <div class="aspect-video rounded bg-black text-white grid place-items-center text-center font-bold leading-snug text-[0.6rem]">
+            <p>{lines.map((l) => <span class="block">{l}</span>)}</p>
+          </div>
+        ))
+      }
+    </div>
+  </div>
+  <p class="my-3 text-center text-sm text-gray-600 dark:text-gray-400">or import your whole setlist from</p>
+  <ul class="grid grid-cols-2 gap-3">
+    {
+      sources.map((source) => (
+        <li class="flex items-center justify-center gap-2 rounded-xl bg-white text-gray-900 shadow-lg px-2 py-3 text-sm sm:text-base font-bold whitespace-nowrap">
+          <span class="w-7 h-7 shrink-0 [&_svg]:w-full [&_svg]:h-full" aria-hidden="true" set:html={source.logo} />
+          {source.name}
+        </li>
+      ))
+    }
+  </ul>
+</div>

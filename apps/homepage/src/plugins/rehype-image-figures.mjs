@@ -35,6 +35,10 @@ export default function rehypeImageFigures() {
         continue;
       }
 
+      image.properties.widths = [480, 800, 1200, 1440];
+      image.properties.sizes = "(min-width: 768px) 720px, 100vw";
+      image.properties.quality = 75;
+
       const figure = {
         type: "element",
         tagName: "figure",

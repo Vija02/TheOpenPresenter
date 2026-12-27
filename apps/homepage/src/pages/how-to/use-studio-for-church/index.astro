@@ -46,7 +46,7 @@ const steps = [
   </ArticleHeader>
 
   <Callout>
-    Studio is available for Windows today, with macOS on the way. You'll want
+    Studio runs on Windows, macOS and Linux. You'll want
     the laptop or PC that sits at the front of your church, and a TV or
     projector to connect to. Because everything runs on your own machine, you
     don't need an internet connection to present. It's still good to be online
@@ -76,13 +76,11 @@ const steps = [
       <li>
         Under <strong class="font-semibold">TheOpenPresenter Studio</strong>,
         download the Windows installer (the{" "}
-        <strong class="font-semibold">.exe</strong>). There's also an{" "}
-        <strong class="font-semibold">.msi</strong> if your church manages
-        installs centrally.
+        <strong class="font-semibold">.exe</strong>).
       </li>
       <li>
-        On a Mac? Studio for macOS is coming soon, so check back on the
-        downloads page.
+        On a Mac or Linux? The same page has the macOS app (Apple Silicon) and
+        a Linux AppImage.
       </li>
     </ol>
 
@@ -93,6 +91,8 @@ const steps = [
   </Step>
 
   <Step id="install" number={2} title="Install and open it">
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-4">On Windows:</p>
+
     <ol
       class="list-decimal list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
     >
@@ -111,11 +111,6 @@ const steps = [
         <strong class="font-semibold">TheOpenPresenter Studio</strong> from
         your Start menu or desktop.
       </li>
-      <li>
-        The first time you open it, give it a moment to start up. Studio
-        runs its own private copy of TheOpenPresenter behind the scenes, so
-        the very first launch takes a little longer.
-      </li>
     </ol>
 
     <FigureGrid cols={3}>
@@ -132,6 +127,30 @@ const steps = [
         alt="The installer's Installation Complete screen with a green progress bar"
       />
     </FigureGrid>
+
+    <p class="text-lg text-gray-600 dark:text-gray-300 mt-6 mb-4">
+      On a Mac or Linux:
+    </p>
+
+    <ul
+      class="list-disc list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
+    >
+      <li>
+        <strong class="font-semibold">Mac:</strong> open the{" "}
+        <strong class="font-semibold">.dmg</strong>, drag Studio into
+        Applications, then open it from there.
+      </li>
+      <li>
+        <strong class="font-semibold">Linux:</strong> in the AppImage's file
+        properties, allow it to run as a program, then double-click it.
+      </li>
+    </ul>
+
+    <p class="text-gray-600 dark:text-gray-300 mb-6">
+      The first time you open it, give it a moment to start up. Studio runs
+      its own private copy of TheOpenPresenter behind the scenes, so the very
+      first launch takes a little longer.
+    </p>
 
     <Tip label="That's it">
       No account, no sign up, and no internet needed to get going. Everything
@@ -323,7 +342,7 @@ const steps = [
     title="Ready to try Studio?"
     buttons={[
       { label: "Download Studio", href: "/download#studio", variant: "primary" },
-      { label: "Learn more", href: "/church", variant: "secondary" },
+      { label: "More for churches", href: "/church", variant: "secondary" },
     ]}
   >
     Download it free, install it on the laptop at the front, and you're

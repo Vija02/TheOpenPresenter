@@ -63,6 +63,9 @@ const { data } = post;
       <Image
         src={data.cover}
         alt={data.coverAlt ?? ""}
+        widths={[480, 800, 1200, 1440]}
+        sizes="(min-width: 768px) 720px, 100vw"
+        loading="eager"
         class="rounded-lg border border-gray-200 dark:border-gray-800 shadow-sm w-full h-auto block mb-12"
       />
     ) : null

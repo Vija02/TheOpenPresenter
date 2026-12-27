@@ -1,0 +1,107 @@
+---
+import { Image } from "astro:assets";
+import DefaultLayout from "../../layouts/DefaultLayout.astro";
+import PageIllustration from "../../components/PageIllustration.astro";
+import CtaSignup from "../../components/CtaSignup.astro";
+import FeatureFrame from "../../components/feature/FeatureFrame.astro";
+import FeatureHero from "../../components/feature/FeatureHero.astro";
+import FeatureList from "../../components/feature/FeatureList.astro";
+import FeatureRow from "../../components/feature/FeatureRow.astro";
+import SignageFaq from "../../components/signage/SignageFaq.astro";
+import phone from "../../assets/images/features/bible/phone.webp";
+import remote from "../../assets/images/features/bible/remote.webp";
+import style from "../../assets/images/features/bible/style.webp";
+import translations from "../../assets/images/features/bible/translations.webp";
+
+const faqs = [
+  {
+    q: "Can I use the NIV, ESV or NLT?",
+    a: "Yes, if you have the translation as an XML file. They're copyrighted, so we can't include them, but you can upload your own copy and it's saved for your whole church. The King James Version and over 1,500 others are ready to use.",
+  },
+  {
+    q: "Which languages are there?",
+    a: "The ready-to-use translations cover over 1,100 languages. Right-to-left languages such as Arabic and Hebrew display correctly too.",
+  },
+  {
+    q: "Can I add a verse in the middle of the sermon?",
+    a: "Yes. Type the reference and add it. What's on the screen stays there until you tap the new verse.",
+  },
+  {
+    q: "Can the preacher see the next verse?",
+    a: "Yes. A confidence monitor shows the verse on screen now, with the next one underneath.",
+  },
+];
+---
+
+<DefaultLayout
+  title="Bible Verses on Screen for Church | TheOpenPresenter"
+  description="Type a reference and put the passage on screen, verse by verse. Over 1,500 Bible translations ready to use, or upload your own. Free and open source."
+  demoWidget={false}
+>
+  <div class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1" aria-hidden="true">
+    <PageIllustration />
+  </div>
+
+  <FeatureHero
+    title="Type the reference."
+    highlight="It's ready to show."
+    body="Put any Bible passage on the screen in seconds, even one the preacher only just mentioned."
+    secondary={{ label: "See translations", href: "#translations" }}
+  >
+    <FeatureFrame class="max-w-5xl mx-auto">
+      <Image
+        src={remote}
+        widths={[800, 1600, 2400]}
+        sizes="(min-width: 1024px) 1024px, 100vw"
+        alt="Psalm 23:1-4 and Romans 8:38-39 as slides, with verse 4 of the psalm on the screen"
+        class="w-full h-auto"
+        loading="eager"
+      />
+    </FeatureFrame>
+  </FeatureHero>
+
+  <FeatureRow eyebrow="During the sermon" title="Keep up when the preacher goes off script">
+    <p>
+      Type “Rom 8:38” on your phone and the passage comes in, already split
+      into slides. Tap a verse to show it.
+    </p>
+    <FeatureList items={["Book names fill in as you type", "Or browse by book, chapter and verse", "Join short verses together on one slide"]} />
+    <Fragment slot="media">
+      <FeatureFrame frame="phone" class="max-w-[280px] mx-auto">
+        <Image src={phone} widths={[280, 560]} sizes="280px" alt="Psalm 23 on a phone, one verse per slide" class="w-full h-auto" />
+      </FeatureFrame>
+    </Fragment>
+  </FeatureRow>
+
+  <FeatureRow id="translations" eyebrow="Translations" title="In the language your church reads" flip>
+    <p>
+      Over 1,500 translations in more than 1,100 languages are ready to use.
+      Pick the ones your church needs and set a main one.
+    </p>
+    <p>
+      Need the NIV or ESV? Upload the XML file once and it's there for your
+      whole church.
+    </p>
+    <Fragment slot="media">
+      <FeatureFrame frame="card">
+        <Image src={translations} widths={[600, 1200, 1600]} sizes="(min-width: 768px) 640px, 100vw" alt="Bible settings with a language filter and a list of translations, some ready to use and some needing an upload" class="w-full h-auto" />
+      </FeatureFrame>
+    </Fragment>
+  </FeatureRow>
+
+  <FeatureRow eyebrow="Style" title="Set your style once">
+    <p>
+      Start from a template, then change the fonts, colours and background, or
+      add your logo. Every passage uses it, every week.
+    </p>
+    <FeatureList items={["Upload your church's own fonts", "Put the reference above or below", "Show or hide verse numbers"]} />
+    <Fragment slot="media">
+      <FeatureFrame frame="card">
+        <Image src={style} widths={[600, 1200, 1600]} sizes="(min-width: 768px) 640px, 100vw" alt="Designing the Bible slide, with templates on the left and John 3:16 on the canvas" class="w-full h-auto" />
+      </FeatureFrame>
+    </Fragment>
+  </FeatureRow>
+
+  <SignageFaq faqs={faqs} />
+  <CtaSignup title="Have Sunday's passage ready" highlight="Start free." demo={false} body="Add your first passage in under a minute. No card needed." />
+</DefaultLayout>

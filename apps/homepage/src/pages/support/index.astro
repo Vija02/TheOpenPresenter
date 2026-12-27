@@ -3,7 +3,10 @@ import DefaultLayout from "../../layouts/DefaultLayout.astro";
 import PageIllustration from "../../components/PageIllustration.astro";
 ---
 
-<DefaultLayout title="Support | TheOpenPresenter">
+<DefaultLayout
+  title="Support | TheOpenPresenter"
+  description="Need help with TheOpenPresenter? Email us and the people who build it will get back to you, or follow one of our step-by-step guides."
+>
   <!-- Page illustration -->
   <div
     class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1"
@@ -27,10 +30,15 @@ import PageIllustration from "../../components/PageIllustration.astro";
             Email us at{" "}
             <a
               href="mailto:support@theopenpresenter.com"
-              class="text-blue-400"
+              class="text-brand-400 hover:underline"
             >
               support@theopenpresenter.com
             </a>
+          </p>
+          <p class="mt-4 text-gray-600 dark:text-gray-400">
+            Or try our <a href="/how-to" class="text-brand-400 hover:underline"
+              >how-to guides</a
+            >.
           </p>
         </div>
       </div>

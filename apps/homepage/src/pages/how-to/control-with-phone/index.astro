@@ -1,4 +1,6 @@
 ---
+import { Image } from "astro:assets";
+import FeatureFrame from "../../../components/feature/FeatureFrame.astro";
 import ArticleLayout from "../../../components/content/ArticleLayout.astro";
 import ArticleHeader from "../../../components/content/ArticleHeader.astro";
 import Callout from "../../../components/content/Callout.astro";
@@ -10,7 +12,7 @@ import Tip from "../../../components/content/Tip.astro";
 import WrapUpCta from "../../../components/content/WrapUpCta.astro";
 import shareIconImg from "../../../assets/images/how-to/control-with-phone/share-icon.png";
 import shareQrCodeImg from "../../../assets/images/how-to/control-with-phone/share-qr-code.png";
-import phoneViewImg from "../../../assets/images/how-to/control-with-phone/phone-view.png";
+import phoneViewImg from "../../../assets/images/home/phone.webp";
 
 const steps = [
   { id: "open-project", label: "Open your project" },
@@ -151,12 +153,15 @@ const steps = [
       change slides from wherever you are.
     </p>
 
-    <Figure
-      src={phoneViewImg}
-      alt="The Lyrics Presenter open on a phone, showing song sections stacked in a narrow mobile layout with the current slide highlighted"
-      size="xs"
-      class="mb-6"
-    />
+    <FeatureFrame frame="phone" class="max-w-[280px] mx-auto mb-6">
+      <Image
+        src={phoneViewImg}
+        widths={[280, 560]}
+        sizes="280px"
+        alt="Lyrics open on a phone, with the slides of The Heart of Worship in a list and the live one outlined in red"
+        class="w-full h-auto"
+      />
+    </FeatureFrame>
 
     <Tip>
       Share the QR code with more than one person so your team can take
@@ -172,7 +177,7 @@ const steps = [
         href: "/how-to/use-online-for-church",
         variant: "primary",
       },
-      { label: "Learn more", href: "/church", variant: "secondary" },
+      { label: "More for churches", href: "/church", variant: "secondary" },
     ]}
   >
     Scan the QR code or open the project on your phone, and control the

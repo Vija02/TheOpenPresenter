@@ -87,6 +87,17 @@ function initWidgets() {
       window.addEventListener("scroll", onRevealScroll, { passive: true });
       onRevealScroll();
 
+      // Out of the way while the page's own demo section is on screen
+      const section = document.getElementById("demo");
+      if (section) {
+        new IntersectionObserver((entries) => {
+          widget.toggleAttribute(
+            "data-covered",
+            !!entries.at(-1)?.isIntersecting,
+          );
+        }).observe(section);
+      }
+
       // Collapsed is the initial state; render it without animating in.
       bubble.classList.remove(...HIDDEN);
     });

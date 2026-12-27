@@ -1,0 +1,27 @@
+---
+import DefaultLayout from "../../layouts/DefaultLayout.astro";
+import PageIllustration from "../../components/PageIllustration.astro";
+import HomeHero from "../../components/home/HomeHero.astro";
+import HomeTeam from "../../components/home/HomeTeam.astro";
+import HomeIntegrations from "../../components/home/HomeIntegrations.astro";
+import HomeWhy from "../../components/home/HomeWhy.astro";
+import TestimonialsBlocks from "../../components/TestimonialsBlocks.astro";
+import HomeWhoItsFor from "../../components/home/HomeWhoItsFor.astro";
+import HomeCta from "../../components/home/HomeCta.astro";
+---
+
+<DefaultLayout
+  title="Church Presentation Software for Your Whole Team | TheOpenPresenter"
+  description="Your pastor, worship team and tech team on the same service. Prepare it together from home, then run it together from any phone or laptop on Sunday."
+>
+  <div class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1" aria-hidden="true">
+    <PageIllustration />
+  </div>
+  <HomeHero />
+  <HomeTeam />
+  <HomeIntegrations />
+  <HomeWhy />
+  <TestimonialsBlocks />
+  <HomeWhoItsFor />
+  <HomeCta />
+</DefaultLayout>

@@ -1,4 +1,6 @@
 ---
+import PhoneScreen from "../PhoneScreen.astro";
+
 // A frame for a feature screenshot or clip: a browser window, a phone, or a
 // plain card (for dialogs).
 interface Props {
@@ -23,9 +25,9 @@ const { frame = "browser", class: className = "" } = Astro.props;
 }
 {
   frame === "phone" && (
-    <div class:list={["rounded-[2.2rem] bg-gray-900 p-2 shadow-2xl ring-1 ring-black/20 dark:ring-white/15", className]}>
+    <div class:list={["rounded-[2.2rem] bg-[#0b0b0c] p-2 shadow-2xl ring-1 ring-black/20 dark:ring-white/15", className]}>
       <div class="rounded-[1.7rem] overflow-hidden bg-white">
-        <slot />
+        <PhoneScreen><slot /></PhoneScreen>
       </div>
     </div>
   )

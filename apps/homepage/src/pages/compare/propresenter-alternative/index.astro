@@ -6,13 +6,13 @@ import WrapUpCta from "../../../components/content/WrapUpCta.astro";
 const comparison = [
   {
     feature: "Price",
-    pp: "$29/month per seat (subscription only)",
+    pp: "From $289/year or $29/month for one seat",
     top: "Free / open source (AGPL 3.0)",
     winner: "top",
   },
   {
-    feature: "Cost per extra user",
-    pp: "Another seat, another $29/month",
+    feature: "Cost per extra computer",
+    pp: "Each one you present from is paid, $667/year for three. Two editing-only seats included, then $29/year each",
     top: "Free, unlimited users",
     winner: "top",
   },
@@ -29,9 +29,9 @@ const comparison = [
     winner: "pp",
   },
   {
-    feature: "Real-time collaboration (multiple operators)",
-    pp: "No, single operator",
-    top: "Yes, multiple controllers at once",
+    feature: "Working together",
+    pp: "Yes, ProPresenter Cloud syncs in close to real time. Needs the app and a seat on each computer",
+    top: "Yes, live in the browser, unlimited people",
     winner: "top",
   },
   {
@@ -53,16 +53,16 @@ const comparison = [
     winner: "top",
   },
   {
-    feature: "Google Slides sync",
-    pp: "No",
-    top: "Yes, sync directly",
+    feature: "Import from Google Slides and Canva",
+    pp: "Export the deck to a file first",
+    top: "Yes, pick the deck directly",
     winner: "top",
   },
   { feature: "PowerPoint import", pp: "Yes", top: "Yes", winner: "tie" },
   {
     feature: "Bible / scripture display",
     pp: "Yes",
-    top: "Yes, 2,300+ translations + custom upload",
+    top: "Yes, 1,500+ translations ready to use + your own uploads",
     winner: "tie",
   },
   { feature: "Embed a live web page", pp: "No", top: "Yes", winner: "top" },
@@ -107,13 +107,13 @@ const comparison = [
   {
     feature: "Stage display / confidence monitor",
     pp: "Yes, mature designer",
-    top: "Beta",
-    winner: "pp",
+    top: "Yes, with ready-made and custom layouts",
+    winner: "tie",
   },
   {
     feature: "Lower thirds / overlays / props",
     pp: "Yes",
-    top: "No",
+    top: "Lyric lower thirds only",
     winner: "pp",
   },
   { feature: "SDI / pro video output", pp: "Yes", top: "No", winner: "pp" },
@@ -169,11 +169,11 @@ const faqs = [
   },
   {
     q: "Can I import my ProPresenter files?",
-    a: "You can bring content in via PowerPoint import and Google Slides sync. For song lyrics, our AI formatting lets you paste them in and have them formatted into slides in an instant, so moving your library over is quick.",
+    a: "Not directly. Songs can come from our online song search, Planning Center or ChurchSuite, or you can paste the lyrics in. Slides import from PowerPoint, Google Slides, Canva and PDF.",
   },
   {
     q: "Can multiple people control it at once?",
-    a: "Yes, in real time, from separate devices. This is one of the biggest differences from ProPresenter.",
+    a: "Yes, live, from any device with a browser, and there's no limit on people. ProPresenter Cloud lets a team share a workspace too, but each computer needs the app and a seat.",
   },
   {
     q: "What about video output for cameras / broadcast?",
@@ -216,7 +216,7 @@ const lose = "text-gray-600 dark:text-gray-300";
 
   <p class="text-lg text-gray-600 dark:text-gray-300 mb-12">
     If you're looking for a free, open-source alternative, something a volunteer
-    can run from a phone, that doesn't charge you per seat for every volunteer,
+    can run from a phone, that doesn't charge for each computer you present from,
     this page lays out where TheOpenPresenter is a real replacement, and, just
     as importantly, where ProPresenter is still the better choice.
   </p>
@@ -247,7 +247,7 @@ const lose = "text-gray-600 dark:text-gray-300";
         </li>
         <li class="flex gap-3">
           <span class="text-brand-500 shrink-0">&#10003;</span>
-          Google Slides synced straight onto the screen
+          Google Slides and Canva imported straight in
         </li>
         <li class="flex gap-3">
           <span class="text-brand-500 shrink-0">&#10003;</span>
@@ -287,7 +287,7 @@ const lose = "text-gray-600 dark:text-gray-300";
     Feature comparison
   </h2>
   <div class="overflow-x-auto mb-6">
-    <table class="w-full text-left border-collapse">
+    <table class="compare-table w-full text-left border-collapse">
       <thead>
         <tr>
           <th
@@ -327,10 +327,10 @@ const lose = "text-gray-600 dark:text-gray-300";
 
   <p class="text-gray-600 dark:text-gray-300 mb-16">
     We've highlighted the wins on each side deliberately. ProPresenter is
-    clearly ahead on pro video (SDI/NDI), lower thirds, transitions,
-    macros/MIDI, cueing, a mature stage display, and the integration churches
+    clearly ahead on pro video (SDI/NDI), overlays, transitions,
+    macros/MIDI, cueing, and the integration churches
     ask about most: <strong class="font-semibold">CCLI SongSelect</strong>.
-    TheOpenPresenter is ahead on price, real-time collaboration, web/phone
+    TheOpenPresenter is ahead on price, working together in the browser, phone
     control, Google Slides, screen share, digital signage, and openness. Which
     column matters more depends entirely on your church.
   </p>
@@ -418,7 +418,7 @@ const lose = "text-gray-600 dark:text-gray-300";
         Anyone can run it, from anything
       </h3>
       <p class="text-gray-600 dark:text-gray-300">
-        ProPresenter lives on one licensed machine at the front.
+        ProPresenter is an app you install on a Mac or Windows computer.
         TheOpenPresenter runs in a browser and is controlled from a phone,
         tablet, or laptop. Your worship leader can advance lyrics from the stage
         while someone else fixes a typo from the back row, at the same time,
@@ -454,12 +454,12 @@ const lose = "text-gray-600 dark:text-gray-300";
 
     <div>
       <h3 class="text-xl font-red-hat-display font-black mb-2">
-        Google Slides, synced
+        Google Slides and Canva, straight in
       </h3>
       <p class="text-gray-600 dark:text-gray-300">
-        Build announcements and sermon slides in Google Slides, where your team
-        already works, and sync them straight onto the screen. ProPresenter
-        can't import Google Slides at all.
+        Build announcements and sermon slides where your team already works,
+        then pick the deck and it's in. With ProPresenter you export it to a
+        file first, then import that.
       </p>
     </div>
 
@@ -520,7 +520,7 @@ const lose = "text-gray-600 dark:text-gray-300";
     </li>
     <li>
       <strong class="font-semibold">Bring your existing slides.</strong>
-      Import PowerPoint files, or sync from Google Slides. Add your song lyrics.
+      Import from PowerPoint, Google Slides or Canva. Add your song lyrics.
     </li>
     <li>
       <strong class="font-semibold">Connect a screen</strong>, a browser on any

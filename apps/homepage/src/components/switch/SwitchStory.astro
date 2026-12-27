@@ -1,0 +1,32 @@
+---
+// Quoted as written; the full version is in TestimonialsBlocks.astro.
+import { Image } from "astro:assets";
+import cru from "../../assets/images/testimonials/cru-logo-mono.png";
+import jeremy from "../../assets/images/testimonials/jeremy-boriack.jpg";
+---
+
+<section>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800">
+      <figure class="max-w-3xl mx-auto text-center" data-aos="fade-up">
+        <blockquote class="text-2xl md:text-3xl font-red-hat-display font-black leading-snug text-balance">
+          &ldquo;The standout feature was the ability to run the presentation
+          from a cell phone, <span class="text-brand-500">allowing me to hand off the controls easily</span>
+          and stay available for students.&rdquo;
+        </blockquote>
+        <figcaption class="mt-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-3">
+          <Image src={jeremy} alt="" width={112} height={112} class="w-14 h-14 rounded-full object-cover" />
+          <span class="text-left">
+            <span class="block font-semibold">Jeremy Boriack</span>
+            <span class="block text-sm text-gray-600 dark:text-gray-400">Cru High School, Portland Metro</span>
+          </span>
+          <Image src={cru} alt="Cru" width={112} class="hidden sm:block w-14 h-auto ml-2 opacity-80" />
+        </figcaption>
+        <p class="mt-6 text-gray-600 dark:text-gray-400 text-balance">
+          Jeremy switched partway through a retreat, after display problems with
+          other tools on the first night.
+        </p>
+      </figure>
+    </div>
+  </div>
+</section>

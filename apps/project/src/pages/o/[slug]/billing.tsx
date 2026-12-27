@@ -85,8 +85,8 @@ const PRICE_ANNUAL_GBP = 190;
 // ---------------------------------------------------------------------------
 const FEATURES = [
   "Unlimited users, all at once",
-  "Unlimited virtual screens",
-  "Drive main screen, confidence monitor, and signage from one synchronised show",
+  "Record your services and watch them back",
+  "Unlimited virtual screens, for every hall, lobby and kids' room",
   "Guest portal, so a visiting speaker can present from their own device",
   "50 GB storage",
   "AI lyric formatting",
@@ -116,7 +116,11 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens when I cancel?",
-    a: 'Your Cloud plan stays active until the end of your current billing period. After that, your organization moves to the Free plan automatically. We don\'t issue refunds for remaining time. To reactivate, click "Manage subscription". You can resume from the Stripe portal at any time before the period ends.',
+    a: 'Your Cloud plan stays active until the end of your current billing period. After that, your organization moves to the Free plan automatically. To reactivate, click "Manage subscription". You can resume from the Stripe portal at any time before the period ends.',
+  },
+  {
+    q: "Can I get a refund?",
+    a: "Yes, in your first 30 days on a paid plan. Email support@theopenpresenter.com and we'll refund you in full. Unlike cancelling, a refund ends your plan straight away and moves your organization to the Free plan.",
   },
 ];
 
@@ -573,8 +577,8 @@ function PlanOverviewCard({
                     ? formatDate(periodEnd)
                     : "the end of your billing period"}
                 </span>
-                . After that, you'll move to the Free plan. Unused time is not
-                refunded. You can reactivate at any time via{" "}
+                . After that, you'll move to the Free plan. You can reactivate
+                at any time via{" "}
                 <button
                   type="button"
                   onClick={openPortal}

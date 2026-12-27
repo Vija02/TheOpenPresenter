@@ -1,0 +1,28 @@
+---
+import DefaultLayout from "../../layouts/DefaultLayout.astro";
+import PageIllustration from "../../components/PageIllustration.astro";
+import CtaSignup from "../../components/CtaSignup.astro";
+import FeatureGrid from "../../components/feature/FeatureGrid.astro";
+---
+
+<DefaultLayout
+  title="Features | TheOpenPresenter"
+  description="Lyrics, Bible, slides, PowerPoint, Google Slides, multiple screens and offline use. See what TheOpenPresenter can do for your church."
+>
+  <div class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1" aria-hidden="true">
+    <PageIllustration />
+  </div>
+  <section>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 pt-32 pb-16 md:pt-40 md:pb-24">
+      <div class="max-w-3xl mx-auto text-center pb-12">
+        <h1 class="h1 font-red-hat-display mb-4">Everything for your service, in one place</h1>
+        <p class="text-xl text-gray-600 dark:text-gray-400">All of it runs in the browser, and your whole team can use it at once.</p>
+      </div>
+      <FeatureGrid />
+      <p class="mt-10 text-center text-gray-600 dark:text-gray-400">
+        There's also a video player, music playlists, timers, worship pads, screen sharing and web pages.
+      </p>
+    </div>
+  </section>
+  <CtaSignup />
+</DefaultLayout>

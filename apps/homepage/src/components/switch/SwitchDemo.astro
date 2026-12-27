@@ -1,0 +1,54 @@
+---
+// Same demo as the floating widget. The QR code sits in the brand's pixels,
+// which break up towards the text.
+import LiveDemoQr from "../demo/LiveDemoQr.astro";
+
+const COLORS = ["#fcd34d", "#fbbf4a", "#fbbf4a", "#f5a524", "#f5a524", "#f5a524", "#f39a1a", "#f2711c"];
+
+// Seeded, so every build draws the same pixels
+const pixels = (cols: number, rows: number, density: (x: number, y: number) => number) => {
+  let seed = 29;
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const cells: { x: number; y: number; fill: string }[] = [];
+  for (let y = 0; y < rows; y++) {
+    for (let x = 0; x < cols; x++) {
+      const show = random() < density(x / (cols - 1), y / (rows - 1));
+      const fill = COLORS[Math.floor(random() * COLORS.length)]!;
+      if (show) cells.push({ x, y, fill });
+    }
+  }
+  return cells;
+};
+
+const side = pixels(24, 18, (x) => Math.min(1, x ** 2.6 * 2.4));
+const bottom = pixels(48, 6, (_, y) => Math.min(1, y * y * 1.3));
+---
+
+<section id="demo" class="scroll-mt-20">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <div class="pb-12 md:pb-20">
+      <div class="relative overflow-hidden rounded-2xl bg-gray-100 dark:bg-gray-800 px-6 pt-10 pb-36 lg:px-16 lg:py-12 text-center lg:text-left">
+        <svg class="hidden lg:block absolute right-0 top-0 h-full w-auto" viewBox="0 0 24 18" preserveAspectRatio="xMaxYMid slice" shape-rendering="crispEdges" aria-hidden="true">
+          {side.map((c) => <rect x={c.x} y={c.y} width="1" height="1" fill={c.fill} />)}
+        </svg>
+        <svg class="lg:hidden absolute bottom-0 left-1/2 -translate-x-1/2 w-[60rem] max-w-none h-auto" viewBox="0 0 48 6" shape-rendering="crispEdges" aria-hidden="true">
+          {bottom.map((c) => <rect x={c.x} y={c.y} width="1" height="1" fill={c.fill} />)}
+        </svg>
+        <div class="relative [&_[data-live-demo-role=mobile-cta]]:text-center!">
+          <h2 class="h2 font-red-hat-display mb-3">Try it right now</h2>
+          <p class="text-lg text-gray-600 dark:text-gray-400">Control a real presentation on this page. No signup.</p>
+          <LiveDemoQr
+            instance="demo"
+            church
+            showCta={false}
+            showFeatures={false}
+            showArrow={false}
+            class="justify-center lg:pointer-fine:-mt-24 lg:flex-row-reverse! lg:items-end! lg:justify-between lg:pr-8"
+          >
+            <Fragment slot="hint">Your phone becomes the remote, and this page becomes the screen.</Fragment>
+          </LiveDemoQr>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

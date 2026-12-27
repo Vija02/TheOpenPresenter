@@ -25,6 +25,46 @@
   }
 }
 
+/* No single words left on the last line */
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+}
+
+/* On a phone each comparison row is its feature, then the two answers */
+@media (width < theme(--breakpoint-sm)) {
+  .compare-table tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+  }
+
+  .compare-table :is(td, th) {
+    padding-inline: 0 !important;
+  }
+
+  .compare-table td:first-child {
+    grid-column: 1 / -1;
+    padding-bottom: 0 !important;
+  }
+
+  .compare-table td:not(:first-child) {
+    padding-top: 0.25rem !important;
+    font-size: 0.9375rem;
+  }
+
+  .compare-table th:first-child {
+    display: none;
+  }
+}
+
 /* Buttons */
 .btn,
 .btn-sm {

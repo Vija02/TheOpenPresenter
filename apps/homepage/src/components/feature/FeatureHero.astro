@@ -1,0 +1,39 @@
+---
+// Centred opening of a feature page. The picture goes in the default slot.
+interface Props {
+  title: string;
+  /** End of the title, in the brand gradient */
+  highlight: string;
+  body: string;
+  secondary?: { label: string; href: string };
+}
+
+const { title, highlight, body, secondary } = Astro.props;
+---
+
+<section>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <div class="pt-32 pb-12 md:pb-20">
+      <div class="max-w-3xl mx-auto text-center">
+        <h1 class="h1 mb-4 font-red-hat-display font-black leading-tight text-balance" data-aos="fade-down">
+          {title}{" "}
+          <span class="bg-clip-text text-transparent bg-gradient-to-r from-brand-400 to-accent-500">{highlight}</span>
+        </h1>
+        <p class="text-lg lg:text-xl text-gray-700 dark:text-gray-300 leading-relaxed mb-8 text-pretty" data-aos="fade-down" data-aos-delay="100">{body}</p>
+        <div class="flex flex-col sm:flex-row justify-center gap-3" data-aos="fade-down" data-aos-delay="150">
+          <a class="btn text-on-brand bg-brand-500 hover:bg-brand-400" href="/register">Start free</a>
+          {
+            secondary && (
+              <a class="btn text-brand-500 bg-white hover:bg-gray-50 border border-brand-500 dark:bg-transparent dark:hover:bg-gray-800" href={secondary.href}>
+                {secondary.label}
+              </a>
+            )
+          }
+        </div>
+      </div>
+      <div class="mt-14 md:mt-16" data-aos="fade-up" data-aos-delay="200">
+        <slot />
+      </div>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,44 @@
+---
+// Ministries that agreed to be shown, as single-colour marks (white, with the
+// logo in the alpha channel). The README has its own colour tiles in
+// .github/images/ministries, so add new ones in both places.
+import { Image } from "astro:assets";
+import hopeNewcastle from "../../assets/images/ministries/hope-newcastle.webp";
+import cru from "../../assets/images/ministries/cru.webp";
+import newSong from "../../assets/images/ministries/new-song.webp";
+import ardenHills from "../../assets/images/ministries/arden-hills.webp";
+import ywamKohKong from "../../assets/images/ministries/ywam-koh-kong.webp";
+
+const ministries = [
+  { name: "Hope Newcastle", image: hopeNewcastle, href: "https://hopechurchnewcastle.org", size: "h-10 md:h-12" },
+  { name: "Cru High School, Portland", image: cru, href: "https://www.cru.org", size: "h-9 md:h-11" },
+  { name: "YWAM Koh Kong", image: ywamKohKong, href: "https://uofnkohkong.com", size: "h-10 md:h-12" },
+  { name: "New Song Bible Church", image: newSong, href: "https://www.nsb.church", size: "h-11 md:h-13" },
+  { name: "Arden Hills SDA Church", image: ardenHills, href: "https://www.ardenhillssda.org", size: "h-5 md:h-7" },
+];
+---
+
+<div class="text-center">
+  <h2 class="text-sm font-semibold text-gray-500 dark:text-gray-400 mb-5">
+    Used by ministries including
+  </h2>
+  <ul class="flex flex-wrap justify-center gap-x-4 gap-y-5 sm:gap-x-8 md:gap-x-10">
+    {
+      ministries.map((m) => (
+        <li>
+          <a
+            href={m.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="flex flex-col items-center gap-2 opacity-70 hover:opacity-100 transition-opacity duration-150"
+          >
+            <span class="h-11 md:h-13 flex items-center">
+              <Image src={m.image} alt="" class:list={["w-auto", m.size]} loading="eager" />
+            </span>
+            <span class="text-[11px] sm:text-xs text-gray-300">{m.name}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</div>

@@ -1,0 +1,30 @@
+---
+import { Image } from "astro:assets";
+import photo from "../../assets/images/blog/whats-new-october-2026/cre-stand.jpg";
+---
+
+<section>
+  <div class="max-w-6xl mx-auto px-4 sm:px-6">
+    <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800 grid gap-8 md:grid-cols-2 md:gap-16 items-center">
+      <figure data-aos="fade-up">
+        <Image src={photo} widths={[600, 900, 1200]} quality={70} sizes="(min-width: 768px) 520px, 100vw" alt="Michael and a teammate at TheOpenPresenter's stand at CRE" class="w-full h-auto rounded-lg" />
+        <figcaption class="mt-2 text-sm text-gray-500 dark:text-gray-400">Michael, on the left, at CRE in October 2026</figcaption>
+      </figure>
+      <div>
+        <h2 class="h3 font-red-hat-display mb-4">Hi, I'm Michael. I built this for our own church.</h2>
+        <div class="space-y-4 text-lg text-gray-600 dark:text-gray-400">
+          <p>
+            Hope Newcastle meets in a rented space, so every Sunday we set
+            everything up and pack it all away again. We wanted to run the
+            screen from whatever device was in our hand.
+          </p>
+          <p>
+            That was 2023, and we still use it every Sunday. It's open source
+            too, so nobody can take it away from you.
+          </p>
+          <p><a href="/about" class="text-brand-600 dark:text-brand-400 hover:underline font-medium">Read our story &rarr;</a></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>

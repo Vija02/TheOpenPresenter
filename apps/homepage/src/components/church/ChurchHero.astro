@@ -1,6 +1,5 @@
 ---
-import { Image } from "astro:assets";
-import landingImg from "../../assets/images/landing_img.png";
+import HeroScreens from "../switch/HeroScreens.astro";
 ---
 
 <section>
@@ -75,63 +74,11 @@ import landingImg from "../../assets/images/landing_img.png";
 
         <!-- Mockup -->
         <div
-          class="md:col-span-5 lg:col-span-6 text-center md:text-right h-full"
+          class="md:col-span-5 lg:col-span-6"
           data-aos="fade-up"
           data-aos-delay="300"
         >
-          <!-- Glow illustration -->
-          <svg
-            class="absolute mr-12 mt-32 pointer-events-none -z-1 dark:opacity-40"
-            aria-hidden="true"
-            width="678"
-            height="634"
-            viewBox="0 0 678 634"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            <circle
-              cx="240"
-              cy="394"
-              r="240"
-              fill="url(#church_paint0_radial)"
-              fill-opacity=".4"></circle>
-            <circle
-              cx="438"
-              cy="240"
-              r="240"
-              fill="url(#church_paint1_radial)"
-              fill-opacity=".6"></circle>
-            <defs>
-              <radialGradient
-                id="church_paint0_radial"
-                cx="0"
-                cy="0"
-                r="1"
-                gradientUnits="userSpaceOnUse"
-                gradientTransform="rotate(90 -77 317) scale(189.054)"
-              >
-                <stop stop-color="#667EEA"></stop>
-                <stop offset="1" stop-color="#667EEA" stop-opacity=".01"></stop>
-              </radialGradient>
-              <radialGradient
-                id="church_paint1_radial"
-                cx="0"
-                cy="0"
-                r="1"
-                gradientUnits="userSpaceOnUse"
-                gradientTransform="rotate(90 99 339) scale(189.054)"
-              >
-                <stop stop-color="#9F7AEA"></stop>
-                <stop offset="1" stop-color="#9F7AEA" stop-opacity=".01"></stop>
-              </radialGradient>
-            </defs>
-          </svg>
-          <Image
-            class="inline w-full max-w-[500px] mx-auto md:block md:absolute md:top-20 md:left-1/2 md:-translate-x-1/2 md:w-[410px] md:max-w-none md:mx-0 lg:block lg:w-full lg:top-1/8"
-            src={landingImg}
-            alt="TheOpenPresenter running a church service"
-            loading="eager"
-          />
+          <HeroScreens />
         </div>
       </div>
     </div>

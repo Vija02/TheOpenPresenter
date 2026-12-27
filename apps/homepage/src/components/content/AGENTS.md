@@ -193,7 +193,6 @@ size/position it. You rarely use this directly — `ArticleHeader` and
 
 ## Not covered here
 
-SEO extras from the marketing brief (OpenGraph image, canonical URL,
-Product/FAQPage JSON-LD) are **not** emitted by `Layout.astro` for any page.
-Wiring those in is a separate, site-wide change; JSON-LD in particular needs a
-CSP allowance (see the app-root `AGENTS.md`).
+`Layout.astro` already adds the canonical URL and OpenGraph tags to every page,
+so don't add your own. Product/FAQPage JSON-LD is **not** emitted; it needs a CSP
+allowance (see the app-root `AGENTS.md`).

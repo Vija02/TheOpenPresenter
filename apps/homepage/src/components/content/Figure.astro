@@ -29,6 +29,20 @@ const {
   class: className = "",
 } = Astro.props;
 
+// Phones get a smaller file than desktops
+const MAX_WIDTH: Record<string, number> = {
+  xs: 320,
+  sm: 384,
+  md: 448,
+  lg: 512,
+  xl: 576,
+  "2xl": 672,
+  full: 850,
+};
+const max = MAX_WIDTH[size] ?? 850;
+const largest = Math.min(src.width, max * 2);
+const widths = [480, 800, 1200].filter((w) => w < largest).concat(largest);
+
 const sizeClass = SIZES[size] ?? "";
 const centerClass = size !== "full" && center ? "mx-auto" : "";
 ---
@@ -36,6 +50,8 @@ const centerClass = size !== "full" && center ? "mx-auto" : "";
 <Image
   src={src}
   alt={alt}
+  widths={widths}
+  sizes={`(min-width: ${max + 48}px) ${max}px, 100vw`}
   class:list={[
     "rounded-lg border border-gray-200 dark:border-gray-800 shadow-sm w-full h-auto block",
     sizeClass,

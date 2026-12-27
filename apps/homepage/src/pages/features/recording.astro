@@ -1,0 +1,114 @@
+---
+import { Image } from "astro:assets";
+import DefaultLayout from "../../layouts/DefaultLayout.astro";
+import PageIllustration from "../../components/PageIllustration.astro";
+import CtaSignup from "../../components/CtaSignup.astro";
+import FeatureFrame from "../../components/feature/FeatureFrame.astro";
+import FeatureHero from "../../components/feature/FeatureHero.astro";
+import FeatureList from "../../components/feature/FeatureList.astro";
+import FeatureRow from "../../components/feature/FeatureRow.astro";
+import SignageFaq from "../../components/signage/SignageFaq.astro";
+import phone from "../../assets/images/features/recording/phone.webp";
+import record from "../../assets/images/features/recording/record.webp";
+import replay from "../../assets/images/features/recording/replay.webp";
+
+const uses = [
+  { title: "Catch up", body: "Away on Sunday? See the songs, the passage and the sermon slides in order." },
+  { title: "Get better as a team", body: "Go back to the moment the lyrics came in late, and talk it through together." },
+  { title: "Train new volunteers", body: "Show them how a real service runs before it's their turn." },
+];
+
+const faqs = [
+  {
+    q: "Is it a video of the screen?",
+    a: "No. It replays the presentation itself, so the text stays sharp and there's no big video file to store. You can also switch between screens, such as the main screen and the confidence monitor.",
+  },
+  {
+    q: "Can it record cameras and sound too?",
+    a: "Yes, but they're still experimental. Turn on experimental features in your settings to add a phone or computer as a camera, or to record sound from your mixer with the desktop app.",
+  },
+  {
+    q: "Who can watch our recordings?",
+    a: "Only people in your church's account. A link you share won't open for anyone else.",
+  },
+  {
+    q: "What does it cost?",
+    a: "Recording is part of the Cloud plan, which is £19 a month for your whole church. If you're under 50 people, you can apply to get it free.",
+  },
+];
+---
+
+<DefaultLayout
+  title="Record and Replay Your Church Service | TheOpenPresenter"
+  description="Record your service and replay every song, verse and slide as it happened. Jump to any moment, share it with your team and train new volunteers."
+  demoWidget={false}
+>
+  <div class="relative max-w-6xl mx-auto h-0 pointer-events-none -z-1" aria-hidden="true">
+    <PageIllustration />
+  </div>
+
+  <FeatureHero
+    title="Missed Sunday?"
+    highlight="Watch it back."
+    body="Record your service, then replay every song, verse and slide just as it happened. Included in the Cloud plan."
+    secondary={{ label: "See how it works", href: "#moments" }}
+  >
+    <FeatureFrame class="max-w-5xl mx-auto">
+      <Image
+        src={replay}
+        widths={[800, 1600, 2400]}
+        sizes="(min-width: 1024px) 1024px, 100vw"
+        alt="Replaying a Sunday service: The Heart of Worship on screen, a list of songs, passages and the sermon beside it, and a timeline underneath"
+        class="w-full h-auto"
+        loading="eager"
+      />
+    </FeatureFrame>
+  </FeatureHero>
+
+  <FeatureRow id="moments" eyebrow="Moments" title="Jump straight to the song or the sermon">
+    <p>
+      Every song, passage and sermon is listed with its time. Tap one and
+      you're there, on your phone or your laptop.
+    </p>
+    <FeatureList items={["Skip the quiet parts", "Speed it up or slow it down", "Share a link to an exact moment with your team"]} />
+    <Fragment slot="media">
+      <FeatureFrame frame="phone" class="max-w-[280px] mx-auto">
+        <Image src={phone} widths={[280, 560]} sizes="280px" alt="A recording on a phone, playing Build My Life with the rest of the service listed below" class="w-full h-auto" />
+      </FeatureFrame>
+    </Fragment>
+  </FeatureRow>
+
+  <FeatureRow eyebrow="Automatic" title="Nobody has to remember to press record" flip>
+    <p>
+      Tell it when your services are and it records each one by itself. Or
+      press Record whenever you like.
+    </p>
+    <p>There's no camera or extra equipment to set up.</p>
+    <Fragment slot="media">
+      <FeatureFrame frame="card" class="max-w-lg mx-auto">
+        <Image src={record} widths={[512, 1024]} sizes="(min-width: 768px) 512px, 100vw" alt="The Recording window, with a Record button and an option to record automatically" class="w-full h-auto" />
+      </FeatureFrame>
+    </Fragment>
+  </FeatureRow>
+
+  <section>
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="py-12 md:py-20 border-t border-gray-200 dark:border-gray-800">
+        <h2 class="h3 font-red-hat-display mb-10 text-center">What churches can use it for</h2>
+        <div class="grid gap-4 md:grid-cols-3">
+          {
+            uses.map((use) => (
+              <div class="rounded-2xl border border-gray-200 dark:border-gray-800 p-6">
+                <h3 class="text-xl font-red-hat-display font-black mb-2">{use.title}</h3>
+                <p class="text-gray-600 dark:text-gray-400">{use.body}</p>
+              </div>
+            ))
+          }
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <SignageFaq faqs={faqs} />
+  <CtaSignup title="Record this Sunday" highlight="Watch it on Monday." demo={false} body="Set it up before the service, and watch it back afterwards." />
+</DefaultLayout>
