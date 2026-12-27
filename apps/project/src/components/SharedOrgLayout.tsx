@@ -3,6 +3,7 @@ import {
   useOrganizationLoading,
   useOrganizationSlug,
 } from "@/lib/permissionHooks/organization";
+import { useFillTimeZone } from "@/lib/useFillTimeZone";
 import { SharedOrganizationFragment } from "@repo/graphql";
 import { globalState } from "@repo/lib";
 import {
@@ -120,6 +121,8 @@ export function SharedOrgLayout({
   const result = sharedOrgQuery[0];
   const { data } = result;
   const organizationLoadingElement = useOrganizationLoading(sharedOrgQuery);
+
+  useFillTimeZone(data?.organizationBySlug);
 
   // Update last selected organization
   const setLastSelectedOrganizationId =

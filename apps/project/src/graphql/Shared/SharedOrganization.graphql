@@ -17,6 +17,8 @@ fragment SharedOrganization on Query {
     name
     organizationType
     experimentalFeaturesEnabled
+    timeZone
+    currentUserIsOwner
   }
 }
 

@@ -84,4 +84,35 @@ test.describe("OrganizationPage", () => {
     await page.reload();
     await expect(page.getByText(/Asia\/Jakarta/)).toBeVisible();
   });
+
+  test.describe("without a known time zone", () => {
+    test.use({ timezoneId: "Asia/Jakarta" });
+
+    test("takes the owner's, but only once", async ({ page, loginDefault }) => {
+      await loginDefault();
+      // The form only reads the zone when it opens
+      await expect(async () => {
+        await page.goto(`/o/${ORG_SLUG}/settings/general`);
+        await expect(page.getByText(/Asia\/Jakarta/)).toBeVisible({
+          timeout: 2000,
+        });
+      }).toPass({ timeout: 15_000 });
+
+      // UTC on purpose stays, even in a browser that didn't fill it in
+      await page.evaluate(() => localStorage.clear());
+      await page.reload();
+      await expect(page.getByText(/Asia\/Jakarta/)).toBeVisible();
+      await page.getByLabel("Time zone").fill("UTC");
+      await page.getByRole("option", { name: /^UTC/ }).click();
+      await page.getByRole("button", { name: "Update organization" }).click();
+      await expect(page.getByText("Organization updated")).toBeVisible();
+      await page.goto(`/o/${ORG_SLUG}`);
+      await expect(
+        page.getByRole("heading", { name: "Projects" }),
+      ).toBeVisible();
+      await page.waitForLoadState("networkidle");
+      await page.goto(`/o/${ORG_SLUG}/settings/general`);
+      await expect(page.getByText(/^UTC/)).toBeVisible();
+    });
+  });
 });
