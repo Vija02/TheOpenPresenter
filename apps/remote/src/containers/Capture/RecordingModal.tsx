@@ -700,17 +700,11 @@ const RecordingHelp = () => {
 };
 
 const PastRecordings = ({ takes }: { takes: CaptureTakeRow[] }) => {
-  const now = useNow(60_000);
+  const runningTake = useCapture((s) => s.runningTake);
   const appLink = useAppLink();
-  const past = takes.filter((t) => {
-    const end = takeEnd(t);
-    return (
-      !t.cancelledAt &&
-      new Date(t.startedAt).getTime() <= now &&
-      end !== null &&
-      new Date(end).getTime() <= now
-    );
-  });
+  const past = takes.filter(
+    (t) => !t.cancelledAt && takeEnd(t) !== null && t.id !== runningTake?.id,
+  );
 
   return (
     <section className="rt--capture-section">
@@ -738,7 +732,7 @@ const PastRecordings = ({ takes }: { takes: CaptureTakeRow[] }) => {
               <li key={take.id} className="rt--capture-take">
                 <div>
                   <p className="text-sm font-medium">
-                    {formatSpan(take.startedAt, end, now)}
+                    {formatSpan(take.startedAt, end, Date.now())}
                   </p>
                   <p className="text-xs text-secondary">
                     {formatDuration(
