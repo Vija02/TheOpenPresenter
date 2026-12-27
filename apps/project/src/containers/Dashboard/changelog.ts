@@ -16,6 +16,16 @@ const AUGUST_2026 = "https://theopenpresenter.com/blog/whats-new-august-2026";
 // Newest first
 export const changelog: ChangelogEntry[] = [
   {
+    date: "2026-12-27",
+    title: "NDI® output",
+    body: "Send any output from the Studio app to OBS, vMix or your video mixer over your network, with sound. Lay your lyrics over a camera for your livestream.",
+  },
+  {
+    date: "2026-12-18",
+    title: "Multitrack audio recording",
+    body: "Plug your mixer into the Studio computer and record every channel with your service, then mix it when you play it back.",
+  },
+  {
     date: "2026-12-06",
     title: "Cast to your TV",
     body: "Present straight to a TV with AirPlay, Miracast or Chromecast. You can also share your screen from the phone app.",
