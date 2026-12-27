@@ -40,7 +40,13 @@ const send = async (url: string, ids: string[]) => {
   return res.json();
 };
 
-export const PastRecordings = ({ orgSlug }: { orgSlug: string }) => {
+export const PastRecordings = ({
+  orgSlug,
+  asBanner = false,
+}: {
+  orgSlug: string;
+  asBanner?: boolean;
+}) => {
   const [open, setOpen] = useState(false);
   const { data: sessions = [], isError } = useQuery({
     queryKey: ["recordings", orgSlug, "past"],
@@ -53,14 +59,34 @@ export const PastRecordings = ({ orgSlug }: { orgSlug: string }) => {
   });
 
   if (isError || sessions.length === 0) return null;
+  const found =
+    sessions.length === 1
+      ? "1 past recording found"
+      : `${sessions.length} past recordings found`;
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
-        <PiClockCounterClockwise />
-        {sessions.length === 1
-          ? "1 past recording found"
-          : `${sessions.length} past recordings found`}
-      </Button>
+      {asBanner ? (
+        <div
+          className="mb-6 flex flex-wrap items-center gap-3 rounded-sm border border-blue-200 bg-blue-50 p-4"
+          data-testid="past-recordings-banner"
+        >
+          <PiClockCounterClockwise className="size-6 shrink-0 text-blue-600" />
+          <div className="min-w-48 flex-1">
+            <p className="font-semibold">{found}</p>
+            <p className="text-sm text-secondary">
+              You can still watch back services you didn&apos;t record.
+            </p>
+          </div>
+          <Button variant="info" onClick={() => setOpen(true)}>
+            Show me
+          </Button>
+        </div>
+      ) : (
+        <Button variant="outline" onClick={() => setOpen(true)}>
+          <PiClockCounterClockwise />
+          {found}
+        </Button>
+      )}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="lg" data-testid="past-recordings">
           <DialogHeader>

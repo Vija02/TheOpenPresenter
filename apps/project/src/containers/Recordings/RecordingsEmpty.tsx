@@ -37,10 +37,11 @@ export const RecordingsEmpty = ({
         <PiPlayCircle className="size-8" />
       </div>
       <h1 className="text-3xl font-bold mb-2">Recordings</h1>
-      <p className="text-xl font-semibold text-primary mb-2">
+      <p className="text-xl font-semibold text-primary mb-4">
         Record and watch any of your services back
       </p>
 
+      <PastRecordings orgSlug={orgSlug} asBanner />
       <UseCases />
       <Inputs enabled={inputsEnabled} />
 
@@ -55,7 +56,6 @@ export const RecordingsEmpty = ({
             : "Set up automatic recording"}
         </Button>
         <ManualRecording orgSlug={orgSlug} />
-        <PastRecordings orgSlug={orgSlug} />
       </div>
     </div>
 
