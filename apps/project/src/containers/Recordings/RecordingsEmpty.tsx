@@ -1,4 +1,10 @@
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
+import {
+  Badge,
+  Button,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@repo/ui";
 import type { IconType } from "react-icons";
 import {
   PiArrowsClockwise,
@@ -11,6 +17,7 @@ import {
   PiRecordFill,
   PiVideoCamera,
 } from "react-icons/pi";
+import { Link } from "wouter";
 
 import { ExampleRecording } from "./ExampleRecording";
 import { ManualRecordingSteps } from "./ManualRecordingSteps";
@@ -43,7 +50,7 @@ export const RecordingsEmpty = ({
 
       <PastRecordings orgSlug={orgSlug} asBanner />
       <UseCases />
-      <Inputs enabled={inputsEnabled} />
+      <Inputs orgSlug={orgSlug} enabled={inputsEnabled} />
 
       <div className="mt-8 flex flex-wrap gap-2">
         <Button
@@ -106,7 +113,12 @@ const UseCases = () => (
   </div>
 );
 
-const INPUTS: { icon: IconType; title: string; body: string }[] = [
+const INPUTS: {
+  icon: IconType;
+  title: string;
+  body: string;
+  isExperimental?: boolean;
+}[] = [
   {
     icon: PiMonitor,
     title: "Screens",
@@ -116,30 +128,48 @@ const INPUTS: { icon: IconType; title: string; body: string }[] = [
     icon: PiVideoCamera,
     title: "Cameras",
     body: "Optional. Use a phone or a computer.",
+    isExperimental: true,
   },
   {
     icon: PiMicrophone,
     title: "Audio",
     body: "Optional. Plug a mixer into a PC with the Studio app.",
+    isExperimental: true,
   },
 ];
 
-const Inputs = ({ enabled }: { enabled: boolean }) => (
+const Inputs = ({
+  orgSlug,
+  enabled,
+}: {
+  orgSlug: string;
+  enabled: boolean;
+}) => (
   <div className="rounded-sm border border-stroke bg-surface-secondary/60 p-3 text-sm">
     <p className="font-medium mb-3">What you can record</p>
-    <div className={enabled ? "grid gap-2 sm:grid-cols-3" : "grid gap-2"}>
-      {INPUTS.slice(0, enabled ? undefined : 1).map(
-        ({ icon: Icon, title, body }) => (
-          <div
-            key={title}
-            className="rounded-sm border border-stroke bg-surface-primary p-2.5"
-          >
-            <Icon className="size-5 text-secondary mb-1" />
-            <p className="font-medium">{title}</p>
-            <p className="text-xs text-tertiary">{body}</p>
+    <div className="grid gap-2 sm:grid-cols-3">
+      {INPUTS.map(({ icon: Icon, title, body, isExperimental }) => (
+        <div
+          key={title}
+          className="rounded-sm border border-stroke bg-surface-primary p-2.5"
+        >
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <Icon className="size-5 text-secondary" />
+            {isExperimental && <Badge size="sm">Experimental</Badge>}
           </div>
-        ),
-      )}
+          <p className="font-medium">{title}</p>
+          <p className="text-xs text-tertiary">{body}</p>
+        </div>
+      ))}
     </div>
+    {!enabled && (
+      <p className="mt-3 text-xs text-secondary">
+        To record cameras and audio, turn on experimental features in{" "}
+        <Link href={`/o/${orgSlug}/settings/general`} className="underline">
+          Settings
+        </Link>
+        .
+      </p>
+    )}
   </div>
 );

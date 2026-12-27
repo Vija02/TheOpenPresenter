@@ -474,7 +474,10 @@ test.describe("Recordings", () => {
     await page.goto(`/o/${ORG_SLUG}/recordings`);
     const empty = page.getByTestId("recordings-empty");
     await expect(empty.getByText("Screens")).toBeVisible();
-    await expect(empty.getByText("Cameras")).toHaveCount(0);
+    await expect(empty.getByText("Cameras", { exact: true })).toBeVisible();
+    await expect(
+      empty.getByText("turn on experimental features in"),
+    ).toBeVisible();
     await empty
       .getByRole("button", { name: "Set up automatic recording" })
       .click();
