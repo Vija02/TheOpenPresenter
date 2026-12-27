@@ -90,7 +90,7 @@ test.describe("NDI", () => {
       autoStartRuntime: false,
     });
     try {
-      const page = await app.firstWindow();
+      const page = await windowFor(app, "onboarding");
       const outputName = randomName();
       await ndi(page, "configure", "1", { transparent: true, fps: 30 });
       const [output] = (await ndi(
@@ -133,7 +133,7 @@ test.describe("NDI", () => {
       autoStartRuntime: false,
     });
     try {
-      const page = await app.firstWindow();
+      const page = await windowFor(app, "onboarding");
       const showing = (project: string) =>
         expect
           .poll(
@@ -172,7 +172,7 @@ test.describe("NDI", () => {
   test("refuses a page from another server", async () => {
     const { app, close } = await launchDesktop();
     try {
-      const page = await app.firstWindow();
+      const page = await windowFor(app, "onboarding");
       await expect(
         ndi(page, "start", "https://example.com/", "1", "Main"),
       ).rejects.toThrow("outside this server");
