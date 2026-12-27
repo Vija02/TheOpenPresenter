@@ -79,7 +79,7 @@ export const VirtualScreens = ({ outputId }: { outputId: string }) => {
               <span
                 className={cx([
                   "mt-0.5 shrink-0",
-                  isShowingThisOutput && "text-success",
+                  isShowingThisOutput && "text-fill-success",
                 ])}
               >
                 {isShowingThisOutput ? <MdCheckCircle /> : <MdMonitor />}

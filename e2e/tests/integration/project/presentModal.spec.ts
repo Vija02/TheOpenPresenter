@@ -373,4 +373,108 @@ test.describe("Present modal in Studio", () => {
     await settings.click({ force: true });
     await expect(page).toHaveURL(/\/screens\/.*\/admin/);
   });
+
+  test("Studio can send an output over NDI", async ({
+    page,
+    context,
+    e2eCommand,
+  }) => {
+    // Studio's bridge, as far as this needs it
+    await page.addInitScript(() => {
+      let outputs: any[] = [];
+      let options = { transparent: false, fps: 30 };
+      const listeners = new Set<(payload: unknown) => void>();
+      const changed = () => listeners.forEach((fn) => fn(outputs));
+      const update = (patch: object) => {
+        outputs = outputs.map((o) => ({ ...o, ...patch }));
+        changed();
+      };
+      let displays = ["1"];
+      const w = window as any;
+      w.__connectReceiver = () => update({ receivers: 1 });
+      w.__showOtherProject = () =>
+        update({ url: `${location.origin}/render/org/other?renderer=1` });
+      w.theOpenPresenterDesktop = {
+        isDesktop: true,
+        shell: "electron",
+        platform: "linux",
+        invoke: async (channel: string) => {
+          if (channel === "present:close") displays = [];
+          return channel === "present:list" ? displays : [];
+        },
+        on: (channel: string, fn: (payload: unknown) => void) => {
+          if (channel !== "ndi:changed") return () => {};
+          listeners.add(fn);
+          return () => listeners.delete(fn);
+        },
+        ndi: {
+          list: async () => outputs,
+          options: async () => ({ ...options, frameRates: [25, 30, 50, 60] }),
+          start: async (url: string, rendererId: string, name: string) => {
+            w.__ndiUrl = url;
+            outputs = [
+              {
+                rendererId,
+                name: `TOP - ${name}`,
+                url,
+                receivers: 0,
+                ...options,
+              },
+            ];
+            changed();
+            return outputs;
+          },
+          configure: async (_id: string, next: typeof options) => {
+            options = next;
+            update(next);
+          },
+          stop: async () => {
+            outputs = [];
+            changed();
+            return outputs;
+          },
+        },
+      };
+    });
+    await login(e2eCommand);
+    const projectPage = new ProjectPage(page, context);
+    await page.goto(PROJECT_URL);
+    await projectPage.openPresentMenu();
+
+    const status = page.getByTestId("ndi-status");
+    const start = page.getByTestId("ndi-start");
+    const stop = page.getByRole("button", { name: "Stop sending over NDI" });
+    await start.click();
+    await expect(status).toContainText("Ready");
+    await expect(stop).toBeVisible();
+    expect(await page.evaluate(() => (window as any).__ndiUrl)).toContain(
+      `/render/${ORG_SLUG}/${PROJECT_SLUG}?renderer=1`,
+    );
+    await expect(
+      page.getByRole("button", { name: "Stop sending Main over NDI" }),
+    ).toBeVisible();
+
+    await page.getByRole("button", { name: "Close Main on" }).click();
+    await expect(
+      page.getByRole("button", { name: "Close Main on" }),
+    ).toHaveCount(0);
+    await expect(stop).toBeVisible();
+
+    await page.evaluate(() => (window as any).__connectReceiver());
+    await expect(status).toHaveText("Sending to 1 receiver");
+    await page.getByRole("button", { name: "NDI settings" }).click();
+    const transparent = page.getByLabel("Transparent background");
+    await transparent.click();
+    await expect(transparent).toBeChecked();
+    await page.getByRole("button", { name: "NDI settings" }).click();
+
+    // Started in another project, whose Main has the same id
+    await page.evaluate(() => (window as any).__showOtherProject());
+    await expect(status).toContainText("Showing another project");
+    await start.click();
+    await expect(status).not.toContainText("Showing another project");
+
+    await stop.click();
+    await expect(status).toContainText("To OBS");
+  });
 });

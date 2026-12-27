@@ -1,6 +1,6 @@
 import { type Page, expect, test } from "@playwright/test";
 import { execFile } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { type Server, createServer } from "node:http";
 import { type AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -127,7 +127,7 @@ test.describe("NDI", () => {
 
   test("loads again after a server error, and moves to another project", async () => {
     const { server, url } = await servePage(1);
-    const { app, close } = await launchDesktop({
+    const { app, root, close } = await launchDesktop({
       mode: "selfhosted",
       rootUrl: url,
       autoStartRuntime: false,
@@ -155,6 +155,9 @@ test.describe("NDI", () => {
       const outputs = await ndi(page, "start", second, "1", name);
       expect(outputs).toMatchObject([{ rendererId: "1", url: second }]);
       await showing("second");
+      expect(
+        readFileSync(join(root, "logs/electron.log"), "utf8"),
+      ).not.toContain("uncaught_exception");
 
       await expect(ndi(page, "start", second, "2", name)).rejects.toThrow(
         "sending under that name",

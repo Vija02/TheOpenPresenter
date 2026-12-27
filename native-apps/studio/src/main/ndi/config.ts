@@ -8,7 +8,7 @@ export type NdiOptions = {
 export const NDI_SIZE = { width: 1920, height: 1080 };
 export const NDI_FRAME_RATES = [25, 30, 50, 60];
 
-const DEFAULTS: NdiOptions = { transparent: false, fps: 30 };
+const DEFAULTS: NdiOptions = { transparent: true, fps: 30 };
 const KEY = "ndiOutputs";
 
 export function getNdiOptions(rendererId: string): NdiOptions {
@@ -25,7 +25,7 @@ export function saveNdiOptions(rendererId: string, options: NdiOptions): void {
 
 export function cleanOptions(options: Partial<NdiOptions>): NdiOptions {
   return {
-    transparent: options.transparent === true,
+    transparent: options.transparent !== false,
     fps: NDI_FRAME_RATES.includes(options.fps as number)
       ? options.fps!
       : DEFAULTS.fps,

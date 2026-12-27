@@ -1,4 +1,4 @@
-import { type Monitor, desktop } from "@repo/desktop-bridge";
+import { type Monitor, canSendNdi, desktop } from "@repo/desktop-bridge";
 import { MAIN_OUTPUT_ID } from "@repo/layout";
 import { captureEvent } from "@repo/observability/initAnalytics";
 import { usePluginMetaData } from "@repo/shared";
@@ -36,6 +36,7 @@ import { useRendererSelection } from "../../../contexts/rendererSelection";
 import { useOutputs } from "../RendererManagement/useOutputs";
 import { HandoffAnimation } from "./HandoffAnimation";
 import { MonitorPicker } from "./MonitorPicker";
+import { NdiSection } from "./NdiSection";
 import { OutputSelect, OutputTree } from "./OutputTree";
 import { VirtualScreens } from "./VirtualScreens";
 import { onPresentClick } from "./desktopPresent";
@@ -312,6 +313,13 @@ const PickView = ({
           <SectionTitle>On a virtual screen</SectionTitle>
           <VirtualScreens outputId={outputId} />
         </section>
+
+        {canSendNdi() && (
+          <section>
+            <SectionTitle>Over NDI®</SectionTitle>
+            <NdiSection key={outputId} outputId={outputId} />
+          </section>
+        )}
 
         {browserLast && (
           <section>
@@ -658,7 +666,7 @@ const HandoffView = ({
   if (isFullscreen) {
     return (
       <div className="flex flex-col items-center gap-2 py-4 text-center">
-        <MdCheckCircle className="size-10 text-success" />
+        <MdCheckCircle className="size-10 text-fill-success" />
         <p className="font-medium">
           {outputName} is fullscreen
           {monitorName ? ` on ${monitorName}` : ""}.

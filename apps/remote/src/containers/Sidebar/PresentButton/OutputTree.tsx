@@ -1,4 +1,4 @@
-import { desktop } from "@repo/desktop-bridge";
+import { desktop, stopNdi } from "@repo/desktop-bridge";
 import { shownOutputId, sortedOutputIds } from "@repo/layout";
 import { useData } from "@repo/shared";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
@@ -12,6 +12,7 @@ import {
   MdLinkOff,
   MdMonitor,
   MdPhoneIphone,
+  MdSensors,
   MdTab,
   MdTv,
   MdWeb,
@@ -28,6 +29,7 @@ import {
   useNativeDisplay,
 } from "./nativeDisplay";
 import { usePresentedOn } from "./presentedOn";
+import { useNdiOutputs } from "./useNdi";
 import { useOutputName } from "./useOutputName";
 import { useOutputPresences } from "./useOutputPresences";
 import { usePresentStatus } from "./usePresentStatus";
@@ -60,13 +62,15 @@ const closeAction = (label: string, onClick: () => void): Action => ({
 /** Where each output is showing, on any device */
 const useDestinations = () => {
   const nameOf = useOutputName();
-  const { statusOf, stop, closeWindow, displayOutputIds } = usePresentStatus();
+  const { statusOf, stopDisplay, closeWindow, displayOutputIds } =
+    usePresentStatus();
   const monitorNames = usePresentedOn();
   const presentHere = usePresentHere();
   const virtual = useVirtualScreens();
   const { outputs } = useOutputs();
   const { presences, close } = useOutputPresences();
   const tv = useNativeDisplay();
+  const ndiOutputs = useNdiOutputs();
 
   return (outputId: string): Destination[] => {
     const outputName = nameOf(outputId);
@@ -86,7 +90,7 @@ const useDestinations = () => {
         detail: p.isLocal ? undefined : (p.machine ?? undefined),
         actions: [
           closeAction(`Close ${outputName} on ${name || "the display"}`, () =>
-            isMine ? void stop(outputId) : close([p.windowId]),
+            isMine ? void stopDisplay(outputId) : close([p.windowId]),
           ),
         ],
       });
@@ -101,7 +105,37 @@ const useDestinations = () => {
         actions: [
           closeAction(
             `Close ${outputName} on ${name || "the display"}`,
-            () => void stop(outputId),
+            () => void stopDisplay(outputId),
+          ),
+        ],
+      });
+    }
+
+    const ndiHere = ndiOutputs.find((o) => o.rendererId === outputId);
+    if (ndiHere) {
+      list.push({
+        key: "ndi",
+        icon: <MdSensors />,
+        label: "NDI",
+        detail: ndiHere.name,
+        actions: [
+          closeAction(
+            `Stop sending ${outputName} over NDI`,
+            () => void stopNdi(outputId),
+          ),
+        ],
+      });
+    }
+    for (const p of own.filter((p) => p.where === "ndi")) {
+      if (ndiHere && p.isLocal) continue;
+      list.push({
+        key: p.windowId,
+        icon: <MdSensors />,
+        label: "NDI",
+        detail: p.machine ?? undefined,
+        actions: [
+          closeAction(`Stop sending ${outputName} over NDI`, () =>
+            close([p.windowId]),
           ),
         ],
       });
