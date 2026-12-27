@@ -37,7 +37,9 @@ test.describe("The page Studio sends over NDI", () => {
     lyricsPlugin,
     loginAndGoToProject,
     e2eCommand,
+    browserName,
   }) => {
+    test.skip(browserName !== "chromium", "Studio is Chromium");
     await loginAndGoToProject();
     await projectPage.createPlugin("Lyrics Presenter");
     await lyricsPlugin.addCustomSong("Amazing Grace", "[Verse 1]\nHow sweet");
