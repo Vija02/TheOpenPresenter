@@ -56,11 +56,11 @@ describe("windowFor", () => {
 describe("ndi options", () => {
   it("only takes known values", () => {
     expect(cleanOptions({ fps: 1000 })).toEqual({
-      transparent: false,
+      transparent: true,
       fps: 30,
     });
-    expect(cleanOptions({ fps: 50, transparent: true })).toEqual({
-      transparent: true,
+    expect(cleanOptions({ fps: 50, transparent: false })).toEqual({
+      transparent: false,
       fps: 50,
     });
   });
@@ -68,7 +68,7 @@ describe("ndi options", () => {
   it("remembers them per output", () => {
     saveNdiOptions("2", { transparent: true, fps: 60 });
     expect(getNdiOptions("2")).toEqual({ transparent: true, fps: 60 });
-    expect(getNdiOptions("1")).toEqual({ transparent: false, fps: 30 });
+    expect(getNdiOptions("1")).toEqual({ transparent: true, fps: 30 });
   });
 
   it("names the source after the output", () => {

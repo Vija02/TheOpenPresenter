@@ -40,11 +40,14 @@ export class NdiAudio {
   }
 
   owns(contents: Electron.WebContents): boolean {
-    return !!this.win && this.win.webContents === contents;
+    return (
+      !!this.win && !this.win.isDestroyed() && this.win.webContents === contents
+    );
   }
 
   stop(): void {
-    if (this.win && !this.win.isDestroyed()) this.win.destroy();
+    const win = this.win;
     this.win = null;
+    if (win && !win.isDestroyed()) win.destroy();
   }
 }
