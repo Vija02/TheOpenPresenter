@@ -25,11 +25,11 @@ const faqs = [
   },
   {
     q: "How do I get lyrics on my livestream?",
-    a: "Add an Overlay output and open it on the computer that runs your stream. It shows the lyrics as a lower third on black, so you can key them over your camera.",
+    a: "Add an Overlay output and send it over NDI® from the desktop app. OBS or vMix can pick it up on your network and lay the lyrics over your camera. Without the desktop app, open the Overlay on the computer that runs your stream. It shows the lyrics on black for you to key.",
   },
   {
     q: "Do you support NDI or SDI?",
-    a: "Not yet. If your production depends on them, ProPresenter is the better choice for now.",
+    a: "NDI output, yes. The desktop app can send any output over your network, with sound and a transparent background. We can't receive NDI, and there's no SDI. If your production depends on those, ProPresenter is the better choice for now.",
   },
 ];
 ---
@@ -89,12 +89,13 @@ const faqs = [
           <h2 class="h2 font-red-hat-display mb-4">Almost anything can be a screen</h2>
           <p class="text-xl text-gray-600 dark:text-gray-400">No long cable runs from the back of the room.</p>
         </div>
-        <div class="grid gap-4 md:grid-cols-3">
+        <div class="grid gap-4 md:grid-cols-2">
           {
             [
               { title: "A TV", body: "Add our app on Fire TV, Android TV or Google TV. No laptop needed at the screen." },
               { title: "A projector or HDMI display", body: "Plug it into any computer. The desktop app can open it by itself when the computer starts." },
               { title: "A tablet or old laptop", body: "Open a link in the browser. Good for a music stand or a side room." },
+              { title: "OBS or your video mixer", body: "Send any screen over your network with NDI®, straight from the desktop app." },
             ].map((item) => (
               <div class="rounded-2xl border border-gray-200 dark:border-gray-800 p-6">
                 <h3 class="text-xl font-red-hat-display font-black mb-2">{item.title}</h3>

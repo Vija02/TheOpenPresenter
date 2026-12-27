@@ -145,22 +145,22 @@ const comparison = [
     winner: "ew",
   },
   {
-    feature: "Lower thirds / overlays / alpha channel",
+    feature: "Lower thirds / overlays",
     ew: "Yes",
     top: "Lyric lower thirds only",
     winner: "ew",
   },
   {
-    feature: "NDI (network video)",
+    feature: "NDI® (network video)",
     ew: "Yes, in and out, plus NDI HX",
-    top: "No",
+    top: "Output only, with the desktop app",
     winner: "ew",
   },
   {
     feature: "Livestream integration (OBS / vMix)",
     ew: "Yes, via NDI and alpha channel",
-    top: "Lyrics on black, to key over your camera",
-    winner: "ew",
+    top: "Yes, transparent lyrics over NDI",
+    winner: "tie",
   },
   {
     feature: "MIDI / presenter remotes",
@@ -169,8 +169,8 @@ const comparison = [
     winner: "ew",
   },
   {
-    feature: "CCLI / SongSelect import + reporting",
-    ew: "Yes, built in with auto-reporting",
+    feature: "CCLI usage reporting",
+    ew: "Yes, automatic",
     top: "No",
     winner: "ew",
   },
@@ -195,7 +195,7 @@ const faqs = [
   },
   {
     q: "Can it fully replace EasyWorship?",
-    a: "For most small-to-mid churches, yes. The gap is on the production side: if you send NDI or alpha channel video into OBS or vMix, or your song workflow runs through CCLI SongSelect, EasyWorship is still ahead.",
+    a: "For most small-to-mid churches, yes. If you bring video in over NDI, EasyWorship is still ahead.",
   },
   {
     q: "I bought EasyWorship outright. Is my licence gone?",
@@ -223,11 +223,11 @@ const faqs = [
   },
   {
     q: "What about livestreaming?",
-    a: "This is where EasyWorship is stronger. It sends NDI and alpha channel video straight into OBS or vMix. We don't do NDI. You can open our Overlay output on the computer that runs your stream, which shows the lyrics as a lower third on black, and key them over your camera. If your setup depends on NDI, stay where you are.",
+    a: "Both can send lyrics straight into OBS or vMix over NDI, with a transparent background to lay them over your camera. Ours needs the free desktop app. EasyWorship can also bring NDI video in, which we can't. If your setup depends on that, stay where you are.",
   },
   {
     q: "Does it handle CCLI / SongSelect?",
-    a: "No. EasyWorship has SongSelect built in with automatic copyright reporting. We don't. You import lyrics from other sources or add them yourself, and we don't track CCLI usage.",
+    a: "You don't need SongSelect to get songs in. Search for a song by name, import a setlist from Planning Center, ChurchSuite or MyWorshipList, or paste the lyrics. We don't import from SongSelect itself or report CCLI usage. EasyWorship can do that reporting for you.",
   },
   {
     q: "Do I have to pay extra for Bible translations?",
@@ -315,12 +315,11 @@ const lose = "text-gray-600 dark:text-gray-300";
       <ul class="space-y-3 text-gray-600 dark:text-gray-300">
         <li class="flex gap-3">
           <span class="text-gray-400 shrink-0">&bull;</span>
-          NDI and alpha channel output into OBS, vMix, or a video mixer for your
-          livestream
+          Live video brought in over NDI, such as a camera feed
         </li>
         <li class="flex gap-3">
           <span class="text-gray-400 shrink-0">&bull;</span>
-          CCLI SongSelect import with automatic copyright reporting
+          Automatic CCLI usage reporting
         </li>
         <li class="flex gap-3">
           <span class="text-gray-400 shrink-0">&bull;</span>
@@ -379,9 +378,7 @@ const lose = "text-gray-600 dark:text-gray-300";
 
   <p class="text-gray-600 dark:text-gray-300 mb-16">
     We've highlighted the wins on each side deliberately. EasyWorship is clearly
-    ahead on livestream output (NDI and alpha channel), <strong
-      class="font-semibold">CCLI SongSelect</strong
-    > with automatic reporting, and its bundled media library. TheOpenPresenter is ahead on price, real-time collaboration,
+    ahead on NDI input, automatic CCLI reporting, and its bundled media library. TheOpenPresenter is ahead on price, real-time collaboration,
     web and phone control from anywhere, Google Slides, included Bible translations,
     screen share, digital signage, and openness. Which column matters more depends
     entirely on your church. The exception worth noting: Planning Center. Churches
@@ -401,20 +398,18 @@ const lose = "text-gray-600 dark:text-gray-300";
       <span class="text-gray-400 shrink-0">&bull;</span>
       <span>
         <strong class="font-semibold text-gray-900 dark:text-gray-100"
-          >Your livestream runs on NDI.</strong
-        > EasyWorship sends NDI and alpha channel video into OBS, vMix, or a mixer,
-        so lyrics key over your camera feed. We can show lyrics as a lower third on
-        black for you to key, but we don't do NDI.
+          >You bring live video in over NDI.</strong
+        > EasyWorship can show an NDI source, such as a camera, on your screens. We
+        can send lyrics out over NDI for your livestream, but we can't receive it.
       </span>
     </li>
     <li class="flex gap-3">
       <span class="text-gray-400 shrink-0">&bull;</span>
       <span>
         <strong class="font-semibold text-gray-900 dark:text-gray-100"
-          >You rely on CCLI SongSelect and reporting.</strong
-        > EasyWorship has SongSelect built in, lyrics arrive pre-formatted, and copyright
-        usage can report itself. We don't. You import lyrics from other sources or
-        add them yourself.
+          >You want CCLI reporting done for you.</strong
+        > EasyWorship can report copyright usage automatically. We don't track it, so
+        you'd report your songs separately.
       </span>
     </li>
     <li class="flex gap-3">
@@ -457,7 +452,7 @@ const lose = "text-gray-600 dark:text-gray-300";
   </h2>
   <p class="text-lg text-gray-600 dark:text-gray-300 mb-8">
     For most small and mid-sized churches, the things below matter more than NDI
-    ever will:
+    input ever will:
   </p>
 
   <div class="space-y-8 mb-16">
@@ -644,8 +639,7 @@ const lose = "text-gray-600 dark:text-gray-300";
   </WrapUpCta>
 
   <p class="text-gray-600 dark:text-gray-300 mt-10 text-center italic">
-    Verdict: if lyrics have to reach your livestream over NDI, or SongSelect is
-    how your songs get in, stay on EasyWorship for now. For everyone else,
-    there's no reason to pay by the head.
+    Verdict: if you bring video in over NDI, stay on EasyWorship for now.
+    For everyone else, there's no reason to pay by the head.
   </p>
 </ArticleLayout>

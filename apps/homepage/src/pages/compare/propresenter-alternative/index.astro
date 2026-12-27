@@ -117,7 +117,12 @@ const comparison = [
     winner: "pp",
   },
   { feature: "SDI / pro video output", pp: "Yes", top: "No", winner: "pp" },
-  { feature: "NDI (network video)", pp: "Yes", top: "No", winner: "pp" },
+  {
+    feature: "NDI® (network video)",
+    pp: "Yes",
+    top: "Output only, with the desktop app",
+    winner: "pp",
+  },
   {
     feature: "Transitions",
     pp: "Rich library",
@@ -143,7 +148,7 @@ const comparison = [
     winner: "tie",
   },
   {
-    feature: "CCLI / SongSelect import + reporting",
+    feature: "CCLI usage reporting",
     pp: "Yes",
     top: "No",
     winner: "pp",
@@ -157,7 +162,7 @@ const faqs = [
   },
   {
     q: "Can it fully replace ProPresenter?",
-    a: "For most small-to-mid churches, yes. If you depend on SDI/NDI video output, a built-in cue/scheduling system, or CCLI SongSelect, not yet. Those are areas where ProPresenter is still ahead.",
+    a: "For most small-to-mid churches, yes. If you depend on SDI video or a built-in cue/scheduling system, not yet. Those are areas where ProPresenter is still ahead.",
   },
   {
     q: "Does it run on Mac, Windows and Linux?",
@@ -177,7 +182,7 @@ const faqs = [
   },
   {
     q: "What about video output for cameras / broadcast?",
-    a: "This is where ProPresenter is stronger. We don't offer SDI or NDI professional video I/O yet, so for large-production stages ProPresenter remains the better tool.",
+    a: "This is where ProPresenter is stronger. Our desktop app can send any output over NDI to OBS, vMix or a mixer, but we can't receive NDI and don't offer SDI. For large-production stages ProPresenter remains the better tool.",
   },
   {
     q: "Does it work with Planning Center?",
@@ -185,7 +190,7 @@ const faqs = [
   },
   {
     q: "Does it handle CCLI / SongSelect?",
-    a: "No. You can import lyrics from other sources or add them yourself, but there's no SongSelect import or CCLI usage reporting. If copyright reporting is part of your workflow, ProPresenter is stronger here.",
+    a: "You don't need SongSelect to get songs in. Search for a song by name, import a setlist from Planning Center, ChurchSuite or MyWorshipList, or paste the lyrics. We don't import from SongSelect itself or report CCLI usage, so you'd do your reporting separately.",
   },
   {
     q: "Can I use it for digital signage too?",
@@ -263,7 +268,7 @@ const lose = "text-gray-600 dark:text-gray-300";
       <ul class="space-y-3 text-gray-600 dark:text-gray-300">
         <li class="flex gap-3">
           <span class="text-gray-400 shrink-0">&bull;</span>
-          SDI/NDI and professional video I/O for a broadcast or large-production
+          SDI and professional video I/O for a broadcast or large-production
           stage
         </li>
         <li class="flex gap-3">
@@ -272,7 +277,7 @@ const lose = "text-gray-600 dark:text-gray-300";
         </li>
         <li class="flex gap-3">
           <span class="text-gray-400 shrink-0">&bull;</span>
-          CCLI SongSelect import and copyright reporting in your workflow
+          CCLI usage reporting built in
         </li>
         <li class="flex gap-3">
           <span class="text-gray-400 shrink-0">&bull;</span>
@@ -327,9 +332,8 @@ const lose = "text-gray-600 dark:text-gray-300";
 
   <p class="text-gray-600 dark:text-gray-300 mb-16">
     We've highlighted the wins on each side deliberately. ProPresenter is
-    clearly ahead on pro video (SDI/NDI), overlays, transitions,
-    macros/MIDI, cueing, and the integration churches
-    ask about most: <strong class="font-semibold">CCLI SongSelect</strong>.
+    clearly ahead on pro video (SDI and NDI input), overlays, transitions,
+    macros/MIDI, cueing, and CCLI reporting.
     TheOpenPresenter is ahead on price, working together in the browser, phone
     control, Google Slides, screen share, digital signage, and openness. Which
     column matters more depends entirely on your church.
@@ -348,9 +352,9 @@ const lose = "text-gray-600 dark:text-gray-300";
       <span>
         <strong class="font-semibold text-gray-900 dark:text-gray-100"
           >You run a large-production stage.</strong
-        > If you're feeding SDI or NDI to cameras, a broadcast mixer, or a big LED
-        wall, ProPresenter's pro video I/O is built for that and we're not there
-        yet.
+        > If you're feeding SDI to a broadcast mixer or a big LED wall, or
+        bringing live cameras in, ProPresenter's pro video I/O is built for that.
+        We can send NDI, but that's all for now.
       </span>
     </li>
     <li class="flex gap-3">
@@ -366,10 +370,9 @@ const lose = "text-gray-600 dark:text-gray-300";
       <span class="text-gray-400 shrink-0">&bull;</span>
       <span>
         <strong class="font-semibold text-gray-900 dark:text-gray-100"
-          >You rely on CCLI SongSelect and reporting.</strong
-        > ProPresenter pulls songs from SongSelect and helps with copyright reporting.
-        We don't. You import lyrics from other sources or add them yourself, and
-        we don't track CCLI usage.
+          >You want CCLI reporting built in.</strong
+        > ProPresenter helps with copyright reporting. We don't track CCLI usage, so
+        you'd report your songs separately.
       </span>
     </li>
     <li class="flex gap-3">
@@ -578,8 +581,7 @@ const lose = "text-gray-600 dark:text-gray-300";
   </WrapUpCta>
 
   <p class="text-gray-600 dark:text-gray-300 mt-10 text-center italic">
-    Honest verdict: if you need SDI/NDI, cue-based scheduling, or a CCLI
-    SongSelect workflow, stay on ProPresenter for now. For everyone else,
-    there's no reason to keep paying.
+    Honest verdict: if you need SDI or cue-based scheduling, stay on
+    ProPresenter for now. For everyone else, there's no reason to keep paying.
   </p>
 </ArticleLayout>
