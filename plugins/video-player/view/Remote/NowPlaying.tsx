@@ -17,6 +17,7 @@ import { MdRepeat, MdRepeatOne } from "react-icons/md";
 import { TbPlayerTrackNext } from "react-icons/tb";
 import { Scrubber } from "react-scrubber";
 
+import { useSaveVideoDuration } from "../useSaveVideoDuration";
 import { SpeedButton } from "./SpeedButton";
 import { VideoPlayerControls } from "./useVideoPlayerControls";
 
@@ -48,6 +49,8 @@ export const NowPlaying = ({
   const { isPlaying, currentSeek, currentTimeSeconds } =
     useComputedPlaybackState(playbackState, duration);
 
+  const saveDuration = useSaveVideoDuration(video.id);
+
   // Silent, since the sound is for the room
   const previewPlaybackState = useMemo(
     () => ({ ...playbackState, muted: true }),
@@ -73,6 +76,7 @@ export const NowPlaying = ({
             key={video.id}
             video={video}
             playbackState={previewPlaybackState}
+            onDurationChange={saveDuration}
           />
         </div>
         <div className="flex-1 min-w-0">

@@ -1,3 +1,5 @@
+import path from "path";
+
 import { expect, test } from "../../../../../fixtures/projectFixture";
 import { ORG_SLUG, projectUrl } from "../../../../../helpers/workerData";
 import {
@@ -252,6 +254,47 @@ test.describe("Video Player Plugin: Playlist", () => {
     await expect(nowPlaying).toContainText("Second Video", {
       timeout: 14 * 1000,
     });
+  });
+});
+
+// Phones have no output preview, so only the plugin's own player can find out
+// how long a pasted video is
+test.describe("Video Player Plugin: phone", () => {
+  test.beforeEach(async ({ e2eCommand }) => await e2eCommand.clearWorkerData());
+
+  test("plays a pasted link with no output open", async ({
+    page,
+    context,
+    projectPage,
+    videoPlayerPlugin,
+    loginAndGoToProject,
+  }) => {
+    const url = "https://videos.example.com/tiny-60s.webm";
+    await context.route(url, (route) =>
+      route.fulfill({
+        path: path.join(
+          __dirname,
+          "../../../../../fixtures/media/tiny-60s.webm",
+        ),
+        contentType: "video/webm",
+      }),
+    );
+
+    await loginAndGoToProject();
+    await projectPage.createPlugin("Video Player");
+    // After adding the scene, which the page object does with the desktop layout
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(page.locator('iframe[src*="/render/"]')).toHaveCount(0);
+
+    await videoPlayerPlugin.searchInput.fill(url);
+    await videoPlayerPlugin.goButton.click();
+    await videoPlayerPlugin.playVideoButton(url).click();
+
+    const nowPlaying = videoPlayerPlugin.nowPlaying;
+    await expect(nowPlaying).toContainText("01:00");
+    await expect(
+      nowPlaying.getByRole("button", { name: "Pause", exact: true }),
+    ).toBeVisible();
   });
 });
 

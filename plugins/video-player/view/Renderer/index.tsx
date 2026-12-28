@@ -3,6 +3,7 @@ import { VideoPlayer, useVideoPreload } from "@repo/video/client";
 import { useMemo } from "react";
 
 import { usePluginAPI } from "../pluginApi";
+import { useSaveVideoDuration } from "../useSaveVideoDuration";
 import { useVideoSequence } from "../useVideoSequence";
 
 const VideoPlayerRenderer = () => {
@@ -37,7 +38,7 @@ const VideoPlayerRendererInner = ({
 
   const videos = pluginApi.scene.useData((x) => x.pluginData.videos);
 
-  const mutableSceneData = pluginApi.scene.useValtioData();
+  const saveDuration = useSaveVideoDuration(videoId);
 
   const currentVideo = useMemo(
     () => videos.find((vid) => vid.id === videoId),
@@ -60,18 +61,7 @@ const VideoPlayerRendererInner = ({
     <VideoPlayer
       video={currentVideo}
       playbackState={scaledPlaybackState}
-      onDurationChange={(dur: number) => {
-        const index = mutableSceneData.pluginData.videos.findIndex(
-          (x) => x.id === videoId,
-        );
-        if (
-          mutableSceneData.pluginData.videos[index]?.metadata.duration ==
-            undefined ||
-          mutableSceneData.pluginData.videos[index]?.metadata.duration === 0
-        ) {
-          mutableSceneData.pluginData.videos[index]!.metadata.duration = dur;
-        }
-      }}
+      onDurationChange={saveDuration}
       onAwarenessLoadingChange={(isLoading: boolean) => {
         pluginApi.awareness.setAwarenessStateData({ isLoading });
       }}
