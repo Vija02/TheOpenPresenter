@@ -14,9 +14,19 @@ export const SLOW_TASKS = [
   "past_sessions__guess",
 ];
 
-/** One-off data upgrades can walk every project */
-export const isSlowTask = (identifier: string) =>
-  SLOW_TASKS.includes(identifier) || identifier.startsWith("upgrade__");
+/** Mostly waiting on other services */
+export const EXTERNAL_TASKS = ["medias__read_pdf"];
+
+export const POOLS = ["fast", "slow", "external"] as const;
+export type PoolName = (typeof POOLS)[number];
+
+export const poolOf = (identifier: string): PoolName => {
+  if (EXTERNAL_TASKS.includes(identifier)) return "external";
+  if (SLOW_TASKS.includes(identifier) || identifier.startsWith("upgrade__")) {
+    return "slow";
+  }
+  return "fast";
+};
 
 export const concurrencyOf = (value: string | undefined) =>
   Math.max(1, Math.floor(Number(value)) || 1);

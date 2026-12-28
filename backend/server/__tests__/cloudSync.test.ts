@@ -713,9 +713,10 @@ describe("tus uploads from the sync client", () => {
     content: string,
     isUserUploaded: boolean,
     origin = cloudConnectionId,
+    extension = "jpg",
   ) => {
     const { cloud } = await import("@repo/backend-shared");
-    const mediaName = `${typeidUnboxed("media")}.jpg`;
+    const mediaName = `${typeidUnboxed("media")}.${extension}`;
     await cloud.uploadMedia({
       host,
       sessionCookie: `session=${sessionId}`,
@@ -774,6 +775,20 @@ describe("tus uploads from the sync client", () => {
       image_metadata: 0,
       file: "not really a jpg",
     });
+  });
+
+  it("has a PDF read here, but not a picture", async () => {
+    const queuedFor = async (extension: string) => {
+      const mediaName = await upload("x", false, undefined, extension);
+      return query(
+        `delete from graphile_worker._private_jobs j using app_public.medias m
+         where m.media_name = $1 and j.key = 'read_pdf:' || m.id
+         returning j.key`,
+        [mediaName],
+      );
+    };
+    expect(await queuedFor("pdf")).toHaveLength(1);
+    expect(await queuedFor("jpg")).toHaveLength(0);
   });
 
   it("keeps a user upload a user upload", async () => {

@@ -3,11 +3,11 @@ import path from "node:path";
 
 import preset from "./graphile.config";
 import { poolSizes } from "./metrics";
-import { concurrencyOf, isSlowTask } from "./pools";
+import { POOLS, PoolName, concurrencyOf, poolOf } from "./pools";
 
-const pick = (tasks: TaskList, slow: boolean) =>
+const pick = (tasks: TaskList, pool: PoolName) =>
   Object.fromEntries(
-    Object.entries(tasks).filter(([id]) => isSlowTask(id) === slow),
+    Object.entries(tasks).filter(([id]) => poolOf(id) === pool),
   );
 
 const main = async () => {
@@ -15,34 +15,31 @@ const main = async () => {
     { preset },
     path.join(__dirname, "tasks"),
   );
-  const fast = concurrencyOf(process.env.WORKER_CONCURRENCY);
-  const slow = concurrencyOf(process.env.SLOW_WORKER_CONCURRENCY);
-  poolSizes.set("fast", fast).set("slow", slow);
+  const sizes: Record<PoolName, number> = {
+    fast: concurrencyOf(process.env.WORKER_CONCURRENCY),
+    slow: concurrencyOf(process.env.SLOW_WORKER_CONCURRENCY),
+    external: 1,
+  };
+  for (const pool of POOLS) poolSizes.set(pool, sizes[pool]);
   const runners: Runner[] = [];
   const stop = () =>
     Promise.allSettled(runners.map((runner) => runner.stop())).then(release);
 
   try {
-    runners.push(
-      await run({
-        preset,
-        concurrency: fast,
-        maxPoolSize: Math.max(10, fast * 2),
-        taskList: pick(tasks, false),
-        crontabFile: path.join(__dirname, "../crontab"),
-      }),
-    );
-    runners.push(
-      await run({
-        preset,
-        concurrency: slow,
-        maxPoolSize: Math.max(10, slow * 2),
-        taskList: pick(tasks, true),
-        // The fast pool runs the crontab
-        parsedCronItems: [],
-      }),
-    );
-    // Either pool ending (a signal, or a crash) ends both
+    for (const pool of POOLS) {
+      runners.push(
+        await run({
+          preset,
+          concurrency: sizes[pool],
+          maxPoolSize: Math.max(10, sizes[pool] * 2),
+          taskList: pick(tasks, pool),
+          ...(pool === "fast"
+            ? { crontabFile: path.join(__dirname, "../crontab") }
+            : { parsedCronItems: [] }),
+        }),
+      );
+    }
+    // Any pool ending (a signal, or a crash) ends them all
     await Promise.race(runners.map((runner) => runner.promise));
   } finally {
     await stop();

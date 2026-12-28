@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict aWNSSCRkuCvuHA2LxbHEZhKqBO7ZSrgAZgoo9gmh43gTIxabqVHYBnQdFMu0Nyq
+\restrict 6pKw4cZ2Z4Z6JprY0Jyfg98864K5uknsFfkXYEDoPVZU9TdV5cF4SSTbQ9wdivd
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6738,6 +6738,62 @@ CREATE VIEW app_private.renderer_session_durations AS
 
 
 --
+-- Name: slide_infos; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.slide_infos (
+    media_id uuid NOT NULL,
+    page integer NOT NULL,
+    text text NOT NULL,
+    description text NOT NULL,
+    is_private boolean NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
+-- Name: TABLE slide_infos; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON TABLE app_private.slide_infos IS 'What AI read on each page of a PDF, seen by itself.';
+
+
+--
+-- Name: COLUMN slide_infos.media_id; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.slide_infos.media_id IS 'The PDF.';
+
+
+--
+-- Name: COLUMN slide_infos.page; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.slide_infos.page IS 'From 1.';
+
+
+--
+-- Name: COLUMN slide_infos.text; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.slide_infos.text IS 'Word for word.';
+
+
+--
+-- Name: COLUMN slide_infos.description; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.slide_infos.description IS 'What the pictures show.';
+
+
+--
+-- Name: COLUMN slide_infos.is_private; Type: COMMENT; Schema: app_private; Owner: -
+--
+
+COMMENT ON COLUMN app_private.slide_infos.is_private IS 'It shows bank details or a list of names, so the text and description were not kept.';
+
+
+--
 -- Name: organization_memberships; Type: TABLE; Schema: app_public; Owner: -
 --
 
@@ -7640,6 +7696,14 @@ ALTER TABLE ONLY app_private.connect_pg_simple_sessions
 
 ALTER TABLE ONLY app_private.sessions
     ADD CONSTRAINT sessions_pkey PRIMARY KEY (uuid);
+
+
+--
+-- Name: slide_infos slide_infos_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.slide_infos
+    ADD CONSTRAINT slide_infos_pkey PRIMARY KEY (media_id, page);
 
 
 --
@@ -9900,6 +9964,14 @@ ALTER TABLE ONLY app_private.sessions
 
 
 --
+-- Name: slide_infos slide_infos_media_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.slide_infos
+    ADD CONSTRAINT slide_infos_media_id_fkey FOREIGN KEY (media_id) REFERENCES app_public.medias(id) ON DELETE CASCADE;
+
+
+--
 -- Name: sponsorship_applications sponsorship_applications_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -10692,6 +10764,12 @@ ALTER TABLE app_private.project_recording_sync ENABLE ROW LEVEL SECURITY;
 --
 
 ALTER TABLE app_private.sessions ENABLE ROW LEVEL SECURITY;
+
+--
+-- Name: slide_infos; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.slide_infos ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: sponsorship_applications; Type: ROW SECURITY; Schema: app_private; Owner: -
@@ -14069,5 +14147,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter REVOKE ALL ON FUNCTIONS FROM 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict aWNSSCRkuCvuHA2LxbHEZhKqBO7ZSrgAZgoo9gmh43gTIxabqVHYBnQdFMu0Nyq
+\unrestrict 6pKw4cZ2Z4Z6JprY0Jyfg98864K5uknsFfkXYEDoPVZU9TdV5cF4SSTbQ9wdivd
 

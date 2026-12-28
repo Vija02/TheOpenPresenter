@@ -51,6 +51,7 @@ export interface MediaHandlerInterface {
     extraMetadata?: { mediaIdOrUUID?: string; projectId?: string },
   ): Promise<void>;
 
+  queueReadPdf(mediaUUID: string): Promise<void>;
   processCompletedMedia(
     mediaName: string,
     options?: { isUserUploaded?: boolean },
