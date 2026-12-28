@@ -178,6 +178,10 @@ export const useVideoPlayerControls = () => {
       }
     };
 
+    const setCaptions = (enabled: boolean) => {
+      mutableRendererData.captions = enabled;
+    };
+
     const addVideos = (videos: UniversalVideo[]) => {
       // Otherwise autoplay could pick up partway into the new videos
       rebase();
@@ -216,6 +220,7 @@ export const useVideoPlayerControls = () => {
       setRepeatMode,
       setPlaybackRate,
       setAutoplay,
+      setCaptions,
       addVideos,
       removeVideo,
       moveVideo,

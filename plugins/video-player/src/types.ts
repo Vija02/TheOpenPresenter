@@ -14,4 +14,5 @@ export type PluginRendererData = PluginRendererState & {
   videoStates: Record<string, VideoPlaybackState>;
   autoplay?: boolean;
   repeatMode?: SequenceRepeat;
+  captions?: boolean;
 };

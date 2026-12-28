@@ -7,6 +7,7 @@ import {
   useComputedPlaybackState,
 } from "../useComputedPlaybackState";
 import { useVideoUrl } from "./useVideoUrl";
+import { YouTubeCaptionsApi, useYouTubeCaptions } from "./youtubeCaptions";
 import { getWarmedStartLevel } from "../preload/videoPreload";
 import ReactPlayer from "react-player";
 import { Config } from "react-player/types";
@@ -25,6 +26,7 @@ export type VideoPlayerProps = {
   onEnded?: () => void;
   config?: Config;
   forceLoop?: boolean;
+  captions?: boolean;
   preload?: "none" | "metadata" | "auto";
 };
 
@@ -38,6 +40,7 @@ export const VideoPlayer = ({
   onEnded,
   config,
   forceLoop,
+  captions = false,
   preload = "auto",
 }: VideoPlayerProps) => {
   const pluginApi = usePluginAPI();
@@ -69,6 +72,9 @@ export const VideoPlayer = ({
   const hasInitialSeekRef = useRef(false);
 
   const { videoUrl, isYouTube } = useVideoUrl(video);
+
+  const [youTubeApi, setYouTubeApi] = useState<YouTubeCaptionsApi | null>(null);
+  useYouTubeCaptions(youTubeApi, captions);
 
   const [loaded, setLoaded] = useState(false);
 
@@ -173,6 +179,10 @@ export const VideoPlayer = ({
         }}
         onLoadedMetadata={() => {
           setReady(true);
+          if (isYouTube) {
+            const player = ref.current as { api?: YouTubeCaptionsApi } | null;
+            setYouTubeApi(player?.api ?? null);
+          }
         }}
         onLoadedData={() => {
           setLoaded(true);
@@ -196,7 +206,7 @@ export const VideoPlayer = ({
           },
           youtube: {
             referrerpolicy: "strict-origin-when-cross-origin",
-            cc_load_policy: 0,
+            cc_load_policy: 1,
             ...config?.youtube,
           },
         }}

@@ -38,6 +38,8 @@ const VideoPlayerRendererInner = ({
 
   const videos = pluginApi.scene.useData((x) => x.pluginData.videos);
 
+  const captions = pluginApi.renderer.useData((x) => x.captions) ?? false;
+
   const saveDuration = useSaveVideoDuration(videoId);
 
   const currentVideo = useMemo(
@@ -61,6 +63,7 @@ const VideoPlayerRendererInner = ({
     <VideoPlayer
       video={currentVideo}
       playbackState={scaledPlaybackState}
+      captions={captions}
       onDurationChange={saveDuration}
       onAwarenessLoadingChange={(isLoading: boolean) => {
         pluginApi.awareness.setAwarenessStateData({ isLoading });

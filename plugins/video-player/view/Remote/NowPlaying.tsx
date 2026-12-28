@@ -5,7 +5,11 @@ import {
   UniversalVideo,
   VideoPlaybackState,
 } from "@repo/video";
-import { VideoPlayer, useComputedPlaybackState } from "@repo/video/client";
+import {
+  VideoPlayer,
+  isYouTubeUrl,
+  useComputedPlaybackState,
+} from "@repo/video/client";
 import { useMemo } from "react";
 import {
   FaBackwardStep,
@@ -13,7 +17,7 @@ import {
   FaPause,
   FaPlay,
 } from "react-icons/fa6";
-import { MdRepeat, MdRepeatOne } from "react-icons/md";
+import { MdClosedCaption, MdRepeat, MdRepeatOne } from "react-icons/md";
 import { TbPlayerTrackNext } from "react-icons/tb";
 import { Scrubber } from "react-scrubber";
 
@@ -36,12 +40,14 @@ export const NowPlaying = ({
   video,
   playbackState,
   autoplay,
+  captions,
   repeatMode,
   controls,
 }: {
   video: UniversalVideo;
   playbackState: VideoPlaybackState;
   autoplay: boolean;
+  captions: boolean;
   repeatMode: SequenceRepeat;
   controls: VideoPlayerControls;
 }) => {
@@ -60,6 +66,7 @@ export const NowPlaying = ({
   const autoplayLabel = autoplay
     ? "Autoplay on: plays the next video when one finishes"
     : "Autoplay off";
+  const captionsLabel = captions ? "Captions on" : "Captions off";
 
   return (
     <div
@@ -76,6 +83,7 @@ export const NowPlaying = ({
             key={video.id}
             video={video}
             playbackState={previewPlaybackState}
+            captions={captions}
             onDurationChange={saveDuration}
           />
         </div>
@@ -152,6 +160,17 @@ export const NowPlaying = ({
           >
             <TbPlayerTrackNext />
           </Button>
+          {isYouTubeUrl(video.url) && (
+            <Button
+              variant={captions ? "default" : "ghost"}
+              size="sm"
+              onClick={() => controls.setCaptions(!captions)}
+              aria-label={captionsLabel}
+              title={captionsLabel}
+            >
+              <MdClosedCaption />
+            </Button>
+          )}
           <SpeedButton
             playbackRate={playbackState.playbackRate ?? 1}
             controls={controls}

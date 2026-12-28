@@ -292,6 +292,7 @@ const onRendererDataCreated = (
   rendererData.set("videoStates", new Y.Map<any>() as TypedMap<any>);
   rendererData.set("autoplay", false);
   rendererData.set("repeatMode", "off");
+  rendererData.set("captions", false);
 
   return {};
 };

@@ -126,3 +126,51 @@ export const stubVideoPlayerYoutube = async (
       route.fulfill({ status: 200, contentType: "text/html", body: "" }),
   );
 };
+
+/**
+ * A stand-in for YouTube's player script that only knows about captions. The
+ * frame it runs in keeps the language showing in `window.shownCaptions`.
+ * Call after `stubVideoPlayerYoutube`, which blanks the script otherwise.
+ */
+export const stubYoutubeCaptions = (context: BrowserContext) =>
+  context.route("https://www.youtube.com/iframe_api", (route) =>
+    route.fulfill({
+      contentType: "text/javascript",
+      body: `
+        window.shownCaptions = "en";
+        window.YT = {
+          PlayerState: {},
+          Player: class {
+            constructor(_iframe, { events }) {
+              setTimeout(() => events.onReady());
+            }
+            addEventListener() {}
+            removeEventListener() {}
+            getOptions() { return ["captions"]; }
+            getOption(_module, option) {
+              return option === "track" ? { languageCode: "en" } : [];
+            }
+            setOption(_module, _option, track) {
+              window.shownCaptions = track.languageCode ?? null;
+            }
+            getDuration() { return 120; }
+            getCurrentTime() { return 0; }
+            getVideoLoadedFraction() { return 0; }
+            getVolume() { return 100; }
+            getPlaybackRate() { return 1; }
+            getPlayerState() { return -1; }
+            isMuted() { return true; }
+            setVolume() {}
+            setPlaybackRate() {}
+            mute() {}
+            unMute() {}
+            seekTo() {}
+            playVideo() {}
+            pauseVideo() {}
+            destroy() {}
+          },
+        };
+        window.onYouTubeIframeAPIReady?.();
+      `,
+    }),
+  );
