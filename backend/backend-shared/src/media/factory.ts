@@ -373,6 +373,24 @@ export const createMediaHandler = <T extends OurDataStore>(
       }
     }
 
+    async queueReadPdf(mediaUUID: string) {
+      try {
+        await this.withPgClient((client) =>
+          client.query(
+            `select graphile_worker.add_job(
+               'medias__read_pdf', $1::json, job_key := $2,
+               run_at := now() + interval '1 minute',
+               max_attempts := 5
+             )`,
+            [JSON.stringify({ id: mediaUUID }), `read_pdf:${mediaUUID}`],
+          ),
+        );
+      } catch (err) {
+        // Not worth failing the upload over
+        logger.warn({ err, mediaUUID }, "Failed to queue reading the PDF");
+      }
+    }
+
     async processCompletedMedia(
       mediaName: string,
       options?: { isUserUploaded?: boolean; normalizeLoudness?: boolean },
@@ -438,6 +456,10 @@ export const createMediaHandler = <T extends OurDataStore>(
         await this.queueAudioTranscode(uuid, {
           normalizeLoudness: options?.normalizeLoudness ?? true,
         });
+      }
+
+      if (fileExtension.toLowerCase() === "pdf") {
+        await this.queueReadPdf(uuid);
       }
     }
   };

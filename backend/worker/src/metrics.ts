@@ -13,7 +13,7 @@ import "graphile-worker";
 import os from "node:os";
 import pg from "pg";
 
-import { isSlowTask } from "./pools";
+import { poolOf } from "./pools";
 
 const WAIT_BUCKETS = [
   0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200,
@@ -112,8 +112,6 @@ const setupMeter = (connectionString: string | undefined, schema: string) => {
     }),
   };
 };
-
-const poolOf = (task: string) => (isSlowTask(task) ? "slow" : "fast");
 
 /** Slots per pool, set by the entry point that starts them */
 export const poolSizes = new Map<string, number>();

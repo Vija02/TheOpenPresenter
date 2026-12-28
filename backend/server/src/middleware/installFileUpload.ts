@@ -369,6 +369,8 @@ export default (app: Express) => {
           isUserUploaded,
           normalizeLoudness: upload.metadata?.normalizeLoudness !== "0",
         });
+      } else if (splittedKey[1]?.toLowerCase() === "pdf") {
+        await mediaHandler.queueReadPdf(uuid);
       }
 
       return res;
