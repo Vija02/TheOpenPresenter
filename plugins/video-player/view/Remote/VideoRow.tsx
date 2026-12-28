@@ -3,12 +3,20 @@ import { CSS } from "@dnd-kit/utilities";
 import { formatDuration } from "@repo/lib";
 import { Button, cn } from "@repo/ui";
 import { InternalVideo, UniversalVideo } from "@repo/video";
+import { isYouTubeUrl } from "@repo/video/client";
 import { FaPause, FaPlay } from "react-icons/fa6";
 import { IoMdClose } from "react-icons/io";
 import { VscGripper } from "react-icons/vsc";
 
 import { VideoThumbnail } from "./VideoThumbnail";
 import { VideoPlayerControls } from "./useVideoPlayerControls";
+
+const getSourceLabel = (video: UniversalVideo) => {
+  if (video.isInternalVideo) return "Uploaded";
+  if (isYouTubeUrl(video.url)) return "YouTube";
+  if (video.url.includes("vimeo.com")) return "Vimeo";
+  return "Link";
+};
 
 export const VideoRow = ({
   video,
@@ -36,7 +44,7 @@ export const VideoRow = ({
   const isProcessing =
     !!video.isInternalVideo && !(video as InternalVideo).hlsMediaName;
   const details = [
-    video.isInternalVideo ? "Uploaded" : "YouTube",
+    getSourceLabel(video),
     (video.metadata.duration ?? 0) > 0
       ? formatDuration(video.metadata.duration! * 1000)
       : null,

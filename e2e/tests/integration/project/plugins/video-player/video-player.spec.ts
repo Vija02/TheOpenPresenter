@@ -330,6 +330,9 @@ test.describe("Video Player Plugin: phone", () => {
 
     const nowPlaying = videoPlayerPlugin.nowPlaying;
     await expect(nowPlaying).toContainText("01:00");
+    await expect(videoPlayerPlugin.videos.first()).toContainText(
+      "Link • 01:00",
+    );
     await expect(
       nowPlaying.getByRole("button", { name: "Pause", exact: true }),
     ).toBeVisible();
