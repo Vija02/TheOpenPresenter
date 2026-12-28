@@ -33,6 +33,52 @@ export const listPastSessions = async (
   return rows;
 };
 
+export type ReviewSession = PastSession & {
+  projectId: string;
+  projectSlug: string;
+  organizationId: string;
+  organizationName: string;
+  organizationSlug: string;
+  organizationType: string;
+  experimentalFeaturesEnabled: boolean;
+  status: "added" | "recorded" | "dismissed" | "suggested";
+};
+
+/** Admin review*/
+export const listReviewSessions = async (
+  pool: Pool,
+  { id = null, limit }: { id?: string | null; limit: number },
+): Promise<ReviewSession[]> => {
+  const { rows } = await pool.query<ReviewSession>(
+    `select g.id, p.name as "projectName",
+            g.started_at as "startedAt", g.ended_at as "endedAt",
+            p.id as "projectId", p.slug as "projectSlug",
+            o.id as "organizationId", o.name as "organizationName",
+            o.slug as "organizationSlug",
+            upper(o.organization_type::text) as "organizationType",
+            o.experimental_features_enabled as "experimentalFeaturesEnabled",
+            case
+              when exists (
+                select 1 from app_public.capture_takes t
+                 where t.project_id = p.id and t.cancelled_at is null
+                   and t.started_at = g.started_at
+                   and t.stopped_at = g.ended_at) then 'added'
+              when not ${NOT_RECORDED} then 'recorded'
+              when g.dismissed_at is not null then 'dismissed'
+              else 'suggested'
+            end as status
+       from app_private.past_session_guesses g
+       join app_public.projects p on p.id = g.project_id
+       join app_public.organizations o on o.id = p.organization_id
+      where g.started_at is not null and not o.is_practice
+        and ($1::uuid is null or g.id = $1)
+      order by g.started_at desc
+      limit $2`,
+    [id, limit],
+  );
+  return rows;
+};
+
 export const keepPastSessions = async (
   pool: Pool,
   organizationId: string,

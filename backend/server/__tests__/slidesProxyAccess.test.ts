@@ -85,6 +85,15 @@ describe("canViewProject", () => {
     expect(await canViewProject(api(), {}, projectId)).toBe(false);
   });
 
+  it("lets admins in", async () => {
+    await query(
+      `update app_public.users set is_admin = true
+        where username = 'testuser_proxyb'`,
+    );
+    const req = { user: { session_id: otherSession } };
+    expect(await canViewProject(api(), req, projectId)).toBe(true);
+  });
+
   it("lets anyone see a public project, like the document websocket", async () => {
     await query(
       `update app_public.projects set is_public = true where id = $1`,

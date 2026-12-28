@@ -58,9 +58,19 @@ const useViewPrefs = create<{
 export const RecordingPlayer = ({
   session,
   orgSlug,
+  review,
 }: {
-  session: OrganizationSession;
+  session: Pick<
+    OrganizationSession,
+    | "id"
+    | "projectName"
+    | "projectSlug"
+    | "startedAt"
+    | "endedAt"
+    | "inProgress"
+  >;
   orgSlug: string;
+  review?: { backHref: string; organizationName: string };
 }) => {
   const [params, setParams] = useSearchParams();
   const outputId = params.get("output") ?? "1";
@@ -249,7 +259,7 @@ export const RecordingPlayer = ({
       content: (
         <iframe
           ref={frame}
-          src={`/render/${projectPath}?replay=1&renderer=1`}
+          src={`/render/${projectPath}?replay=1&renderer=1${review ? `&review=${session.id}` : ""}`}
           className="absolute inset-0 size-full border-0"
           allow="autoplay"
           title="Replay"
@@ -326,12 +336,14 @@ export const RecordingPlayer = ({
         {!fullscreen && (
           <header className="flex h-12 shrink-0 items-center gap-3 border-b border-stroke px-3 text-sm">
             <Link
-              href={`/o/${orgSlug}/recordings`}
-              aria-label="All recordings"
+              href={review?.backHref ?? `/o/${orgSlug}/recordings`}
+              aria-label={review ? "All sessions" : "All recordings"}
               className="flex shrink-0 items-center gap-1 text-secondary no-underline hover:text-primary hover:no-underline"
             >
               <MdArrowBack className="size-5" />
-              <span className="hidden sm:inline">Recordings</span>
+              <span className="hidden sm:inline">
+                {review ? "Sessions" : "Recordings"}
+              </span>
             </Link>
             <div className="hidden h-5 w-px shrink-0 bg-stroke sm:block" />
             <div className="min-w-0">
@@ -342,30 +354,38 @@ export const RecordingPlayer = ({
                 {formatDay(started)}
               </p>
             </div>
-            <a
-              href={`/app/${projectPath}`}
-              target="_blank"
-              rel="noreferrer"
-              title="Open project"
-              className="shrink-0 text-secondary hover:text-blue-600"
-            >
-              <MdOpenInNew className="size-4" />
-            </a>
+            {review ? (
+              <span className="truncate text-xs text-secondary">
+                {review.organizationName}
+              </span>
+            ) : (
+              <a
+                href={`/app/${projectPath}`}
+                target="_blank"
+                rel="noreferrer"
+                title="Open project"
+                className="shrink-0 text-secondary hover:text-blue-600"
+              >
+                <MdOpenInNew className="size-4" />
+              </a>
+            )}
             <span className="hidden shrink-0 text-xs text-secondary md:inline">
               {formatDay(started)}
             </span>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {layout !== "phone" && screenPicker}
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label="Share"
-                disabled={!loaded}
-                onClick={() => setSharing(true)}
-              >
-                <MdIosShare className="size-4" />
-                <span className="max-sm:hidden">Share</span>
-              </Button>
+              {!review && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  aria-label="Share"
+                  disabled={!loaded}
+                  onClick={() => setSharing(true)}
+                >
+                  <MdIosShare className="size-4" />
+                  <span className="max-sm:hidden">Share</span>
+                </Button>
+              )}
             </div>
           </header>
         )}
