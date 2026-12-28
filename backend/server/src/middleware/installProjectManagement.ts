@@ -26,6 +26,7 @@ const paths = [
   "/unsubscribe",
   "/verify",
   "/camera",
+  "/admin",
 ];
 
 export default async function installProjectManagement(

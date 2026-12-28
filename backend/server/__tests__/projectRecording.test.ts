@@ -14,12 +14,14 @@ import {
   dismissPastSessions,
   keepPastSessions,
   listPastSessions,
+  listReviewSessions,
 } from "../src/recording/pastSessions";
 import {
   ProjectRecorder,
   authorFromOrigin,
   groupByAuthor,
 } from "../src/recording/projectRecorder";
+import { adminUserId } from "../src/utils/adminUserId";
 
 const ORG_PREFIX = "testprojectrecording";
 
@@ -833,6 +835,49 @@ describe("past sessions", () => {
     expect(await listPastSessions(pool, orgId, 10)).toHaveLength(1);
     await dismissPastSessions(pool, orgId, [id]);
     expect(await listPastSessions(pool, orgId, 10)).toEqual([]);
+  });
+
+  it("lists what became of each one for admins", async () => {
+    const suggested = await guess(0, 60);
+    const added = await guess(200, 260);
+    const recorded = await guess(400, 460);
+    const dismissed = await guess(600, 660);
+    const notPresented = await guess(800, 860, false);
+    const user = await createUser("testrecording_a", "Alice");
+    await keepPastSessions(pool, orgId, user.userId, [added]);
+    await query(
+      `insert into app_public.capture_takes
+         (organization_id, project_id, started_by, started_at, stopped_by, stopped_at)
+       values ($1, $2, $3, $4, $3, $5)`,
+      [orgId, projectId, user.userId, at(430), at(490)],
+    );
+    await dismissPastSessions(pool, orgId, [dismissed]);
+
+    const all = await listReviewSessions(pool, { limit: 1000 });
+    expect(
+      all
+        .filter((s) => s.organizationId === orgId)
+        .map((s) => [s.id, s.status]),
+    ).toEqual([
+      [dismissed, "dismissed"],
+      [recorded, "recorded"],
+      [added, "added"],
+      [suggested, "suggested"],
+    ]);
+
+    const one = (id: string) => listReviewSessions(pool, { id, limit: 1 });
+    expect(await one(added)).toMatchObject([{ id: added, projectId }]);
+    expect(await one(notPresented)).toEqual([]);
+  });
+
+  it("only takes an admin's session as an admin", async () => {
+    const user = await createUser("testrecording_a", "Alice");
+    expect(await adminUserId(pool, user.sessionId)).toBe(null);
+    expect(await adminUserId(pool, undefined)).toBe(null);
+    await query(`update app_public.users set is_admin = true where id = $1`, [
+      user.userId,
+    ]);
+    expect(await adminUserId(pool, user.sessionId)).toBe(user.userId);
   });
 
   it("doesn't add another organization's", async () => {

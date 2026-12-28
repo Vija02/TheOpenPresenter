@@ -8,6 +8,7 @@ import {
   ErrorProvider,
   PluginDataProvider,
   PluginMetaDataProvider,
+  type ProjectOverride,
 } from "@repo/shared";
 import { useData, useHandleKeyPress, usePluginData } from "@repo/shared";
 import { Suspense, lazy, useEffect, useMemo } from "react";
@@ -21,6 +22,7 @@ import { OutputPresenceReporter } from "./OutputPresence";
 import { Screen } from "./Screen";
 import { isNdiPage, isTransparentPage } from "./pageOptions";
 import { LookSample } from "./preview/LookSample";
+import { ReviewProject } from "./replay/ReviewProject";
 
 const ReplayRoot = lazy(() =>
   import("./replay/ReplayRoot").then((m) => ({ default: m.ReplayRoot })),
@@ -101,22 +103,33 @@ function Root() {
     };
   }, [hostElementId, hostSpec, lookSample]);
 
+  const reviewId = useMemo(
+    () => new URLSearchParams(search).get("review"),
+    [search],
+  );
+
   if (isReplay) {
-    return (
+    const replay = (projectOverride?: ProjectOverride) => (
       <PluginMetaDataProvider
         orgSlug={orgSlug!}
         projectSlug={projectSlug!}
         type="renderer"
+        projectOverride={projectOverride}
       >
         <OrganizationFonts />
         <ErrorProvider>
           <AudioCheckProvider>
             <Suspense fallback={null}>
-              <ReplayRoot rendererId={rendererId} />
+              <ReplayRoot rendererId={rendererId} reviewId={reviewId} />
             </Suspense>
           </AudioCheckProvider>
         </ErrorProvider>
       </PluginMetaDataProvider>
+    );
+    return reviewId ? (
+      <ReviewProject reviewId={reviewId}>{replay}</ReviewProject>
+    ) : (
+      replay()
     );
   }
 

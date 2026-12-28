@@ -7,13 +7,16 @@ import {
   dismissPastSessions,
   keepPastSessions,
   listPastSessions,
+  listReviewSessions,
 } from "../recording/pastSessions";
+import { adminUserId } from "../utils/adminUserId";
 import { withUserPgPool } from "../utils/withUserPgPool";
 import { getRootPgPool } from "./installDatabasePools";
 
 const MAX_WINDOW_MS = 12 * 60 * 60_000;
 const MAX_SESSIONS = 200;
 const MAX_PAST_SESSIONS = 100;
+const MAX_REVIEW_SESSIONS = 500;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const memberProject = async (
@@ -195,8 +198,99 @@ const installRecordingSync = (app: Express) => {
   );
 };
 
+const toWindowResponse = (window: recording.ReplayWindow) => ({
+  checkpoint: window.checkpoint && {
+    at: window.checkpoint.at,
+    state: window.checkpoint.state.toString("base64"),
+  },
+  updates: window.updates.map((u) => ({
+    at: u.at,
+    author: u.author,
+    source: u.source,
+    update: u.update.toString("base64"),
+  })),
+  truncated: window.truncated,
+});
+
+const installReview = (app: Express) => {
+  const pool = getRootPgPool(app);
+
+  app.use("/projectRecording/review", async (req, res, next) => {
+    try {
+      const adminId = await adminUserId(pool, req.user?.session_id);
+      if (!adminId) {
+        res.status(404).json({ error: "Not found" });
+        return;
+      }
+      res.locals.adminId = adminId;
+      next();
+    } catch (err) {
+      logger.error({ err }, "Failed to check for an admin");
+      res.status(500).json({ error: "Failed to load sessions" });
+    }
+  });
+
+  const sessionForRequest = async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const [session] =
+      id && UUID.test(id)
+        ? await listReviewSessions(pool, { id, limit: 1 })
+        : [];
+    if (!session) res.status(404).json({ error: "Session not found" });
+    return session ?? null;
+  };
+
+  app.get("/projectRecording/review/sessions", async (_req, res) => {
+    try {
+      const sessions = await listReviewSessions(pool, {
+        limit: MAX_REVIEW_SESSIONS,
+      });
+      res.json({ sessions });
+    } catch (err) {
+      logger.error({ err }, "Failed to list sessions to review");
+      res.status(500).json({ error: "Failed to load sessions" });
+    }
+  });
+
+  app.get("/projectRecording/review/sessions/:id", async (req, res) => {
+    try {
+      const session = await sessionForRequest(req, res);
+      if (session) res.json({ session });
+    } catch (err) {
+      logger.error({ err }, "Failed to load a session to review");
+      res.status(500).json({ error: "Failed to load the session" });
+    }
+  });
+
+  app.get("/projectRecording/review/sessions/:id/window", async (req, res) => {
+    try {
+      const session = await sessionForRequest(req, res);
+      if (!session) return;
+      logger.info(
+        {
+          adminId: res.locals.adminId,
+          guessId: session.id,
+          projectId: session.projectId,
+        },
+        "Admin is reviewing a session",
+      );
+      const window = await recording.loadReplayWindow(
+        pool,
+        session.projectId,
+        session.startedAt,
+        session.endedAt,
+      );
+      res.json(toWindowResponse(window));
+    } catch (err) {
+      logger.error({ err }, "Failed to load a session to review");
+      res.status(500).json({ error: "Failed to load the session" });
+    }
+  });
+};
+
 export default (app: Express) => {
   installRecordingSync(app);
+  installReview(app);
 
   app.get("/projectRecording/organizationSessions", async (req, res) => {
     try {
@@ -294,19 +388,7 @@ export default (app: Express) => {
         from,
         to,
       );
-      res.json({
-        checkpoint: window.checkpoint && {
-          at: window.checkpoint.at,
-          state: window.checkpoint.state.toString("base64"),
-        },
-        updates: window.updates.map((u) => ({
-          at: u.at,
-          author: u.author,
-          source: u.source,
-          update: u.update.toString("base64"),
-        })),
-        truncated: window.truncated,
-      });
+      res.json(toWindowResponse(window));
     } catch (err) {
       logger.error({ err }, "Failed to load recording window");
       res.status(500).json({ error: "Failed to load recording" });

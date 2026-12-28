@@ -17,7 +17,10 @@ export const canViewProject = async (
       (req.session as GuestSession | undefined)?.screenGuestSession?.id ?? null,
   });
   const { rows } = await db.query(
-    "select 1 from app_public.projects where id = $1",
+    `select 1 from app_public.projects where id = $1
+     union all
+     select 1 from app_public.users
+      where id = app_public.current_user_id() and is_admin`,
     [projectId],
   );
   return rows.length > 0;

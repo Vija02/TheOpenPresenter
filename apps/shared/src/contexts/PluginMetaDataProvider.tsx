@@ -20,6 +20,14 @@ type Project = NonNullable<
   | RendererBasePluginQuery["publicOrGuestProject"]
 >;
 
+/** For a project the visitor can't look up themselves */
+export type ProjectOverride = {
+  project: Project;
+  organizationId: string;
+  organizationType: OrganizationType | null;
+  experimentalFeaturesEnabled: boolean;
+};
+
 type PluginMeta =
   | RendererBasePluginQuery["pluginMeta"]
   | RemoteBasePluginQuery["pluginMeta"];
@@ -72,12 +80,14 @@ export function PluginMetaDataProvider({
   projectSlug,
   type,
   projectOptional = false,
+  projectOverride,
 }: React.PropsWithChildren<{
   orgSlug: string;
   projectSlug: string;
   type: "remote" | "renderer";
   /** For pages that don't read the project, eg. look previews in settings */
   projectOptional?: boolean;
+  projectOverride?: ProjectOverride;
 }>) {
   const useFunc =
     type === "remote" ? useRemoteBasePluginQuery : useRendererBasePluginQuery;
@@ -88,6 +98,7 @@ export function PluginMetaDataProvider({
   );
 
   const project = useMemo(() => {
+    if (projectOverride) return projectOverride.project;
     if (
       pluginMetaData?.organizationBySlug?.projects.nodes &&
       pluginMetaData?.organizationBySlug?.projects.nodes.length > 0
@@ -96,6 +107,7 @@ export function PluginMetaDataProvider({
     }
     return pluginMetaData?.publicOrGuestProject ?? null;
   }, [
+    projectOverride,
     pluginMetaData?.organizationBySlug?.projects.nodes,
     pluginMetaData?.publicOrGuestProject,
   ]);
@@ -110,6 +122,7 @@ export function PluginMetaDataProvider({
       : null;
 
   const organizationId = useMemo(() => {
+    if (projectOverride) return projectOverride.organizationId;
     if (
       pluginMetaData?.organizationBySlug?.projects.nodes &&
       pluginMetaData?.organizationBySlug?.projects.nodes.length > 0
@@ -122,6 +135,7 @@ export function PluginMetaDataProvider({
       null
     );
   }, [
+    projectOverride,
     pluginMetaData?.organizationBySlug?.id,
     pluginMetaData?.organizationBySlug?.projects.nodes,
     pluginMetaData?.publicOrGuestProject,
@@ -148,10 +162,16 @@ export function PluginMetaDataProvider({
 
     identifyUser({
       userId: currentUserId,
-      organizationId,
-      organizationSlug: orgSlug,
+      ...(!projectOverride && { organizationId, organizationSlug: orgSlug }),
     });
-  }, [currentUserId, organizationId, orgSlug, pluginMetaData, loading]);
+  }, [
+    currentUserId,
+    organizationId,
+    orgSlug,
+    projectOverride,
+    pluginMetaData,
+    loading,
+  ]);
 
   // Register client plugin files. Not in useEffect due to loading behaviour
   const clientPluginViews: any[] =
@@ -207,9 +227,11 @@ export function PluginMetaDataProvider({
         orgSlug,
         organizationType:
           organizationTypeOverride ??
+          projectOverride?.organizationType ??
           pluginMetaData?.organizationBySlug?.organizationType ??
           null,
         experimentalFeaturesEnabled:
+          projectOverride?.experimentalFeaturesEnabled ??
           pluginMetaData?.organizationBySlug?.experimentalFeaturesEnabled ??
           false,
         projectSlug,

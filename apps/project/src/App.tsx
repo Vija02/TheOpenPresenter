@@ -70,6 +70,19 @@ const OrganizationSlugRecordingPage = lazyWithRetry(
   { fallback: <RecordingLoading />, catchCrashes: false },
 );
 
+const AdminSessionsPage = lazyWithRetry(
+  () => import("./pages/admin/sessions"),
+  {
+    fallback: <Skeleton className="h-40" />,
+    catchCrashes: false,
+  },
+);
+
+const AdminSessionPage = lazyWithRetry(
+  () => import("./pages/admin/sessions/[sessionId]"),
+  { fallback: <Skeleton className="h-40" />, catchCrashes: false },
+);
+
 // ========================================================================== //
 // ===============================! IMPORTANT !============================== //
 // ========================================================================== //
@@ -262,6 +275,12 @@ function App() {
         </Route>
         <Route path="/camera">
           <CameraPage />
+        </Route>
+        <Route path="/admin/sessions/:sessionId">
+          <AdminSessionPage />
+        </Route>
+        <Route path="/admin/sessions">
+          <AdminSessionsPage />
         </Route>
         {/* !! IMPORTANT !! */}
         {/* Read the notice on the top of this file */}

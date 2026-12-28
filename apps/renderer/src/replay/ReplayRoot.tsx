@@ -13,6 +13,7 @@ import {
   playUntil,
 } from "./engine";
 import { installReplayClock, replayNow, setReplayClock } from "./replayClock";
+import { reviewUrl } from "./reviewUrl";
 
 const TICK_MS = 100;
 /** With skipping on, quiet stretches longer than this jump to just before the next change */
@@ -34,7 +35,13 @@ const post = (event: ReplayEvent) =>
   window.parent?.postMessage(event, window.location.origin);
 
 /** Plays a recorded project, driven by the dashboard's replay page */
-export const ReplayRoot = ({ rendererId }: { rendererId: string }) => {
+export const ReplayRoot = ({
+  rendererId,
+  reviewId,
+}: {
+  rendererId: string;
+  reviewId: string | null;
+}) => {
   const { projectId, pluginMeta } = usePluginMetaData();
   const [doc, setDoc] = useState<Y.Doc | null>(null);
   const [docKey, setDocKey] = useState(0);
@@ -135,7 +142,11 @@ export const ReplayRoot = ({ rendererId }: { rendererId: string }) => {
       // The page may ask again before an earlier load finishes; the last one wins
       const id = ++loadId.current;
       const query = new URLSearchParams({ projectId, from, to });
-      const res = await fetch(`/projectRecording/window?${query}`);
+      const res = await fetch(
+        reviewId
+          ? `${reviewUrl(reviewId)}/window`
+          : `/projectRecording/window?${query}`,
+      );
       if (id !== loadId.current) return;
       if (!res.ok) {
         post({ type: "replay:error", message: "Couldn't load the recording" });
@@ -196,7 +207,7 @@ export const ReplayRoot = ({ rendererId }: { rendererId: string }) => {
         truncated: body.truncated,
       });
     },
-    [pluginMeta, projectId, seek, stop],
+    [pluginMeta, projectId, reviewId, seek, stop],
   );
 
   // Set up once: a fresh `load` (eg. plugin metadata refetched) mustn't
