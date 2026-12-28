@@ -150,6 +150,7 @@ export const VideoPlayer = ({
         ref={ref}
         height="100%"
         width="100%"
+        style={{ minWidth: 0, minHeight: 0 }}
         muted={muted || !canPlay}
         volume={volume}
         playbackRate={playbackState.playbackRate ?? 1}

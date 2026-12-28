@@ -4,6 +4,7 @@ import {
   PopoverContent,
   PopoverMenuItem,
   PopoverTrigger,
+  cn,
 } from "@repo/ui";
 import { FaCheck } from "react-icons/fa6";
 import { MdSpeed } from "react-icons/md";
@@ -29,10 +30,11 @@ export const SpeedButton = ({
         <Button
           variant={isNormal ? "ghost" : "default"}
           size="sm"
+          className="@max-xs:px-1.5"
           aria-label={label}
           title={label}
         >
-          <MdSpeed />
+          <MdSpeed className={cn(!isNormal && "hidden @lg:block")} />
           {!isNormal && (
             <span className="text-xs tabular-nums">{playbackRate}×</span>
           )}
