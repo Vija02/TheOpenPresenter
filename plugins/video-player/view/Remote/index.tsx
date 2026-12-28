@@ -19,7 +19,6 @@ import {
   VolumeBar,
   useDisclosure,
 } from "@repo/ui";
-import { Video } from "@repo/video";
 import { canPlay, useComputedPlaybackState } from "@repo/video/client";
 import { useCallback, useMemo, useState } from "react";
 import { FaPause, FaPlay } from "react-icons/fa6";
@@ -46,10 +45,6 @@ function isValidHttpUrl(string: string) {
 
   return url.protocol === "http:" || url.protocol === "https:";
 }
-
-// Taken from react-player /src/patterns
-export const MATCH_URL_YOUTUBE =
-  /(?:youtu\.be\/|youtube(?:-nocookie|education)?\.com\/(?:embed\/|v\/|watch\/|watch\?v=|watch\?.+&v=|shorts\/|live\/))((\w|-){11})|youtube\.com\/playlist\?list=|youtube\.com\/user\//;
 
 const VideoPlayerRemote = () => {
   const pluginApi = usePluginAPI();
@@ -107,38 +102,12 @@ const VideoPlayerRemote = () => {
     [mutableRendererData],
   );
 
-  // const { refetch: getRes } = trpc.videoPlayer.youtubeMetadata.useQuery(
-  //   { ytVideoUrl: input },
-  //   { enabled: false },
-  // );
-
   const onSearch = async () => {
     const reactPlayerCanPlay = canPlay(input);
 
-    const metadata: Video["metadata"] = {};
-
-    // const isYoutube = MATCH_URL_YOUTUBE.test(input);
-    // if (isYoutube) {
-    //   try {
-    //     const ytMetadata = await getRes();
-    //     if (!ytMetadata.data) throw ytMetadata.error;
-
-    //     metadata = {
-    //       title: ytMetadata.data.title,
-    //       duration: ytMetadata.data.duration,
-    //       thumbnailUrl: ytMetadata.data.thumbnailUrl,
-    //     };
-    //   } catch (err) {
-    //     pluginApi.log.error(
-    //       { err, url: input },
-    //       "Failed to extract youtube metadata",
-    //     );
-    //   }
-    // }
-
     if (reactPlayerCanPlay) {
       controls.addVideos([
-        { id: typeidUnboxed("video"), metadata, url: input },
+        { id: typeidUnboxed("video"), metadata: {}, url: input },
       ]);
       setIsError(false);
       setInput("");
