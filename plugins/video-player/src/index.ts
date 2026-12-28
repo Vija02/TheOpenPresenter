@@ -35,6 +35,7 @@ import {
 } from "./migrate/v1";
 import { sample } from "./sample";
 import { PluginBaseData, PluginRendererData } from "./types";
+import { getYoutubeMetadata } from "./youtubeMetadata";
 
 // TODO: HACK: Remove this soon
 let hack_serverPluginApi: ServerPluginApi;
@@ -84,6 +85,18 @@ export const init = (serverPluginApi: ServerPluginApi) => {
     pluginName,
     rendererWebComponentTag,
   );
+};
+
+let innertubePromise: Promise<Innertube> | null = null;
+const getInnertube = () => {
+  innertubePromise ??= Innertube.create({
+    cache: new UniversalCache(false),
+    generate_session_locally: true,
+  }).catch((err) => {
+    innertubePromise = null;
+    throw err;
+  });
+  return innertubePromise;
 };
 
 const onPluginDataCreated = (
@@ -179,6 +192,45 @@ const onPluginDataLoaded: RegisterOnPluginDataLoaded<
     });
   };
 
+  let isDisposed = false;
+  // One try per load, so a video that can't be read isn't asked for repeatedly
+  const lookedUpVideoIds = new Set<string>();
+
+  // For pasted links
+  const fillYoutubeMetadata = () => {
+    for (const { id, url, isInternalVideo, metadata } of data.pluginData
+      .videos) {
+      if (isInternalVideo || metadata.title || lookedUpVideoIds.has(id)) {
+        continue;
+      }
+      const youtubeId = getYouTubeID(url);
+      if (!youtubeId) continue;
+
+      lookedUpVideoIds.add(id);
+      getYoutubeMetadata(youtubeId, getInnertube, (err) => {
+        // The session may be stale or stuck, so the next lookup gets a new one
+        innertubePromise = null;
+        logger.warn({ err, url }, "YouTube lookup failed, trying oEmbed");
+      })
+        .then(({ title, thumbnailUrl, duration }) => {
+          if (isDisposed) return;
+          const target = data.pluginData.videos.find((x) => x.id === id);
+          if (!target) return;
+          target.metadata.title = title;
+          target.metadata.thumbnailUrl = thumbnailUrl;
+          // The player may have reported it already
+          if (duration && !target.metadata.duration) {
+            target.metadata.duration = duration;
+          }
+          // Reordering inserts a copy, which can miss this and need another go
+          lookedUpVideoIds.delete(id);
+        })
+        .catch((err) => {
+          logger.warn({ err, url }, "Failed to get YouTube metadata");
+        });
+    }
+  };
+
   const run = async () => {
     // Check if HLS
     for (let i = 0; i < data.pluginData.videos.length; i++) {
@@ -210,6 +262,7 @@ const onPluginDataLoaded: RegisterOnPluginDataLoaded<
 
   // Run on load
   run();
+  fillYoutubeMetadata();
   ensureVideoStatesInAllRenderers();
 
   // Watch for newly added videos
@@ -218,12 +271,14 @@ const onPluginDataLoaded: RegisterOnPluginDataLoaded<
     (x: Plugin<PluginBaseData>) => x.pluginData.videos,
     () => {
       run();
+      fillYoutubeMetadata();
       ensureVideoStatesInAllRenderers();
     },
   );
 
   return {
     dispose: () => {
+      isDisposed = true;
       unbind();
       yjsWatcher.dispose();
     },
@@ -305,42 +360,6 @@ const getAppRouter = (t: TRPCObject) => {
               duration: x.duration,
             })) as unknown as YTNodes.Video[],
             refinements: res.refinements,
-          };
-        }),
-      youtubeMetadata: t.procedure
-        .input(
-          z.object({
-            ytVideoUrl: z.string(),
-          }),
-        )
-        .query(async (opts) => {
-          const yt = await Innertube.create({
-            cache: new UniversalCache(false),
-            generate_session_locally: true,
-          });
-
-          const youtubeId = getYouTubeID(opts.input.ytVideoUrl);
-          if (!youtubeId) {
-            throw new Error("Invalid Youtube ID");
-          }
-          const res = await yt.getBasicInfo(youtubeId);
-
-          if (!res.basic_info.title) {
-            rawLogger.trace(
-              { res, ytVideoUrl: opts.input.ytVideoUrl, youtubeId },
-              "Error: Title not available.",
-            );
-
-            throw new Error("Invalid data");
-          }
-
-          return {
-            title: res.basic_info.title,
-            duration: res.basic_info.duration,
-            thumbnailUrl:
-              res.basic_info.thumbnail && res.basic_info.thumbnail.length > 0
-                ? res.basic_info.thumbnail[0]?.url
-                : "",
           };
         }),
       searchSuggestion: t.procedure
