@@ -1,5 +1,5 @@
 import { formatDuration } from "@repo/lib";
-import { Button } from "@repo/ui";
+import { Button, cn } from "@repo/ui";
 import {
   SequenceRepeat,
   UniversalVideo,
@@ -71,7 +71,12 @@ export const NowPlaying = ({
   return (
     <div
       data-testid="now-playing"
-      className="stack-col items-stretch gap-2 p-2 mb-3 border border-black/20 rounded-sm shadow-sm"
+      className={cn(
+        "stack-col items-stretch gap-2 p-2 mb-3 bg-white border-black/20 shadow-sm",
+        "@lg:border @lg:rounded-sm",
+        "@max-lg:-mx-3 @max-lg:-mt-3 @max-lg:px-3 @max-lg:border-b",
+        "@max-lg:[@media(min-height:500px)]:sticky @max-lg:[@media(min-height:500px)]:-top-3 @max-lg:[@media(min-height:500px)]:z-20",
+      )}
     >
       <div className="stack-col items-stretch gap-2">
         <div
@@ -88,7 +93,7 @@ export const NowPlaying = ({
           />
         </div>
         <div className="flex-1 min-w-0">
-          <p className="text-xs uppercase tracking-wide text-secondary">
+          <p className="hidden text-xs uppercase tracking-wide text-secondary @lg:block">
             Now playing
           </p>
           <p className="truncate font-bold">
@@ -97,11 +102,12 @@ export const NowPlaying = ({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 @lg:flex-nowrap">
-        <div className="stack-row order-2 @lg:order-none">
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-y-1 @lg:flex @lg:gap-x-2.5">
+        <div className="stack-row gap-1 order-3 @max-2xs:gap-0 @lg:gap-2.5 @lg:order-none">
           <Button
             variant="ghost"
             size="sm"
+            className="@max-2xs:px-1.5"
             onClick={controls.previous}
             aria-label="Previous"
           >
@@ -117,13 +123,14 @@ export const NowPlaying = ({
           <Button
             variant="ghost"
             size="sm"
+            className="@max-2xs:px-1.5"
             onClick={controls.next}
             aria-label="Next"
           >
             <FaForwardStep />
           </Button>
         </div>
-        <div className="stack-row basis-full order-1 @lg:order-none @lg:basis-auto @lg:flex-1 min-w-0">
+        <div className="stack-row col-span-3 order-1 min-w-0 @lg:order-none @lg:flex-1">
           <span className="text-xs tabular-nums text-secondary">
             {formatDuration(currentTimeSeconds * 1000)}
           </span>
@@ -141,10 +148,11 @@ export const NowPlaying = ({
             {duration > 0 ? formatDuration(duration * 1000) : "--:--"}
           </span>
         </div>
-        <div className="stack-row order-3 ml-auto @lg:order-none @lg:ml-0">
+        <div className="stack-row gap-0 order-2 @lg:gap-2.5 @lg:order-none">
           <Button
             variant={repeatMode === "off" ? "ghost" : "default"}
             size="sm"
+            className="@max-xs:px-1.5"
             onClick={() => controls.setRepeatMode(nextRepeatMode[repeatMode])}
             aria-label={repeatModeLabel[repeatMode]}
             title={repeatModeLabel[repeatMode]}
@@ -154,16 +162,20 @@ export const NowPlaying = ({
           <Button
             variant={autoplay ? "default" : "ghost"}
             size="sm"
+            className="@max-xs:px-1.5"
             onClick={() => controls.setAutoplay(!autoplay)}
             aria-label={autoplayLabel}
             title={autoplayLabel}
           >
             <TbPlayerTrackNext />
           </Button>
+        </div>
+        <div className="stack-row gap-0 order-4 justify-self-end @lg:gap-2.5 @lg:order-none">
           {isYouTubeUrl(video.url) && (
             <Button
               variant={captions ? "default" : "ghost"}
               size="sm"
+              className="@max-xs:px-1.5"
               onClick={() => controls.setCaptions(!captions)}
               aria-label={captionsLabel}
               title={captionsLabel}

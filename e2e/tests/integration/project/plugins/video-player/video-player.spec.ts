@@ -334,6 +334,59 @@ test.describe("Video Player Plugin: phone", () => {
       nowPlaying.getByRole("button", { name: "Pause", exact: true }),
     ).toBeVisible();
   });
+
+  test("keeps the player in view above a long list", async ({
+    page,
+    context,
+    projectPage,
+    videoPlayerPlugin,
+    loginAndGoToProject,
+  }) => {
+    const videos = Array.from({ length: 8 }, (_, i) => ({
+      ...second,
+      videoId: `eeeeeeeeee${i}`,
+      title: `Listed Video ${i}`,
+    }));
+    await stubVideoPlayerYoutube(context, videos);
+    await loginAndGoToProject();
+    await projectPage.createPlugin("Video Player");
+    for (const video of videos) {
+      await videoPlayerPlugin.addFromSearch(video.title);
+    }
+    await videoPlayerPlugin.playVideoButton("Listed Video 0").click();
+    await page.setViewportSize({ width: 390, height: 700 });
+
+    const nowPlaying = videoPlayerPlugin.nowPlaying;
+    const pause = nowPlaying.getByRole("button", { name: "Pause" });
+    await videoPlayerPlugin.videos.last().scrollIntoViewIfNeeded();
+    await expect(nowPlaying).toBeInViewport({ ratio: 0.95 });
+
+    const player = (await nowPlaying.boundingBox())!;
+    const button = (await pause.boundingBox())!;
+    // The list has scrolled underneath
+    const firstRow = (await videoPlayerPlugin.videos.first().boundingBox())!;
+    expect(firstRow.y).toBeLessThan(player.y + player.height);
+    expect(
+      Math.abs(button.x + button.width / 2 - (player.x + player.width / 2)),
+    ).toBeLessThan(3);
+    // YouTube's player would rather be wider than a small phone has room for
+    await page.setViewportSize({ width: 310, height: 700 });
+    const speed = nowPlaying.getByRole("button", { name: "Speed 1×" });
+    for (const element of [nowPlaying.locator("youtube-video"), speed]) {
+      await expect
+        .poll(async () => {
+          const { x, width } = (await element.boundingBox())!;
+          return x + width;
+        })
+        .toBeLessThanOrEqual(310 - 12);
+    }
+
+    // Not just drawn on top, but usable there
+    await pause.click();
+    await expect(
+      nowPlaying.getByRole("button", { name: "Play", exact: true }),
+    ).toBeVisible();
+  });
 });
 
 // A public-link viewer (the logged-out demo lands on one) has no session. They
