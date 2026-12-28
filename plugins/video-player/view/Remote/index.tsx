@@ -55,6 +55,8 @@ const VideoPlayerRemote = () => {
   const videoStates = pluginApi.renderer.useData((x) => x.videoStates);
   const autoplay = pluginApi.renderer.useData((x) => x.autoplay) ?? false;
 
+  const captions = pluginApi.renderer.useData((x) => x.captions) ?? false;
+
   const current = useVideoSequence();
   const controls = useVideoPlayerControls();
 
@@ -170,6 +172,7 @@ const VideoPlayerRemote = () => {
                 video={currentVideo}
                 playbackState={current.playbackState}
                 autoplay={autoplay}
+                captions={captions}
                 repeatMode={current.repeatMode}
                 controls={controls}
               />

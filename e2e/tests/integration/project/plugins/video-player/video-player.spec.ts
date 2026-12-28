@@ -5,6 +5,7 @@ import { ORG_SLUG, projectUrl } from "../../../../../helpers/workerData";
 import {
   type StubVideo,
   stubVideoPlayerYoutube,
+  stubYoutubeCaptions,
 } from "../../../../../helpers/youtubeStub";
 import { VideoPlayerPlugin } from "../../../../../pages/VideoPlayerPlugin";
 
@@ -254,6 +255,43 @@ test.describe("Video Player Plugin: Playlist", () => {
     await expect(nowPlaying).toContainText("Second Video", {
       timeout: 14 * 1000,
     });
+  });
+});
+
+test.describe("Video Player Plugin: captions", () => {
+  test.beforeEach(async ({ e2eCommand, context }) => {
+    await e2eCommand.clearWorkerData();
+    await stubVideoPlayerYoutube(context, [second]);
+    await stubYoutubeCaptions(context);
+  });
+
+  test("stay hidden until they're turned on", async ({
+    page,
+    projectPage,
+    videoPlayerPlugin,
+    loginAndGoToProject,
+  }) => {
+    await loginAndGoToProject();
+    await projectPage.createPlugin("Video Player");
+    await videoPlayerPlugin.addFromSearch("Second Video");
+    await videoPlayerPlugin.playVideoButton("Second Video").click();
+    const rendererPage = await projectPage.present();
+
+    const expectCaptions = async (language: string | null) => {
+      for (const player of [page, rendererPage]) {
+        await expect
+          .poll(() => player.evaluate(() => (window as any).shownCaptions))
+          .toBe(language);
+      }
+    };
+    await expectCaptions(null);
+
+    const nowPlaying = videoPlayerPlugin.nowPlaying;
+    await nowPlaying.getByRole("button", { name: "Captions off" }).click();
+    await expectCaptions("en");
+
+    await nowPlaying.getByRole("button", { name: "Captions on" }).click();
+    await expectCaptions(null);
   });
 });
 
