@@ -22,7 +22,10 @@ import {
   refreshAnalyticsIdentity,
   setupAnalytics,
 } from "./shell/analytics";
-import { setupCrashReporting } from "./shell/crashes";
+import {
+  reportPreviousNativeCrashes,
+  setupCrashReporting,
+} from "./shell/crashes";
 import { reportDiagnosis } from "./shell/diagnostics";
 import { logShell } from "./shell/log";
 import { refreshMenu, setupMenu } from "./shell/menu";
@@ -119,6 +122,7 @@ if (!gotLock) {
   app.whenReady().then(async () => {
     app.setAppUserModelId(APP_ID);
     setupAnalytics(isInstallingUpdate);
+    void reportPreviousNativeCrashes();
 
     // No main window yet: it is created when there is a server to show it.
     // Creating it here left a hidden window alive for the whole session, so

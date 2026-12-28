@@ -1,8 +1,23 @@
-import { app } from "electron";
+import { app, crashReporter } from "electron";
+import {
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+  writeFileSync,
+} from "fs";
+import { basename, join } from "path";
 
+import { runtimeRoot } from "../settings/paths";
 import { captureEvent, captureException } from "./analytics";
 import { reportDiagnosis } from "./diagnostics";
 import { logShell } from "./log";
+
+function report(reason: string, detail: string): void {
+  logShell("error", `[crash] ${reason}:`, detail);
+  // Development crashes are ours to read in the terminal, not to report.
+  if (app.isPackaged) void reportDiagnosis(reason, detail);
+}
 
 /**
  * Report crashes that nothing else catches: errors thrown in the main
@@ -13,11 +28,7 @@ import { logShell } from "./log";
  * the bundle instead.
  */
 export function setupCrashReporting(): void {
-  const report = (reason: string, detail: string) => {
-    logShell("error", `[crash] ${reason}:`, detail);
-    // Development crashes are ours to read in the terminal, not to report.
-    if (app.isPackaged) void reportDiagnosis(reason, detail);
-  };
+  startNativeDumps();
 
   const describe = (err: unknown) =>
     err instanceof Error ? (err.stack ?? err.message) : String(err);
@@ -59,6 +70,78 @@ export function setupCrashReporting(): void {
       `exitCode=${details.exitCode} name=${details.name ?? ""} service=${details.serviceName ?? ""}`,
     );
   });
+}
+
+/** Segfaults skip every JS handler: keep Crashpad minidumps instead. */
+function crashDumpsDir(): string {
+  return join(runtimeRoot(), "logs", "crashes");
+}
+
+function startNativeDumps(): void {
+  try {
+    mkdirSync(crashDumpsDir(), { recursive: true });
+    app.setPath("crashDumps", crashDumpsDir());
+    crashReporter.start({ uploadToServer: false });
+  } catch (err) {
+    logShell("error", "[crash] could not start the crash reporter:", err);
+  }
+}
+
+/** `new/` holds dumps still being written. */
+function findDumps(dir: string): string[] {
+  try {
+    return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory())
+        return entry.name === "new" ? [] : findDumps(path);
+      return entry.name.endsWith(".dmp") ? [path] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Dumps from earlier sessions, once each. Includes child processes. */
+export async function reportPreviousNativeCrashes(): Promise<void> {
+  try {
+    const seenPath = join(crashDumpsDir(), "reported.json");
+    let seen: string[] = [];
+    try {
+      const parsed = JSON.parse(readFileSync(seenPath, "utf8"));
+      if (Array.isArray(parsed)) seen = parsed;
+    } catch {
+      // None yet, or unreadable: report again rather than never.
+    }
+
+    const dumps = findDumps(crashDumpsDir());
+    const fresh = dumps.filter((path) => !seen.includes(basename(path)));
+    if (fresh.length === 0) return;
+
+    const detail = fresh
+      .map((path) => {
+        const stat = statSync(path, { throwIfNoEntry: false });
+        return `${path} (${stat?.size ?? 0} bytes, ${stat?.mtime.toISOString() ?? "?"})`;
+      })
+      .join("\n");
+    logShell(
+      "error",
+      `[crash] native crash dumps from earlier sessions:\n${detail}`,
+    );
+
+    if (app.isPackaged) {
+      // Unsent: retry next launch.
+      if (!(await reportDiagnosis("native_crash", detail))) return;
+      captureEvent("studio_native_crash", { dumps: fresh.length });
+    }
+
+    // Only dumps still on disk, so the list shrinks as Crashpad prunes.
+    writeFileSync(
+      seenPath,
+      JSON.stringify(dumps.map((path) => basename(path))),
+    );
+  } catch (err) {
+    logShell("error", "[crash] could not check earlier crash dumps:", err);
+  }
 }
 
 function safeUrl(url: string): string {
