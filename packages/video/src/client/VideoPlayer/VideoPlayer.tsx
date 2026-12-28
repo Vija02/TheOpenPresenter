@@ -83,7 +83,10 @@ export const VideoPlayer = ({
   useEffect(() => {
     const readyState = ref.current?.readyState ?? 0;
     setLoaded(readyState >= HTMLMediaElement.HAVE_CURRENT_DATA);
-    if (readyState >= HTMLMediaElement.HAVE_METADATA) setReady(true);
+    if (ref.current && readyState >= HTMLMediaElement.HAVE_METADATA) {
+      setReady(true);
+      onDurationChange?.(ref.current.duration);
+    }
   }, [videoUrl]);
 
   useEffect(() => {
