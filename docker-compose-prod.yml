@@ -113,6 +113,12 @@ services:
       - STORAGE_S3_SECRET_ACCESS_KEY=$STORAGE_S3_SECRET_ACCESS_KEY
       - STORAGE_PROXY=$STORAGE_PROXY
       - ENABLED_PLUGINS=$ENABLED_PLUGINS
+      - AI_API_KEY=$AI_API_KEY
+      - AI_BASE_URL=$AI_BASE_URL
+      # Reads what's on imported slides. Off when empty; needs a model that sees pictures
+      - AI_SLIDES_READ_MODEL=$AI_SLIDES_READ_MODEL
+      # Transcribes audio recordings. Off when empty; needs a model that returns times
+      - AI_RECORDINGS_TRANSCRIBE_MODEL=$AI_RECORDINGS_TRANSCRIBE_MODEL
       - TARGET=worker
       - OTLP_HOST=$OTLP_HOST
 

@@ -1,8 +1,18 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { IntegrationsApi } from "../../integrations";
-import { chatCompletionEvents, chatCompletionMessage } from "../client";
-import { AiUsageRow, resolveAiUsageOwner, trackAiUsage } from "../usage";
+import {
+  chatCompletionEvents,
+  chatCompletionMessage,
+  transcribeAudio,
+} from "../client";
+import {
+  AiUsageRow,
+  resolveAiUsageOwner,
+  trackAiJob,
+  trackAiUsage,
+} from "../usage";
 
 const MESSAGES = [{ role: "user" as const, content: "hi" }];
 const OWNER = { organizationId: "org", userId: "user" };
@@ -237,6 +247,36 @@ describe("trackAiUsage", () => {
       organizationId: null,
       userId: null,
     });
+  });
+});
+
+describe("trackAiJob", () => {
+  const job = (save = async (row: AiUsageRow) => void saved.push(row)) =>
+    trackAiJob({ feature: "job", getOwner: async () => OWNER, save }, () =>
+      transcribeAudio(new Uint8Array([1])),
+    );
+
+  it("has saved what a transcription cost once it's done", async () => {
+    fetchMock.mockResolvedValue(
+      Response.json({ text: "", segments: [], usage: { cost: 0.01 } }),
+    );
+    await job();
+    expect(saved).toMatchObject([
+      { ...OWNER, feature: "job", status: "completed", costUsd: 0.01 },
+    ]);
+  });
+
+  it("saves a failed transcription too", async () => {
+    fetchMock.mockResolvedValue(new Response("no", { status: 400 }));
+    await expect(job()).rejects.toThrow("400");
+    expect(saved).toMatchObject([{ status: "failed", costUsd: null }]);
+  });
+
+  it("still finishes when usage cannot be saved", async () => {
+    fetchMock.mockResolvedValue(Response.json({ text: "", segments: [] }));
+    expect(await job(() => Promise.reject(new Error("database down")))).toEqual(
+      [],
+    );
   });
 });
 

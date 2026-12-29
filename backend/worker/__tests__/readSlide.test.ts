@@ -11,7 +11,8 @@ const { chat, stored } = vi.hoisted(() => ({
   stored: { pdf: new Uint8Array() },
 }));
 
-vi.mock("@repo/base-plugin/server", () => ({
+vi.mock("@repo/base-plugin/server", async (importOriginal) => ({
+  ...(await importOriginal<any>()),
   chatCompletionMessage: chat,
 }));
 vi.mock("@repo/backend-shared", () => {
@@ -123,6 +124,7 @@ describe("medias__read_pdf", () => {
 
   afterEach(async () => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     await clean();
   });
 
@@ -137,6 +139,33 @@ describe("medias__read_pdf", () => {
       text: reply.text,
       description: reply.description,
       is_private: false,
+    });
+  });
+
+  it("counts what it used against the church", async () => {
+    vi.stubEnv("AI_API_KEY", "test-key");
+    const event = JSON.stringify({
+      choices: [
+        { delta: { content: JSON.stringify(reply) }, finish_reason: "stop" },
+      ],
+      usage: { prompt_tokens: 100, completion_tokens: 10 },
+    });
+    vi.stubGlobal("fetch", async () => new Response(`data: ${event}\n\n`));
+    const actual = await vi.importActual<any>("@repo/base-plugin/server");
+    chat.mockImplementation(actual.chatCompletionMessage);
+    await run();
+    const { rows } = await pool.query(
+      `delete from app_private.ai_usage u using app_public.organizations o
+        where o.id = u.organization_id and o.slug = $1
+        returning u.*`,
+      [ORG_SLUG],
+    );
+    expect(rows).toHaveLength(PAGES);
+    expect(new Set(rows.map((row) => row.run_id)).size).toBe(1);
+    expect(rows[0]).toMatchObject({
+      feature: "slides.read",
+      status: "completed",
+      prompt_tokens: 100,
     });
   });
 

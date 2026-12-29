@@ -56,6 +56,21 @@ export type ChatCompletionOptions = {
   extraBody?: Record<string, unknown>;
 };
 
+export type TranscribeOptions = Pick<
+  ChatCompletionOptions,
+  "model" | "provider" | "timeoutMs" | "maxRetries" | "signal"
+>;
+
+/** Times are seconds from the start of the audio */
+export type TranscriptSegment = {
+  start: number;
+  end: number;
+  text: string;
+  avgLogprob?: number;
+  noSpeechProb?: number;
+  compressionRatio?: number;
+};
+
 /** A complete assistant turn, however it was obtained. */
 export type ChatResponseMessage = {
   content: string;
