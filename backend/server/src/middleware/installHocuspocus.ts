@@ -1,9 +1,11 @@
 import type { WebSocketLike } from "@hocuspocus/server";
 import type { YState } from "@repo/base-plugin";
 import { DisposableDocumentManager, YjsState } from "@repo/base-plugin/server";
+import { PROJECT_DELETED_CHANNEL, PROJECT_DELETED_MESSAGE } from "@repo/lib";
 import { logger } from "@repo/observability";
 import { Express } from "express";
 import { IncomingMessage, ServerResponse } from "http";
+import { Pool, PoolClient } from "pg";
 import { Middleware } from "postgraphile";
 import { Duplex } from "stream";
 import type { TLSSocket } from "tls";
@@ -12,6 +14,7 @@ import * as Y from "yjs";
 
 import {
   getBeforePoolsCloseActions,
+  getShutdownActions,
   getUpgradeHandlers,
   getWebsocketMiddlewares,
 } from "../app";
@@ -77,6 +80,80 @@ const throttleHeartbeatCanBump = (key: string): boolean => {
   return true;
 };
 
+const DELETED_LISTENER_RECONNECT_MS = 5000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const closeDeletedProject = (projectId: string) => {
+  const document = hocuspocus.documents.get(projectId);
+  if (!document) return;
+  document.broadcastStateless(
+    JSON.stringify({ type: PROJECT_DELETED_MESSAGE }),
+  );
+  hocuspocus.closeConnections(projectId);
+};
+
+/** For deletes made while nobody listened */
+const closeOpenDeletedProjects = async (pool: Pool) => {
+  const open = [...hocuspocus.documents.keys()].filter((id) => UUID.test(id));
+  if (open.length === 0) return;
+  const { rows } = await pool.query<{ id: string }>(
+    `select id from app_public.projects
+      where id = any($1::uuid[]) and deleted_at is not null
+     union all
+     select id from unnest($1::uuid[]) as u(id)
+      where not exists (select 1 from app_public.projects p where p.id = u.id)`,
+    [open],
+  );
+  for (const { id } of rows) closeDeletedProject(id);
+};
+
+export const listenForDeletedProjects = async (app: Express) => {
+  const rootPgPool = getRootPgPool(app);
+  let listener: PoolClient | null = null;
+  let stopped = false;
+
+  const connect = async (reconnecting: boolean) => {
+    const client = await rootPgPool.connect();
+    listener = client;
+    client.on("notification", (msg) => {
+      if (msg.channel === PROJECT_DELETED_CHANNEL && msg.payload) {
+        closeDeletedProject(msg.payload);
+      }
+    });
+    client.on("error", (err) => {
+      logger.error({ err }, "Deleted project listener error; reconnecting");
+      client.release(err);
+      if (listener === client) listener = null;
+      scheduleReconnect();
+    });
+    await client.query(`LISTEN "${PROJECT_DELETED_CHANNEL}"`);
+    if (reconnecting) await closeOpenDeletedProjects(rootPgPool);
+  };
+
+  const scheduleReconnect = () => {
+    if (stopped) return;
+    setTimeout(() => {
+      connect(true).catch((err) => {
+        logger.error({ err }, "Failed to reconnect deleted project listener");
+        scheduleReconnect();
+      });
+    }, DELETED_LISTENER_RECONNECT_MS);
+  };
+
+  try {
+    await connect(false);
+  } catch (err) {
+    logger.error({ err }, "Failed to start deleted project listener");
+    scheduleReconnect();
+  }
+
+  getShutdownActions(app).push(() => {
+    stopped = true;
+    listener?.release();
+    listener = null;
+  });
+};
+
 export default async function installHocuspocus(app: Express) {
   const recorder = isRecordingEnabled()
     ? new ProjectRecorder(getRootPgPool(app))
@@ -84,6 +161,7 @@ export default async function installHocuspocus(app: Express) {
   if (recorder) {
     getBeforePoolsCloseActions(app).push(() => recorder.flushAll());
   }
+  await listenForDeletedProjects(app);
 
   hocuspocus.configure({
     name: "Hocuspocus Server",

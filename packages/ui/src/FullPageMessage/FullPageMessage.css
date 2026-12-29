@@ -1,0 +1,14 @@
+/* Placed like the loading screen */
+.ui--full-page-message {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  padding: 30vh 1.5rem 1.5rem;
+  text-align: center;
+}
+
+.ui--full-page-message-title {
+  font-size: 1.125rem;
+  font-weight: 500;
+}

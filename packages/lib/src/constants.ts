@@ -117,3 +117,6 @@ export const HLS_EXTENSIONS = [".m3u8"];
 export const SUPPORTED_PDF_EXTENSIONS = [".pdf"];
 
 export const SUPPORTED_PPT_EXTENSIONS = [".ppt", ".pptx"];
+
+export const PROJECT_DELETED_MESSAGE = "project:deleted";
+export const PROJECT_DELETED_CHANNEL = "project_deleted";

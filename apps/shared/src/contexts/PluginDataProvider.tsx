@@ -8,8 +8,8 @@ import type {
   State,
   YState,
 } from "@repo/base-plugin";
-import { appData } from "@repo/lib";
-import { ErrorAlert, LoadingFull } from "@repo/ui";
+import { PROJECT_DELETED_MESSAGE, appData } from "@repo/lib";
+import { Button, ErrorAlert, FullPageMessage, LoadingFull } from "@repo/ui";
 import {
   type QueryClient,
   useQuery,
@@ -240,6 +240,17 @@ const closeDroppedProviders = (queryClient: QueryClient) => {
   });
 };
 
+const ProjectDeleted = () => {
+  const { orgSlug } = usePluginMetaData();
+  return (
+    <FullPageMessage title="This project was deleted">
+      <Button asChild>
+        <a href={`/o/${orgSlug}`}>Back to projects</a>
+      </Button>
+    </FullPageMessage>
+  );
+};
+
 export const PluginDataProvider = ({
   children,
   type,
@@ -353,6 +364,28 @@ export const PluginDataProvider = ({
       document.removeEventListener("visibilitychange", reconnectNow);
     };
   }, [provider]);
+
+  const [deleted, setDeleted] = useState(false);
+  useEffect(() => {
+    if (!provider) return;
+    const onStateless = ({ payload }: { payload: string }) => {
+      try {
+        if (JSON.parse(payload).type === PROJECT_DELETED_MESSAGE) {
+          setDeleted(true);
+        }
+      } catch {
+        // Not ours
+      }
+    };
+    provider.on("stateless", onStateless);
+    return () => {
+      provider.off("stateless", onStateless);
+    };
+  }, [provider]);
+
+  if (deleted) {
+    return type === "remote" ? <ProjectDeleted /> : null;
+  }
 
   // Only before connecting: once connected, the connection recovers itself
   if (isError && !provider) {

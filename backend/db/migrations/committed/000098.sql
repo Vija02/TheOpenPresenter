@@ -1,5 +1,5 @@
 --! Previous: sha1:bd098183aea5d091c254e369e44bda27fdb43f03
---! Hash: sha1:7984e79018734d38f9d7239816831465629a652e
+--! Hash: sha1:eb280b5155e8602a085ce4f862ec0aa7f12ba7c1
 
 --! split: 1-current.sql
 -- Enter migration here
@@ -247,6 +247,8 @@ $$ language plpgsql security definer set search_path to pg_catalog, public, pg_t
  */
 create function app_private.tg_projects__keep_deleted() returns trigger as $$
 begin
+  -- Hidden or gone, its open editors and screens are told by the server
+  perform pg_notify('project_deleted', OLD.id::text);
   -- A deliberate purge, a throwaway demo, or its organization is being deleted
   if current_setting('app.purge_projects', true) = 'on'
      or OLD.is_temporary
