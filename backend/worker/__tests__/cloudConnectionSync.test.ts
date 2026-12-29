@@ -98,7 +98,9 @@ const lastRun = async () =>
 const localProjects = () =>
   query(
     `select p.id, p.cloud_project_id, ${projectSyncValueSql("p")} as value
-     from app_public.projects p where p.organization_id = $1 order by p.name`,
+     from app_public.projects p
+     where p.organization_id = $1 and p.deleted_at is null
+     order by p.name`,
     [orgId],
   );
 

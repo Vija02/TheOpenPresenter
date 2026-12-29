@@ -58,6 +58,7 @@ export const listCloudProjects = async (
       )), '[]'::jsonb) as projects
       from app_public.projects p
       where p.organization_id = $1 and not p.is_temporary
+        and p.deleted_at is null
     `,
     [organizationId],
   );
@@ -156,7 +157,18 @@ const applyOne = async (
     return { status: "applied", updatedAt: null };
   }
 
-  if (!current) {
+  // Hidden here, since it was deleted with a recording, but edited on the
+  // other side: bring it back rather than create a second
+  const restored =
+    !current &&
+    (
+      await client.query<{ ok: boolean | null }>(
+        "select app_hidden.restore_project($1, $2) as ok",
+        [change.id, organizationId],
+      )
+    ).rows[0]?.ok;
+
+  if (!current && !restored) {
     // A slug taken here gets a suffix rather than failing the create. The
     // next sync then takes this slug back to the side that pushed it.
     await client.query(

@@ -68,7 +68,8 @@ export const RecordingPlayer = ({
     | "startedAt"
     | "endedAt"
     | "inProgress"
-  >;
+  > &
+    Partial<Pick<OrganizationSession, "projectDeleted">>;
   orgSlug: string;
   review?: { backHref: string; organizationName: string };
 }) => {
@@ -357,6 +358,10 @@ export const RecordingPlayer = ({
             {review ? (
               <span className="truncate text-xs text-secondary">
                 {review.organizationName}
+              </span>
+            ) : session.projectDeleted ? (
+              <span className="shrink-0 text-xs text-secondary">
+                Project deleted
               </span>
             ) : (
               <a

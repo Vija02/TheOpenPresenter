@@ -13,6 +13,7 @@ const task: Task = async (_, { withPgClient, logger }) => {
         from app_public.categories c
         join app_public.projects p
           on p.category_id = c.id and p.organization_id = c.organization_id
+          and p.deleted_at is null
         cross join lateral app_hidden.project_window(p) w
         where c.auto_present
           and cardinality(c.auto_present_screen_ids) > 0

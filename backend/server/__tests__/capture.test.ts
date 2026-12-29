@@ -595,6 +595,31 @@ describe("pieces", () => {
   });
 });
 
+describe("a deleted project", () => {
+  it("tells its camera it's gone, but still takes what it recorded", async () => {
+    const { trackId, credential } = await setUpTrack();
+    await query(`delete from app_public.projects where id = $1`, [projectId]);
+
+    expect((await call("GET", "/capture/device", { credential })).status).toBe(
+      404,
+    );
+    const data = Buffer.from("recorded before the delete");
+    expect((await putPiece(trackId, credential, 0, data)).status).toBe(200);
+  });
+
+  it("can't take another camera", async () => {
+    const { credential } = await pair("browser-a:1");
+    await startTake();
+    await query(`delete from app_public.projects where id = $1`, [projectId]);
+
+    const res = await call("POST", "/capture/device/claim", {
+      credential,
+      json: { deviceKey: "browser-a:2", label: "Back camera" },
+    });
+    expect(res.status).toBe(404);
+  });
+});
+
 describe("bad input", () => {
   it("refuses times far from now instead of failing", async () => {
     const { credential } = await pair();

@@ -34,7 +34,9 @@ export const claimUploadSlot = async (
 
   return await db.withTransaction(async (client) => {
     const { rows } = await client.query<UploadLinkRow>(
-      `select * from upload_link where token = $1 for update`,
+      `select l.* from upload_link l
+       join app_public.projects p on p.id = l.project_id and p.deleted_at is null
+       where l.token = $1 for update of l`,
       [token],
     );
     const link = rows[0] ?? null;

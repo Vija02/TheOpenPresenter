@@ -38,22 +38,27 @@ const memberProject = async (
     res.status(401).json({ error: "Not authenticated" });
     return null;
   }
-  const row = await withUserPgPool(app, sessionId, async (client) => {
+  const member = await withUserPgPool(app, sessionId, async (client) => {
     const { rows } = await client.query(
-      `select p.id, app_public.current_user_id() as user_id
-         from app_public.projects p
-        where p.id = $1
-          and p.organization_id in
-            (select app_public.current_user_member_organization_ids())`,
-      [projectId],
+      `select app_public.current_user_id() as user_id,
+              array(select app_public.current_user_member_organization_ids())
+                as organization_ids`,
     );
-    return rows[0];
+    return rows[0] as { user_id: string | null; organization_ids: string[] };
   });
-  if (!row) {
+  // Root, as RLS hides deleted projects, whose recordings still play and sync
+  const {
+    rows: [row],
+  } = await getRootPgPool(app).query(
+    `select p.id from app_public.projects p
+      where p.id = $1 and p.organization_id = any($2::uuid[])`,
+    [projectId, member?.organization_ids ?? []],
+  );
+  if (!row || !member?.user_id) {
     res.status(404).json({ error: "Project not found" });
     return null;
   }
-  return { projectId, userId: row.user_id };
+  return { projectId, userId: member.user_id };
 };
 
 const projectForRequest = async (app: Express, req: Request, res: Response) =>
@@ -107,16 +112,29 @@ const parseIds = (value: unknown): string[] | null =>
     ? value
     : null;
 
-const visibleProjects = (app: Express, sessionId: string, ids: string[]) =>
-  withUserPgPool(app, sessionId, async (client) => {
-    const { rows } = await client.query(
-      `select id from app_public.projects
-        where id = any($1::uuid[]) and organization_id in
-          (select app_public.current_user_member_organization_ids())`,
-      [ids],
-    );
-    return rows.map((r) => r.id as string);
-  });
+// Deleted ones too: a recording still syncs after its project is deleted
+const visibleProjects = async (
+  app: Express,
+  sessionId: string,
+  ids: string[],
+) => {
+  const organizationIds = await withUserPgPool(
+    app,
+    sessionId,
+    async (client) => {
+      const { rows } = await client.query(
+        `select array(select app_public.current_user_member_organization_ids()) as ids`,
+      );
+      return rows[0].ids as string[];
+    },
+  );
+  const { rows } = await getRootPgPool(app).query(
+    `select id from app_public.projects
+      where id = any($1::uuid[]) and organization_id = any($2::uuid[])`,
+    [ids, organizationIds],
+  );
+  return rows.map((r) => r.id as string);
+};
 
 const installRecordingSync = (app: Express) => {
   app.post(
@@ -305,6 +323,40 @@ export default (app: Express) => {
     } catch (err) {
       logger.error({ err }, "Failed to list organization recordings");
       res.status(500).json({ error: "Failed to list recordings" });
+    }
+  });
+
+  // The replay page's project, by root: RLS hides a deleted one
+  app.get("/projectRecording/project", async (req, res) => {
+    try {
+      const member = await organizationForRequest(app, req, res);
+      if (!member) return;
+      const slug = req.query.projectSlug;
+      if (typeof slug !== "string" || !slug) {
+        res.status(400).json({ error: "projectSlug is required" });
+        return;
+      }
+      const {
+        rows: [project],
+      } = await getRootPgPool(app).query(
+        `select p.id, p.name, p.is_public as "isPublic",
+                p.created_at as "createdAt", p.target_date as "targetDate",
+                o.id as "organizationId",
+                upper(o.organization_type::text) as "organizationType",
+                o.experimental_features_enabled as "experimentalFeaturesEnabled"
+           from app_public.projects p
+           join app_public.organizations o on o.id = p.organization_id
+          where p.organization_id = $1 and p.slug = $2`,
+        [member.organizationId, slug],
+      );
+      if (!project) {
+        res.status(404).json({ error: "Project not found" });
+        return;
+      }
+      res.json({ project });
+    } catch (err) {
+      logger.error({ err }, "Failed to load a recorded project");
+      res.status(500).json({ error: "Failed to load the project" });
     }
   });
 

@@ -94,6 +94,8 @@ type Synced = {
   cloudUpdatedAt: string;
   localUpdatedAt: string;
   mergeDocument: boolean;
+  /** Was deleted here and came back: not a new project */
+  restored?: boolean;
 };
 
 export type ProjectSyncCounts = {
@@ -296,7 +298,7 @@ export const syncProjects = async (
       continue;
     }
     counts.pulled += 1;
-    if (!row.in_local) counts.added += 1;
+    if (!row.in_local && !result.restored) counts.added += 1;
     else if (row.never_connected) counts.connected += 1;
     synced.push(result);
   }
@@ -407,7 +409,10 @@ export const syncProjects = async (
     counts.recordings = await syncProjectRecordings(
       withPgClient,
       cloudConnection,
-      synced.map((s) => ({ localId: s.localId, cloudId: s.cloudId })),
+      [
+        ...synced.map((s) => ({ localId: s.localId, cloudId: s.cloudId })),
+        ...(await recentlyHidden(withPgClient, cloudConnection)),
+      ],
     );
   } catch (err) {
     logger.warn({ err }, "Failed to sync project recordings");
@@ -420,7 +425,10 @@ export const syncProjects = async (
     ...synced
       .filter(
         (s) =>
-          pulls.some((p) => p.row.cloud_id === s.cloudId && !p.row.in_local) ||
+          (!s.restored &&
+            pulls.some(
+              (p) => p.row.cloud_id === s.cloudId && !p.row.in_local,
+            )) ||
           pushes.some((p) => p.change.id === s.cloudId && !p.change.expected),
       )
       .map((s) => s.cloudId),
@@ -431,6 +439,29 @@ export const syncProjects = async (
     cloudProjectIds: synced.map((s) => s.cloudId),
   };
 };
+
+/**
+ * Projects deleted but kept for their recordings. Recording stops when one is
+ * deleted, so a month covers what was still to sync, eg. after time offline.
+ */
+const recentlyHidden = (
+  withPgClient: WithPgClient,
+  cloudConnection: CloudConnection,
+) =>
+  withPgClient(async (pgClient) => {
+    const { rows } = await pgClient.query<{
+      localId: string;
+      cloudId: string;
+    }>(
+      `select id as "localId", cloud_project_id as "cloudId"
+       from app_public.projects
+       where organization_id = $1 and cloud_connection_id = $2
+         and cloud_project_id is not null
+         and deleted_at > now() - interval '30 days'`,
+      [cloudConnection.organization_id, cloudConnection.id],
+    );
+    return rows;
+  });
 
 const sameValue = (a: ProjectSyncValue, b: ProjectSyncValue) =>
   a.name === b.name &&
@@ -526,6 +557,7 @@ const compare = async (
             ${projectSyncValueSql("p", PROJECT_SYNC_VERSION)} as value
           from app_public.projects p
           where p.organization_id = $4 and not p.is_temporary
+            and p.deleted_at is null
         ),
         state as (
           select (s.row_key ->> 'id')::uuid as cloud_id, s.synced_value,
@@ -584,6 +616,7 @@ const pull = (
     await pgClient.query("begin");
     try {
       let localId = row.local_id;
+      let restored = false;
       if (localId) {
         // Hold off edits made here meanwhile, so `updated_at` read below is
         // this write's and a later edit still shows as one.
@@ -600,6 +633,21 @@ const pull = (
           return null;
         }
       } else {
+        // Deleted here, so hidden, but edited on the cloud: bring it back
+        // rather than make a second
+        const {
+          rows: [back],
+        } = await pgClient.query(
+          `update app_public.projects set deleted_at = null
+           where organization_id = $1 and cloud_project_id = $2
+             and deleted_at is not null
+           returning id`,
+          [cloudConnection.organization_id, row.cloud_id],
+        );
+        localId = back?.id ?? null;
+        restored = !!localId;
+      }
+      if (!localId) {
         const {
           rows: [inserted],
         } = await pgClient.query(
@@ -643,7 +691,7 @@ const pull = (
          returning to_jsonb(updated_at) #>> '{}' as updated_at`,
         [localId, cloudConnection.id, row.cloud_updated_at],
       );
-      if (!row.in_local) {
+      if (!row.in_local && !restored) {
         // The timestamps trigger sets `created_at` on insert; keep the cloud's.
         await pgClient.query("set local session_replication_role = replica");
         await pgClient.query(
@@ -659,6 +707,7 @@ const pull = (
         cloudUpdatedAt: row.cloud_updated_at!,
         localUpdatedAt: project.updated_at,
         mergeDocument: documentChanged(row),
+        restored,
       };
     } catch (err) {
       await pgClient.query("rollback");

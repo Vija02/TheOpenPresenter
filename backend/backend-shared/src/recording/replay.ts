@@ -32,6 +32,7 @@ export type OrganizationSession = {
   projectId: string;
   projectName: string;
   projectSlug: string;
+  projectDeleted: boolean;
   startedAt: Date;
   /** Now, while it's still recording */
   endedAt: Date;
@@ -50,6 +51,7 @@ export const listOrganizationSessions = async (
     project_id: string;
     project_name: string;
     project_slug: string;
+    project_deleted: boolean;
     started_at: Date;
     ended_at: Date;
     in_progress: boolean;
@@ -57,7 +59,7 @@ export const listOrganizationSessions = async (
     authors: string[];
   }>(
     `select t.id, t.project_id, p.name as project_name, p.slug as project_slug,
-            t.started_at, e.ended_at, e.ended_at >= now() as in_progress,
+            p.deleted_at is not null as project_deleted, t.started_at, e.ended_at, e.ended_at >= now() as in_progress,
             stats.changes, stats.authors
        from app_public.capture_takes t
        join app_public.projects p on p.id = t.project_id
@@ -88,6 +90,7 @@ export const listOrganizationSessions = async (
     projectId: r.project_id,
     projectName: r.project_name,
     projectSlug: r.project_slug,
+    projectDeleted: r.project_deleted,
     startedAt: r.started_at,
     endedAt: r.ended_at,
     inProgress: r.in_progress,

@@ -8,7 +8,6 @@ import {
   ErrorProvider,
   PluginDataProvider,
   PluginMetaDataProvider,
-  type ProjectOverride,
 } from "@repo/shared";
 import { useData, useHandleKeyPress, usePluginData } from "@repo/shared";
 import { Suspense, lazy, useEffect, useMemo } from "react";
@@ -22,7 +21,7 @@ import { OutputPresenceReporter } from "./OutputPresence";
 import { Screen } from "./Screen";
 import { isNdiPage, isTransparentPage } from "./pageOptions";
 import { LookSample } from "./preview/LookSample";
-import { ReviewProject } from "./replay/ReviewProject";
+import { ReplayProject } from "./replay/ReplayProject";
 
 const ReplayRoot = lazy(() =>
   import("./replay/ReplayRoot").then((m) => ({ default: m.ReplayRoot })),
@@ -109,27 +108,30 @@ function Root() {
   );
 
   if (isReplay) {
-    const replay = (projectOverride?: ProjectOverride) => (
-      <PluginMetaDataProvider
+    return (
+      <ReplayProject
         orgSlug={orgSlug!}
         projectSlug={projectSlug!}
-        type="renderer"
-        projectOverride={projectOverride}
+        reviewId={reviewId}
       >
-        <OrganizationFonts />
-        <ErrorProvider>
-          <AudioCheckProvider>
-            <Suspense fallback={null}>
-              <ReplayRoot rendererId={rendererId} reviewId={reviewId} />
-            </Suspense>
-          </AudioCheckProvider>
-        </ErrorProvider>
-      </PluginMetaDataProvider>
-    );
-    return reviewId ? (
-      <ReviewProject reviewId={reviewId}>{replay}</ReviewProject>
-    ) : (
-      replay()
+        {(projectOverride) => (
+          <PluginMetaDataProvider
+            orgSlug={orgSlug!}
+            projectSlug={projectSlug!}
+            type="renderer"
+            projectOverride={projectOverride}
+          >
+            <OrganizationFonts />
+            <ErrorProvider>
+              <AudioCheckProvider>
+                <Suspense fallback={null}>
+                  <ReplayRoot rendererId={rendererId} reviewId={reviewId} />
+                </Suspense>
+              </AudioCheckProvider>
+            </ErrorProvider>
+          </PluginMetaDataProvider>
+        )}
+      </ReplayProject>
     );
   }
 
