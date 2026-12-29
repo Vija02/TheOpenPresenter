@@ -502,13 +502,14 @@ describe("capture_tracks__join", () => {
       // Noise at 0.9: close to full scale
       expect(Math.min(...peaks.data)).toBeGreaterThan(240);
       const [saved] = await query(
-        `select v.peaks_media_id, d.parent_media_id
+        `select v.peaks_media_id, v.peak_db, d.parent_media_id
            from app_public.capture_track_versions v
            join app_public.media_dependencies d on d.child_media_id = v.peaks_media_id
           where v.id = $1`,
         [version.id],
       );
       expect(saved.parent_media_id).toBe(version.media_id);
+      expect(saved.peak_db).toBeGreaterThan(-3);
     });
 
     const opusJob = async (trackId: string) =>

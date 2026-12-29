@@ -279,6 +279,7 @@ COPY --from=builder-server /app/backend/server/public/ /app/backend/server/publi
 COPY native-apps/desktop-screen/install.sh /app/backend/server/public/install.sh
 COPY --from=builder-server /app/backend/worker/package.json /app/backend/worker/
 COPY --from=builder-server /app/backend/worker/crontab /app/backend/worker/
+COPY --from=builder-server /app/backend/worker/assets/ /app/backend/worker/assets/
 COPY --from=builder-server /app/backend/worker/templates/ /app/backend/worker/templates/
 COPY --from=builder-server /app/backend/worker/dist/ /app/backend/worker/dist/
 

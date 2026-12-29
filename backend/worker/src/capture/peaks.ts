@@ -35,6 +35,10 @@ export const peaksOf = async (
   return Buffer.from(out);
 };
 
+/** The loudest of them, in dBFS */
+export const loudestDb = (peaks: Buffer) =>
+  (peaks.reduce((max, peak) => Math.max(max, peak), 0) / 255 - 1) * FLOOR_DB;
+
 export const queuePeaks = (
   client: { query: (text: string, values: unknown[]) => Promise<unknown> },
   versionId: string,

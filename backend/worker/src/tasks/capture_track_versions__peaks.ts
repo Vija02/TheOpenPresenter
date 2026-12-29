@@ -7,7 +7,7 @@ import { spawn } from "node:child_process";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
-import { PEAKS_PER_SECOND, peaksOf } from "../capture/peaks";
+import { PEAKS_PER_SECOND, loudestDb, peaksOf } from "../capture/peaks";
 import { lowPriority } from "../lowPriority";
 
 interface Payload {
@@ -87,8 +87,9 @@ const task: Task = async (inPayload, { withPgClient }) => {
   await mediaHandler.createDependency(version.media_id, mediaId);
   await withPgClient((client) =>
     client.query(
-      `update app_public.capture_track_versions set peaks_media_id = $2 where id = $1`,
-      [versionId, uuidFromMediaId(mediaId)],
+      `update app_public.capture_track_versions set peaks_media_id = $2, peak_db = $3
+        where id = $1`,
+      [versionId, uuidFromMediaId(mediaId), loudestDb(peaks)],
     ),
   );
   logger.info(
