@@ -47,9 +47,13 @@ const { default: detectTask } = await import(
 const { default: compareTask } = await import(
   "../src/tasks/capture_tracks__compare_mics"
 );
+const { default: transcribeTask } = await import(
+  "../src/tasks/capture_tracks__transcribe"
+);
 const { saveSilent } = await import("../src/transcription/levels");
 
 const ORG_PREFIX = "testcapturetranscribe";
+const fetchMock = vi.fn();
 let pool: Pool;
 let dir: string;
 let orgId: string;
@@ -85,10 +89,10 @@ const search = async (groupKey: string, trackIds: string[]) => {
 
 const jobs = (identifier: string) =>
   query(
-    `select j.key, payload from graphile_worker.jobs j
+    `select j.key, j.priority, payload from graphile_worker.jobs j
        join graphile_worker._private_jobs p using (id)
       where task_identifier = $1 and j.key like any($2)`,
-    [identifier, ["capture_voices:%"]],
+    [identifier, ["capture_voices:%", "capture_transcribe:%"]],
   );
 
 const addMedia = async (file: string) => {
@@ -140,6 +144,29 @@ const addTrack = async (
   return id;
 };
 
+const lines = (trackId: string) =>
+  query(
+    `select start_ms, end_ms, text from app_private.capture_transcript_lines
+      where track_id = $1 order by start_ms`,
+    [trackId],
+  );
+
+const usage = () =>
+  query(
+    `select organization_id, feature, profile, model, status, cost_usd
+       from app_private.ai_usage where organization_id = $1`,
+    [orgId],
+  );
+
+const reply = (...segments: [number, number, string][]) =>
+  new Response(
+    JSON.stringify({
+      text: "",
+      usage: { cost: 0.002 },
+      segments: segments.map(([start, end, text]) => ({ start, end, text })),
+    }),
+  );
+
 beforeAll(() => {
   pool = poolFromUrl(TEST_DATABASE_URL);
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "capture-transcribe-"));
@@ -164,7 +191,11 @@ beforeAll(() => {
 afterAll(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 beforeEach(async () => {
+  vi.stubEnv("AI_API_KEY", "test-key");
+  vi.stubEnv("AI_BASE_URL", "https://example.invalid/v1");
   vi.stubEnv("AI_RECORDINGS_TRANSCRIBE_MODEL", "fake-model");
+  vi.stubGlobal("fetch", fetchMock);
+  fetchMock.mockReset();
   [{ id: orgId }] = (await query(
     `insert into app_public.organizations (slug, name) values ($1, 'T') returning id`,
     [`${ORG_PREFIX}-${Date.now()}`],
@@ -188,12 +219,16 @@ beforeEach(async () => {
 
 afterEach(async () => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  await query(`delete from app_private.ai_usage where organization_id = $1`, [
+    orgId,
+  ]);
   await query(`delete from app_public.organizations where slug like $1`, [
     `${ORG_PREFIX}-%`,
   ]);
   await query(
     `select graphile_worker.remove_job(key) from graphile_worker.jobs
-      where key like 'capture_voices:%'`,
+      where key like 'capture_voices:%' or key like 'capture_transcribe:%'`,
   );
 });
 
@@ -428,5 +463,263 @@ describe("capture_tracks__compare_mics", () => {
     );
     await run(queueTask);
     expect(await jobs("capture_tracks__detect_voice")).toHaveLength(1);
+  });
+});
+
+describe("transcribing a recording", () => {
+  it("transcribes each person's mic, and only that", async () => {
+    const group = randomUUID();
+    const first = await addTrack(group, 1, "first.wav");
+    const second = await addTrack(group, 2, "second.wav");
+    const room = await addTrack(group, 3, "room.wav");
+    const silent = await addTrack(group, 4, "silent.wav");
+
+    await search(group, [first, second, room, silent]);
+    const queued = await jobs("capture_tracks__transcribe");
+    expect(queued.map((j: any) => j.payload.trackId).sort()).toEqual(
+      [first, second].sort(),
+    );
+    expect(queued.map((j: any) => j.priority)).toEqual([20, 20]);
+
+    fetchMock.mockResolvedValue(reply([1, 3, " And so"], [3, 4, "*laughs*"]));
+    await run(transcribeTask, { trackId: second });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://example.invalid/v1/audio/transcriptions");
+    expect(init.body.get("model")).toBe("fake-model");
+    const [line, ...others] = await lines(second);
+    expect(others).toEqual([]);
+    expect(line.text).toBe("And so");
+    // It starts about 30 s in, and the line 1 s after that
+    expect(line.start_ms).toBeGreaterThan(29_500);
+    expect(line.start_ms).toBeLessThan(32_000);
+    expect(await usage()).toEqual([
+      {
+        organization_id: orgId,
+        feature: "recordings.transcribe",
+        profile: "recordings.transcribe",
+        model: "fake-model",
+        status: "completed",
+        cost_usd: "0.002",
+      },
+    ]);
+
+    fetchMock.mockClear();
+    await run(transcribeTask, { trackId: second });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await lines(second)).toHaveLength(1);
+  });
+
+  it("carries on past a block that's refused", async () => {
+    const track = await addTrack(randomUUID(), 1, "first.wav");
+    await query(
+      `insert into app_private.capture_voice_checks values ($1, 'voice', 3)`,
+      [track],
+    );
+    await query(
+      `insert into app_private.capture_voice_parts (track_id, start_ms, end_ms)
+       values ($1, 0, 5000), ($1, 11000, 14000), ($1, 20000, 23000),
+              ($1, 29000, 32000), ($1, 38000, 41000)`,
+      [track],
+    );
+    fetchMock.mockImplementation(async (_url, init) =>
+      init.body.get("file").size > 150_000
+        ? new Response("no", { status: 400 })
+        : reply([0, 1, "Hello"]),
+    );
+    await expect(run(transcribeTask, { trackId: track })).rejects.toThrow(
+      "400",
+    );
+    expect(await lines(track)).toHaveLength(4);
+  });
+
+  it("sends nothing once the project is deleted", async () => {
+    const group = randomUUID();
+    const track = await addTrack(group, 1, "first.wav");
+    await search(group, [track]);
+    await query(`delete from app_public.projects where id = $1`, [projectId]);
+    await run(transcribeTask, { trackId: track });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  const addParts = async (track: string, count: number) => {
+    await query(
+      `insert into app_private.capture_voice_checks values ($1, 'voice', 3)`,
+      [track],
+    );
+    await query(
+      `insert into app_private.capture_voice_parts (track_id, start_ms, end_ms)
+       select $1, n * 7600, n * 7600 + 2500 from generate_series(0, $2 - 1) n`,
+      [track, count],
+    );
+  };
+
+  it("stops at once when there's no credit, and tries again later", async () => {
+    const track = await addTrack(randomUUID(), 1, "first.wav");
+    await addParts(track, 8);
+    fetchMock.mockImplementation(
+      async () => new Response("no credit", { status: 402 }),
+    );
+    await expect(run(transcribeTask, { trackId: track })).rejects.toThrow(
+      "402",
+    );
+    expect((await usage())[0]).toMatchObject({
+      status: "failed",
+      cost_usd: null,
+    });
+    expect(fetchMock.mock.calls.length).toBeLessThan(5);
+
+    const key = `capture_transcribe:${track}`;
+    const setJob = (attempts: number, age: string) =>
+      query(
+        `update graphile_worker._private_jobs
+            set attempts = $2, updated_at = now() - $3::interval where key = $1`,
+        [key, attempts, age],
+      );
+    const attempts = async () =>
+      (
+        await query(
+          `select attempts, max_attempts from graphile_worker.jobs where key = $1`,
+          [key],
+        )
+      )[0];
+    await run(queueTask);
+    expect(await attempts()).toEqual({ attempts: 0, max_attempts: 2 });
+    await setJob(2, "1 hour");
+    await run(queueTask);
+    expect(await attempts()).toMatchObject({ attempts: 2 });
+    await setJob(2, "7 hours");
+    await run(queueTask);
+    expect(await attempts()).toMatchObject({ attempts: 0 });
+
+    fetchMock.mockImplementation(async () => reply([0, 1, "Hello"]));
+    await run(transcribeTask, { trackId: track });
+    expect(await lines(track)).toHaveLength(8);
+    await query(`select graphile_worker.remove_job($1)`, [key]);
+    await run(queueTask);
+    expect(await attempts()).toBeUndefined();
+  });
+
+  it("gets past the first ones being refused", async () => {
+    const track = await addTrack(randomUUID(), 1, "first.wav");
+    await addParts(track, 7);
+    let calls = 0;
+    fetchMock.mockImplementation(async () =>
+      ++calls <= 4
+        ? new Response("no", { status: 400 })
+        : reply([0, 1, "Hello"]),
+    );
+    await expect(run(transcribeTask, { trackId: track })).rejects.toThrow(
+      "400",
+    );
+    expect(await lines(track)).toHaveLength(3);
+  });
+
+  it("leaves out only the part that's refused", async () => {
+    const track = await addTrack(randomUUID(), 1, "first.wav");
+    await query(
+      `insert into app_private.capture_voice_checks values ($1, 'voice', 3)`,
+      [track],
+    );
+    // One on its own, then four sent together
+    await query(
+      `insert into app_private.capture_voice_parts (track_id, start_ms, end_ms)
+       values ($1, 0, 2500), ($1, 10000, 12500), ($1, 13000, 15500),
+              ($1, 16000, 18500), ($1, 19000, 24000)`,
+      [track],
+    );
+    await query(
+      `update app_private.capture_voice_parts set transcribed_at = now()
+        where track_id = $1 and start_ms = 0`,
+      [track],
+    );
+    fetchMock.mockImplementation(async (_url, init) =>
+      init.body.get("file").size > 150_000 &&
+      init.body.get("file").size !== 176_044
+        ? new Response("no", { status: 400 })
+        : reply([0, 1, "Hello"]),
+    );
+    await expect(run(transcribeTask, { trackId: track })).rejects.toThrow(
+      "400",
+    );
+    const left = await query(
+      `select start_ms from app_private.capture_voice_parts
+        where track_id = $1 and transcribed_at is null`,
+      [track],
+    );
+    expect(left).toEqual([{ start_ms: 19_000 }]);
+    const before = await lines(track);
+    expect(before.map((l: any) => l.start_ms)).toEqual([10_000, 16_000]);
+    fetchMock.mockImplementation(async () => reply([0, 1, "Hello"]));
+    await run(transcribeTask, { trackId: track });
+    expect((await lines(track)).map((l: any) => l.start_ms)).toEqual([
+      10_000, 16_000, 19_000,
+    ]);
+  });
+
+  it("drops its lines if the voices were searched for again meanwhile", async () => {
+    const group = randomUUID();
+    const track = await addTrack(group, 1, "first.wav");
+    await search(group, [track]);
+    fetchMock.mockImplementation(async () => {
+      await search(group, [track]);
+      return reply([0, 1, "Hello"]);
+    });
+    await run(transcribeTask, { trackId: track });
+    expect(await lines(track)).toEqual([]);
+    const [{ left }] = (await query(
+      `select count(*)::int as left from app_private.capture_voice_parts
+        where track_id = $1 and transcribed_at is null`,
+      [track],
+    )) as any;
+    expect(left).toBeGreaterThan(0);
+  });
+
+  it("keeps what worked, and does only the rest on a retry", async () => {
+    const track = await addTrack(randomUUID(), 1, "first.wav");
+    await query(
+      `insert into app_private.capture_voice_checks values ($1, 'voice', 3)`,
+      [track],
+    );
+    await query(
+      `insert into app_private.capture_voice_parts (track_id, start_ms, end_ms)
+       values ($1, 0, 4000), ($1, 20000, 25000), ($1, 40000, 41000)`,
+      [track],
+    );
+    fetchMock.mockImplementation(async (_url, init) =>
+      init.body.get("file").size > 150_000
+        ? new Response("no", { status: 400 })
+        : reply([0, 1, "Hello"]),
+    );
+    await expect(run(transcribeTask, { trackId: track })).rejects.toThrow(
+      "400",
+    );
+    expect(await lines(track)).toEqual([
+      { start_ms: 0, end_ms: 1000, text: "Hello" },
+    ]);
+
+    fetchMock.mockReset();
+    fetchMock.mockResolvedValue(reply([1, 2, "Again"]));
+    await run(transcribeTask, { trackId: track });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect((await lines(track)).map((l: any) => [l.start_ms, l.text])).toEqual([
+      [0, "Hello"],
+      [21_000, "Again"],
+    ]);
+  });
+
+  it("starts again when more of the recording arrives", async () => {
+    const group = randomUUID();
+    const track = await addTrack(group, 1, "first.wav");
+    await search(group, [track]);
+    fetchMock.mockImplementation(async () => reply([0, 1, "Hello"]));
+    await run(transcribeTask, { trackId: track });
+    expect(await lines(track)).not.toEqual([]);
+
+    await query(
+      `update app_public.capture_track_versions set pieces_included = 9 where track_id = $1`,
+      [track],
+    );
+    await search(group, [track]);
+    expect(await lines(track)).toEqual([]);
   });
 });

@@ -50,6 +50,25 @@ export async function* decodeSpeech(file: string) {
   }
 }
 
+export const toWav = (pcm: Buffer): Uint8Array<ArrayBuffer> => {
+  const bytes = new ArrayBuffer(44 + pcm.length);
+  const wav = Buffer.from(bytes);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(36 + pcm.length, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(SAMPLE_RATE, 24);
+  wav.writeUInt32LE(SAMPLE_RATE * BYTES_PER_SAMPLE, 28);
+  wav.writeUInt16LE(BYTES_PER_SAMPLE, 32);
+  wav.writeUInt16LE(8 * BYTES_PER_SAMPLE, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(pcm.length, 40);
+  pcm.copy(wav, 44);
+  return new Uint8Array(bytes);
+};
+
 type MediaHandler = InstanceType<typeof media.file.mediaHandler>;
 
 /** Gives `use` a local copy, removed afterwards */

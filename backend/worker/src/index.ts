@@ -18,7 +18,7 @@ const main = async () => {
   const sizes: Record<PoolName, number> = {
     fast: concurrencyOf(process.env.WORKER_CONCURRENCY),
     slow: concurrencyOf(process.env.SLOW_WORKER_CONCURRENCY),
-    external: 1,
+    external: 5,
   };
   for (const pool of POOLS) poolSizes.set(pool, sizes[pool]);
   const runners: Runner[] = [];

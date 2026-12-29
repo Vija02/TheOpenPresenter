@@ -1,7 +1,6 @@
 import { logger } from "@repo/observability";
 import { AsyncLocalStorage } from "node:async_hooks";
 import crypto from "node:crypto";
-import type { Pool } from "pg";
 
 import { IntegrationsApi, REMOTE_ORGANIZATION_HEADER } from "../integrations";
 import type { ChatUsage } from "./types";
@@ -36,14 +35,25 @@ type AiRun = {
   feature: string;
   owner: Promise<AiUsageOwner>;
   save: SaveAiUsage;
+  saving: Promise<void>[];
+};
+
+export type AiRunOptions = {
+  feature: string;
+  getOwner: () => Promise<AiUsageOwner>;
+  save: SaveAiUsage;
+};
+
+type Database = {
+  query: (text: string, values: unknown[]) => Promise<unknown>;
 };
 
 const currentRun = new AsyncLocalStorage<AiRun>();
 
 export const saveAiUsage =
-  (getPool: () => Pool): SaveAiUsage =>
+  (getDatabase: () => Database): SaveAiUsage =>
   async (row) => {
-    await getPool().query(
+    await getDatabase().query(
       `insert into app_private.ai_usage
           (run_id, organization_id, user_id, feature, profile, model, status,
            prompt_tokens, completion_tokens, total_tokens, reasoning_tokens,
@@ -95,27 +105,35 @@ export const resolveAiUsageOwner = async (
   return { organizationId: null, userId };
 };
 
+const startRun = ({ feature, getOwner, save }: AiRunOptions): AiRun => ({
+  runId: crypto.randomUUID(),
+  feature,
+  owner: getOwner().catch((err) => {
+    logger.error({ err, feature }, "Could not tell who an AI request is for");
+    return { organizationId: null, userId: null };
+  }),
+  save,
+  saving: [],
+});
+
+/** For background jobs. Ends once the usage is saved. */
+export const trackAiJob = async <T>(
+  options: AiRunOptions,
+  job: () => Promise<T>,
+): Promise<T> => {
+  const run = startRun(options);
+  try {
+    return await currentRun.run(run, job);
+  } finally {
+    await Promise.all(run.saving);
+  }
+};
+
 export async function* trackAiUsage<T>(
-  {
-    feature,
-    getOwner,
-    save,
-  }: {
-    feature: string;
-    getOwner: () => Promise<AiUsageOwner>;
-    save: SaveAiUsage;
-  },
+  options: AiRunOptions,
   events: () => AsyncGenerator<T, void, unknown>,
 ): AsyncGenerator<T, void, unknown> {
-  const run: AiRun = {
-    runId: crypto.randomUUID(),
-    feature,
-    owner: getOwner().catch((err) => {
-      logger.error({ err, feature }, "Could not tell who an AI request is for");
-      return { organizationId: null, userId: null };
-    }),
-    save,
-  };
+  const run = startRun(options);
 
   // A generator runs in the context of whoever calls next(), so enter each step
   const generator = currentRun.run(run, events);
@@ -139,11 +157,12 @@ export const recordAiCall = (call: AiCall): void => {
   );
   if (!run) return;
 
-  run.owner
+  const saving = run.owner
     .then((owner) =>
       run.save({ ...call, ...owner, runId: run.runId, feature: run.feature }),
     )
     .catch((err) =>
       logger.error({ err, feature: run.feature }, "Could not save AI usage"),
     );
+  run.saving.push(saving);
 };

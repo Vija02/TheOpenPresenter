@@ -23,7 +23,7 @@ const task: Task = async (inPayload, { withPgClient }) => {
     try {
       for (const [i, track] of tracks.entries()) {
         const { result, parts } = found[i]!;
-        // Takes its earlier parts with it
+        // Takes its earlier parts and lines with it
         await client.query(
           `delete from app_private.capture_voice_checks where track_id = $1`,
           [track.id],
@@ -40,6 +40,14 @@ const task: Task = async (inPayload, { withPgClient }) => {
           `insert into app_private.capture_voice_parts (track_id, start_ms, end_ms)
            select $1, * from unnest($2::int[], $3::int[])`,
           [track.id, parts.map((p) => p.startMs), parts.map((p) => p.endMs)],
+        );
+        await client.query(
+          `select graphile_worker.add_job(
+             'capture_tracks__transcribe', json_build_object('trackId', $1::text),
+             job_key := 'capture_transcribe:' || $1::text,
+             priority := 20, max_attempts := 10
+           )`,
+          [track.id],
         );
       }
       await client.query(

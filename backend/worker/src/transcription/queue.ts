@@ -102,3 +102,26 @@ export const queueCompareMics = (client: Queryable, groupKey: string) =>
             )`,
     [groupKey],
   );
+
+export const retryTranscriptions = async (client: Queryable) => {
+  const { rows } = await client.query(
+    `select graphile_worker.add_job(
+              'capture_tracks__transcribe', json_build_object('trackId', c.track_id),
+              job_key := 'capture_transcribe:' || c.track_id,
+              priority := 20, max_attempts := 2
+            )
+       from app_private.capture_voice_checks c
+       join app_public.capture_tracks t on t.id = c.track_id
+       join app_public.projects p on p.id = t.project_id
+      where c.created_at > now() - interval '7 days' and p.deleted_at is null
+        and exists (select 1 from app_private.capture_voice_parts
+                     where track_id = c.track_id and transcribed_at is null)
+        and not exists (
+              select 1 from graphile_worker.jobs j
+               where j.key = 'capture_transcribe:' || c.track_id
+                 and (j.attempts < j.max_attempts or j.locked_at is not null
+                      or j.updated_at > now() - interval '6 hours')
+            )`,
+  );
+  return rows.length;
+};

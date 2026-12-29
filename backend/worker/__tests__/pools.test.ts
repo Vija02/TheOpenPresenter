@@ -31,6 +31,7 @@ describe("worker pools", () => {
 
   it("keeps waiting on other services away from other work", () => {
     expect(poolOf("medias__read_pdf")).toBe("external");
+    expect(poolOf("capture_tracks__transcribe")).toBe("external");
   });
 
   it("runs at least one job at a time", () => {

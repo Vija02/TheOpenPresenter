@@ -17,7 +17,10 @@ export const SLOW_TASKS = [
 ];
 
 /** Mostly waiting on other services */
-export const EXTERNAL_TASKS = ["medias__read_pdf"];
+export const EXTERNAL_TASKS = [
+  "capture_tracks__transcribe",
+  "medias__read_pdf",
+];
 
 export const POOLS = ["fast", "slow", "external"] as const;
 export type PoolName = (typeof POOLS)[number];

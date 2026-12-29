@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -5,6 +6,7 @@ import {
   chatCompletionEvents,
   chatCompletionMessage,
   chatCompletionStream,
+  transcribeAudio,
 } from "../client";
 import { AIRequestError, ChatStreamEvent } from "../types";
 
@@ -720,5 +722,66 @@ describe("timeouts", () => {
       idleTimeoutMs: 40,
     });
     expect(message.content).toBe("abcd");
+  });
+});
+
+describe("transcribeAudio", () => {
+  const WAV = new Uint8Array([1, 2, 3]);
+
+  it("sends the audio and returns the timed text", async () => {
+    fetchMock.mockResolvedValue(
+      okJson({
+        text: "Hello",
+        segments: [
+          { start: 1.5, end: 2, text: " Hello ", no_speech_prob: 0.1 },
+        ],
+      }),
+    );
+    expect(await transcribeAudio(WAV)).toMatchObject([
+      { start: 1.5, end: 2, text: "Hello", noSpeechProb: 0.1 },
+    ]);
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe("https://example.invalid/v1/audio/transcriptions");
+    expect(init.body.get("model")).toBe("test-model");
+    expect(init.body.get("response_format")).toBe("verbose_json");
+    expect(init.body.get("file").size).toBe(3);
+  });
+
+  it("retries when the provider is busy", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response("busy", { status: 503, headers: { "retry-after": "0" } }),
+      )
+      .mockResolvedValueOnce(okJson({ text: "", segments: [] }));
+    expect(await transcribeAudio(WAV)).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("retries a 402 only when told when to", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        new Response("too much", {
+          status: 402,
+          headers: { "retry-after": "0" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response("no credit", { status: 402 }));
+    await expect(transcribeAudio(WAV)).rejects.toMatchObject({ status: 402 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't retry a refusal", async () => {
+    fetchMock.mockResolvedValue(new Response("bad model", { status: 400 }));
+    await expect(transcribeAudio(WAV)).rejects.toMatchObject({ status: 400 });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when the model gives no times", async () => {
+    fetchMock.mockImplementation(async () => okJson({ text: "Hello" }));
+    await expect(transcribeAudio(WAV)).rejects.toThrow("doesn't return times");
+    fetchMock.mockImplementation(async () =>
+      okJson({ text: "Hello", segments: [] }),
+    );
+    await expect(transcribeAudio(WAV)).rejects.toThrow("doesn't return times");
   });
 });

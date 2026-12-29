@@ -12,6 +12,8 @@ import {
   ChatStreamEvent,
   ChatToolCall,
   ChatUsage,
+  TranscribeOptions,
+  TranscriptSegment,
 } from "./types";
 import { AiCallStatus, recordAiCall } from "./usage";
 
@@ -132,6 +134,23 @@ type Attempt = {
   readonly timedOut: boolean;
 };
 
+const failedResponse = (res: Response, body: string) => {
+  const retryAfter = res.headers.get("retry-after");
+  // With a time to retry, it's only too much at once
+  const isOutOfCredit = res.status === 402 && !retryAfter;
+  if (isOutOfCredit) logger.error("AI credit has run out");
+  return new AIRequestError(
+    `AI request failed (${res.status} ${res.statusText}): ${body.slice(0, 500)}`,
+    {
+      status: res.status,
+      retryable:
+        isRetryableStatus(res.status) || (res.status === 402 && !isOutOfCredit),
+      requestId: res.headers.get("x-request-id") ?? undefined,
+      retryAfter,
+    },
+  );
+};
+
 const openRequest = async (
   messages: ChatMessage[],
   options: ChatCompletionOptions,
@@ -189,15 +208,7 @@ const openRequest = async (
     if (!res.ok) {
       const body = await res.text().catch(() => "");
       release();
-      throw new AIRequestError(
-        `AI request failed (${res.status} ${res.statusText}): ${body.slice(0, 500)}`,
-        {
-          status: res.status,
-          retryable: isRetryableStatus(res.status),
-          requestId: res.headers.get("x-request-id") ?? undefined,
-          retryAfter: res.headers.get("retry-after"),
-        },
-      );
+      throw failedResponse(res, body);
     }
 
     // A streaming request that came back without a body has nothing to read and
@@ -253,10 +264,10 @@ const normalizeError = (
 /**
  * Runs `attempt` until it succeeds, fails unretryably, or runs out of attempts.
  */
-const withRetries = async (
-  options: ChatCompletionOptions,
-  attempt: () => Promise<Attempt>,
-): Promise<Attempt> => {
+const withRetries = async <T>(
+  options: Pick<ChatCompletionOptions, "maxRetries" | "signal">,
+  attempt: () => Promise<T>,
+): Promise<T> => {
   const maxRetries = options.maxRetries ?? DEFAULT_MAX_RETRIES;
 
   for (let n = 0; ; n++) {
@@ -697,3 +708,100 @@ export async function* chatCompletionStream(
     if (event.type === "content") yield event.delta;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Speech to text                                                             */
+/* -------------------------------------------------------------------------- */
+
+type WireTranscript = {
+  segments?: Array<{
+    start?: number;
+    end?: number;
+    text?: string;
+    avg_logprob?: number;
+    no_speech_prob?: number;
+    compression_ratio?: number;
+  }>;
+  text?: string;
+  usage?: { cost?: number };
+  error?: { message?: string };
+};
+
+/** Needs a model that returns segments, such as Whisper */
+export const transcribeAudio = async (
+  wav: Uint8Array<ArrayBuffer>,
+  options: TranscribeOptions = {},
+): Promise<TranscriptSegment[]> => {
+  const { apiKey, baseURL, model } = getProvider(
+    ...toProfiles(options.provider),
+  );
+  if (options.signal?.aborted) throw options.signal.reason;
+
+  const startedAt = Date.now();
+  // Charged by length, so there are no tokens to count
+  const record = (status: AiCallStatus, costUsd: number | null) =>
+    recordAiCall({
+      profile: options.provider ?? null,
+      model: options.model ?? model,
+      status,
+      usage: null,
+      tokensEstimated: false,
+      costUsd,
+      providerResponseId: null,
+      durationMs: Date.now() - startedAt,
+    });
+
+  const data = await withRetries(options, async () => {
+    const timeout = AbortSignal.timeout(
+      options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    );
+    // Built each time: a sent form can't be sent again
+    const form = new FormData();
+    form.append("file", new Blob([wav], { type: "audio/wav" }), "audio.wav");
+    form.append("model", options.model ?? model);
+    form.append("response_format", "verbose_json");
+    form.append("timestamp_granularities[]", "segment");
+    try {
+      const res = await fetch(`${baseURL}/audio/transcriptions`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${apiKey}` },
+        body: form,
+        signal: options.signal
+          ? AbortSignal.any([options.signal, timeout])
+          : timeout,
+      });
+      if (!res.ok) {
+        throw failedResponse(res, await res.text().catch(() => ""));
+      }
+      const body = (await res.json()) as WireTranscript;
+      if (body.error) {
+        throw new AIRequestError(
+          `AI provider returned an error: ${body.error.message ?? "unknown"}`,
+          { retryable: true },
+        );
+      }
+      return body;
+    } catch (err) {
+      throw normalizeError(err, timeout.aborted, options.signal);
+    }
+  }).catch((err) => {
+    const cancelled =
+      options.signal?.aborted && !(err instanceof AIRequestError);
+    record(cancelled ? "cancelled" : "failed", null);
+    throw err;
+  });
+  record("completed", data.usage?.cost ?? null);
+
+  if (!data.segments?.length) {
+    if (!data.text?.trim()) return [];
+    throw new AIRequestError("The transcription model doesn't return times");
+  }
+  return data.segments.map((segment) => ({
+    start: Number(segment.start) || 0,
+    end: Number(segment.end) || 0,
+    text: segment.text?.trim() ?? "",
+    avgLogprob: segment.avg_logprob,
+    noSpeechProb: segment.no_speech_prob,
+    compressionRatio: segment.compression_ratio,
+  }));
+};
