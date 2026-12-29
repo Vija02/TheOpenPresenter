@@ -29,6 +29,7 @@ export type ChatUsage = {
   totalTokens: number;
   reasoningTokens?: number;
   cachedPromptTokens?: number;
+  cacheWriteTokens?: number;
   costUsd?: number;
 };
 

@@ -2,6 +2,7 @@ import { readSseEvents } from "@repo/lib";
 import { logger } from "@repo/observability";
 
 import { getProvider, toProfiles } from "./config";
+import { costOf, estimateUsage } from "./pricing";
 import {
   AIRequestError,
   ChatCompletionOptions,
@@ -12,6 +13,7 @@ import {
   ChatToolCall,
   ChatUsage,
 } from "./types";
+import { AiCallStatus, recordAiCall } from "./usage";
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 // Reasoning might take awhile
@@ -289,13 +291,22 @@ type WireUsage = {
   total_tokens?: number;
   cost?: number;
   completion_tokens_details?: { reasoning_tokens?: number };
-  prompt_tokens_details?: { cached_tokens?: number };
+  prompt_tokens_details?: {
+    cached_tokens?: number;
+    cache_creation_tokens?: number;
+  };
+  reasoning_tokens?: number;
+  cache_creation_input_tokens?: number;
 };
 
 const parseUsage = (usage: WireUsage | null | undefined): ChatUsage | null => {
   if (!usage) return null;
-  const reasoningTokens = usage.completion_tokens_details?.reasoning_tokens;
+  const reasoningTokens =
+    usage.completion_tokens_details?.reasoning_tokens ?? usage.reasoning_tokens;
   const cachedPromptTokens = usage.prompt_tokens_details?.cached_tokens;
+  const cacheWriteTokens =
+    usage.prompt_tokens_details?.cache_creation_tokens ??
+    usage.cache_creation_input_tokens;
   return {
     promptTokens: usage.prompt_tokens ?? 0,
     completionTokens: usage.completion_tokens ?? 0,
@@ -304,6 +315,7 @@ const parseUsage = (usage: WireUsage | null | undefined): ChatUsage | null => {
       (usage.prompt_tokens ?? 0) + (usage.completion_tokens ?? 0),
     ...(reasoningTokens !== undefined ? { reasoningTokens } : {}),
     ...(cachedPromptTokens !== undefined ? { cachedPromptTokens } : {}),
+    ...(cacheWriteTokens !== undefined ? { cacheWriteTokens } : {}),
     ...(usage.cost !== undefined ? { costUsd: usage.cost } : {}),
   };
 };
@@ -332,20 +344,70 @@ const normalizeToolCalls = (
       : { ...call, function: { ...call.function, arguments: "{}" } };
   });
 
-type WireResponse = {
-  choices?: Array<{ message?: WireMessage; finish_reason?: string | null }>;
+type WireMeta = {
+  id?: string;
+  model?: string;
   usage?: WireUsage | null;
+};
+
+type WireResponse = WireMeta & {
+  choices?: Array<{ message?: WireMessage; finish_reason?: string | null }>;
   error?: { message?: string; code?: string | number };
 };
 
-/** Logged rather than returned: cost belongs in the logs on every call. */
-const logUsage = (
-  model: string | undefined,
-  usage: ChatUsage | null,
-  finishReason: ChatFinishReason | null,
-) => {
-  if (!usage) return;
-  logger.debug({ model, usage, finishReason }, "AI request completed");
+const trackCall = (messages: ChatMessage[], options: ChatCompletionOptions) => {
+  // Nothing was sent, so there is nothing to record
+  if (options.signal?.aborted) throw options.signal.reason;
+
+  const startedAt = Date.now();
+  let model =
+    options.model ?? getProvider(...toProfiles(options.provider)).model;
+  let providerResponseId: string | null = null;
+  let output = "";
+  let recorded = false;
+
+  return {
+    usage: null as ChatUsage | null,
+    read(data: WireMeta) {
+      // A router or alias answers with the model it actually picked
+      if (data.model) model = data.model;
+      if (data.id) providerResponseId = data.id;
+      if (data.usage) this.usage = parseUsage(data.usage);
+    },
+    wrote(text: string) {
+      output += text;
+    },
+    finish(status: AiCallStatus, charged = true) {
+      if (recorded) return;
+      recorded = true;
+      const usage =
+        this.usage ??
+        (charged ? estimateUsage(messages, options.tools, output) : null);
+      recordAiCall({
+        profile: options.provider ?? null,
+        model,
+        status,
+        usage,
+        tokensEstimated: !this.usage && charged,
+        costUsd: usage && costOf(model, usage),
+        providerResponseId,
+        durationMs: Date.now() - startedAt,
+      });
+    },
+    /** Takes the normalized error, where a timeout wins over a cancellation. */
+    fail(err: unknown, charged = true) {
+      const cancelled =
+        options.signal?.aborted && !(err instanceof AIRequestError);
+      this.finish(cancelled ? "cancelled" : "failed", charged);
+    },
+    /** Failed before a reply began. Only a refusal or no connection is free. */
+    failToOpen(err: unknown) {
+      const free =
+        err instanceof AIRequestError &&
+        (err.status !== undefined || err.retryable);
+      this.fail(err, !free);
+    },
+  };
 };
 
 const toResponseMessage = (
@@ -369,12 +431,17 @@ const postChat = async (
   messages: ChatMessage[],
   options: ChatCompletionOptions,
 ): Promise<ChatResponseMessage> => {
+  const call = trackCall(messages, options);
   const attempt = await withRetries(options, () =>
     openRequest(messages, options, false),
-  );
+  ).catch((err) => {
+    call.failToOpen(err);
+    throw err;
+  });
 
   try {
     const data = (await attempt.res.json()) as WireResponse;
+    call.read(data);
 
     // A 200 carrying an error object. OpenRouter does this when an upstream
     // model fails after the response has already been committed.
@@ -386,14 +453,15 @@ const postChat = async (
     }
 
     const choice = data.choices?.[0];
-    const usage = parseUsage(data.usage);
     const finishReason = choice?.finish_reason ?? null;
-    logUsage(options.model, usage, finishReason);
-    return toResponseMessage(choice?.message, finishReason, usage);
+    call.finish("completed");
+    return toResponseMessage(choice?.message, finishReason, call.usage);
   } catch (err) {
     // The timer can fire while the body is still being read, so this covers a
     // response that starts arriving and then stalls.
-    throw normalizeError(err, attempt.timedOut, options.signal);
+    const error = normalizeError(err, attempt.timedOut, options.signal);
+    call.fail(error);
+    throw error;
   } finally {
     attempt.release();
   }
@@ -415,9 +483,8 @@ type WireDelta = {
   }>;
 };
 
-type WireChunk = {
+type WireChunk = WireMeta & {
   choices?: Array<{ delta?: WireDelta; finish_reason?: string | null }>;
-  usage?: WireUsage | null;
   error?: { message?: string; code?: string | number };
 };
 
@@ -477,14 +544,17 @@ export async function* chatCompletionEvents(
   messages: ChatMessage[],
   options: ChatCompletionOptions = {},
 ): AsyncGenerator<ChatStreamEvent, void, unknown> {
+  const call = trackCall(messages, options);
   const attempt = await withRetries(options, () =>
     openRequest(messages, options, true),
-  );
+  ).catch((err) => {
+    call.failToOpen(err);
+    throw err;
+  });
 
   let content = "";
   let reasoning = "";
   let finishReason: ChatFinishReason | null = null;
-  let usage: ChatUsage | null = null;
   const toolCalls = new ToolCallAccumulator();
   let sawDone = false;
 
@@ -504,6 +574,8 @@ export async function* chatCompletionEvents(
         continue;
       }
 
+      call.read(chunk);
+
       if (chunk.error) {
         throw new AIRequestError(
           `AI provider returned an error mid-stream: ${chunk.error.message ?? "unknown"}`,
@@ -512,10 +584,6 @@ export async function* chatCompletionEvents(
           { retryable: false },
         );
       }
-
-      // Usage arrives in its own trailing chunk when stream_options asked for
-      // it, and that chunk has no choices at all.
-      if (chunk.usage) usage = parseUsage(chunk.usage);
 
       const choice = chunk.choices?.[0];
       if (!choice) continue;
@@ -527,16 +595,19 @@ export async function* chatCompletionEvents(
       const reasoningDelta = pickReasoning(delta);
       if (reasoningDelta) {
         reasoning += reasoningDelta;
+        call.wrote(reasoningDelta);
         yield { type: "reasoning", delta: reasoningDelta };
       }
 
       if (delta.content) {
         content += delta.content;
+        call.wrote(delta.content);
         yield { type: "content", delta: delta.content };
       }
 
-      for (const call of delta.tool_calls ?? []) {
-        const { index, started } = toolCalls.push(call);
+      for (const toolCall of delta.tool_calls ?? []) {
+        const { index, started } = toolCalls.push(toolCall);
+        call.wrote(toolCall.function?.arguments ?? "");
         const current = toolCalls.at(index);
         yield {
           type: "toolCall",
@@ -555,14 +626,18 @@ export async function* chatCompletionEvents(
       toolCalls: toolCalls.toToolCalls(),
       reasoning: reasoning.trim() || null,
       finishReason,
-      usage,
+      usage: call.usage,
       truncated: finishReason === "length",
     };
-    logUsage(options.model, usage, finishReason);
+    call.finish("completed");
     yield { type: "done", message };
   } catch (err) {
-    throw normalizeError(err, attempt.timedOut, options.signal);
+    const error = normalizeError(err, attempt.timedOut, options.signal);
+    call.fail(error);
+    throw error;
   } finally {
+    // Only still open if the consumer stopped reading
+    call.finish("cancelled");
     if (!sawDone) attempt.controller.abort();
     attempt.release();
   }

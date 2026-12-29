@@ -27,7 +27,10 @@ import {
   chatCompletionMessage,
   chatCompletionStream,
   isAIConfigured,
+  resolveAiUsageOwner,
   runAi,
+  saveAiUsage,
+  trackAiUsage,
 } from "./ai";
 import { IntegrationsApi } from "./integrations";
 import {
@@ -476,6 +479,7 @@ export class ServerPluginApi<PluginDataType = any, RendererDataType = any> {
       req: Parameters<IntegrationsApi["getRequestUserId"]>[0],
       options: {
         organizationId: string | undefined;
+        feature: string;
         signal: AbortSignal;
         /** The same route, on the cloud. */
         cloudPath: string;
@@ -484,7 +488,25 @@ export class ServerPluginApi<PluginDataType = any, RendererDataType = any> {
         local: () => AsyncGenerator<unknown, void, unknown>;
       },
     ): AsyncGenerator<unknown, void, unknown> =>
-      runAi({ integrations: this.integrations, req, ...options }),
+      runAi({
+        integrations: this.integrations,
+        req,
+        ...options,
+        local: () =>
+          trackAiUsage(
+            {
+              feature: options.feature,
+              getOwner: () =>
+                resolveAiUsageOwner(
+                  this.integrations,
+                  req,
+                  options.organizationId,
+                ),
+              save: saveAiUsage(() => this.app.get("rootPgPool") as Pool),
+            },
+            options.local,
+          ),
+      }),
     chatCompletion: (
       messages: ChatMessage[],
       options?: ChatCompletionOptions,
