@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict ERG0rzvfaHAhxrIOnYyHoISBLXEQWt9nvU8bWcSebVmctflJtHOS77qa2eZMRYC
+\restrict 1endGzxhynEceIaLCte1Ce1fbIyLzb68oVJwZnptkeljuV7LnuelkRpTueecWmq
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -6458,6 +6458,34 @@ COMMENT ON FUNCTION app_public.verify_email(user_email_id uuid, token text) IS '
 
 
 --
+-- Name: ai_usage; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.ai_usage (
+    id uuid DEFAULT gen_random_uuid() NOT NULL,
+    run_id uuid NOT NULL,
+    organization_id uuid,
+    user_id uuid,
+    feature text NOT NULL,
+    profile text,
+    model text NOT NULL,
+    status text NOT NULL,
+    prompt_tokens integer,
+    completion_tokens integer,
+    total_tokens integer,
+    reasoning_tokens integer,
+    cached_prompt_tokens integer,
+    cache_write_tokens integer,
+    tokens_estimated boolean NOT NULL,
+    cost_usd numeric,
+    provider_response_id text,
+    duration_ms integer NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL,
+    CONSTRAINT ai_usage_status_check CHECK ((status = ANY (ARRAY['completed'::text, 'cancelled'::text, 'failed'::text])))
+);
+
+
+--
 -- Name: capture_invites; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -7653,6 +7681,14 @@ COMMENT ON COLUMN app_public.user_authentications.details IS 'Additional profile
 
 
 --
+-- Name: ai_usage ai_usage_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.ai_usage
+    ADD CONSTRAINT ai_usage_pkey PRIMARY KEY (id);
+
+
+--
 -- Name: capture_invites capture_invites_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -8273,6 +8309,27 @@ ALTER TABLE ONLY app_public.users
 
 ALTER TABLE ONLY app_public.users
     ADD CONSTRAINT users_username_key UNIQUE (username);
+
+
+--
+-- Name: ai_usage_created_at_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX ai_usage_created_at_idx ON app_private.ai_usage USING btree (created_at);
+
+
+--
+-- Name: ai_usage_organization_id_created_at_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX ai_usage_organization_id_created_at_idx ON app_private.ai_usage USING btree (organization_id, created_at);
+
+
+--
+-- Name: ai_usage_user_id_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX ai_usage_user_id_idx ON app_private.ai_usage USING btree (user_id);
 
 
 --
@@ -9893,6 +9950,22 @@ CREATE TRIGGER _900_sign_out_removed AFTER INSERT OR UPDATE OF removed_at ON app
 
 
 --
+-- Name: ai_usage ai_usage_organization_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.ai_usage
+    ADD CONSTRAINT ai_usage_organization_id_fkey FOREIGN KEY (organization_id) REFERENCES app_public.organizations(id) ON DELETE SET NULL;
+
+
+--
+-- Name: ai_usage ai_usage_user_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.ai_usage
+    ADD CONSTRAINT ai_usage_user_id_fkey FOREIGN KEY (user_id) REFERENCES app_public.users(id) ON DELETE SET NULL;
+
+
+--
 -- Name: capture_invites capture_invites_created_by_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -10811,6 +10884,12 @@ ALTER TABLE ONLY app_public.user_email_preferences
 ALTER TABLE ONLY app_public.user_emails
     ADD CONSTRAINT user_emails_user_id_fkey FOREIGN KEY (user_id) REFERENCES app_public.users(id) ON DELETE CASCADE;
 
+
+--
+-- Name: ai_usage; Type: ROW SECURITY; Schema: app_private; Owner: -
+--
+
+ALTER TABLE app_private.ai_usage ENABLE ROW LEVEL SECURITY;
 
 --
 -- Name: capture_invites; Type: ROW SECURITY; Schema: app_private; Owner: -
@@ -14310,5 +14389,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict ERG0rzvfaHAhxrIOnYyHoISBLXEQWt9nvU8bWcSebVmctflJtHOS77qa2eZMRYC
+\unrestrict 1endGzxhynEceIaLCte1Ce1fbIyLzb68oVJwZnptkeljuV7LnuelkRpTueecWmq
 

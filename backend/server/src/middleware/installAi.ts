@@ -25,6 +25,7 @@ export default (app: Express) => {
         handler: ({ body: { raw, input }, signal, req }) =>
           serverPluginApi.ai.run(req, {
             organizationId: organizationIdOf(raw),
+            feature: id,
             signal,
             cloudPath: `/ai/${id}`,
             body: withoutOrganizationId(raw),

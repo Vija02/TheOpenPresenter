@@ -88,6 +88,7 @@ export const init = (
       handler: ({ body, signal, req }) =>
         serverPluginApi.ai.run(req, {
           organizationId: body.organizationId,
+          feature: "lyrics.format",
           signal,
           cloudPath: `/plugin/${pluginName}/ai/format`,
           body: {
