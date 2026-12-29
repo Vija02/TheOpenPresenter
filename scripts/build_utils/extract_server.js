@@ -9,6 +9,9 @@ const files = [
   "./backend/worker/dist/index.js",
   // Loaded as a worker thread, which tracing can't follow
   "./backend/worker/dist/pdf/renderThread.js",
+  "./backend/worker/dist/transcription/voiceDetector.js",
+  // Loaded by onnxruntime at runtime
+  "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
   ...workerTasks.map((x) => path.join("./backend/worker/dist/tasks", x)),
   "./node_modules/graphile-worker/dist/cli.js",
   "./node_modules/graphile-migrate/dist/cli.js",

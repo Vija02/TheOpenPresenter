@@ -3,6 +3,8 @@
  * syncs never wait behind them.
  */
 export const SLOW_TASKS = [
+  "capture_tracks__compare_mics",
+  "capture_tracks__detect_voice",
   "capture_tracks__join",
   "capture_tracks__opus",
   "capture_track_versions__peaks",
