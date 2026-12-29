@@ -588,6 +588,52 @@ describe("as the cloud's visitor role", () => {
     });
   });
 
+  it("takes a recording's rows for a project deleted here", async () => {
+    await inCloud(async ({ client, orgId, userId }) => {
+      const {
+        rows: [project],
+      } = await client.query(
+        `insert into app_public.projects (organization_id, slug, name)
+         values ($1, 'sunday', 'Sunday') returning id`,
+        [orgId],
+      );
+      await client.query(
+        `update app_public.projects set deleted_at = now() where id = $1`,
+        [project.id],
+      );
+      await becomeMember(client, orgId, userId);
+
+      const takeId = "7a4e0000-0000-4000-8000-000000000002";
+      const [result] = await applyPushedChanges(
+        client,
+        tableNamed("capture_takes"),
+        orgId,
+        userId,
+        [
+          {
+            key: { id: takeId },
+            expectedUpdatedAt: null,
+            row: {
+              id: takeId,
+              organization_id: OTHER_ORG_ID,
+              project_id: project.id,
+              started_by: null,
+              started_at: "2026-01-04T09:45:00+00:00",
+              stopped_by: null,
+              stopped_at: "2026-01-04T11:00:00+00:00",
+              cancelled_by: null,
+              is_planned: false,
+              created_at: "2026-01-04T09:45:00+00:00",
+              updated_at: "2026-01-04T11:00:00+00:00",
+            },
+          },
+        ],
+      );
+
+      expect(result).toMatchObject({ status: "applied" });
+    });
+  });
+
   it("refuses an organization the user is not a member of", async () => {
     await inCloud(async ({ client, orgId, userId }) => {
       await client.query(

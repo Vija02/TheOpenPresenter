@@ -1,5 +1,5 @@
 mutation DeleteProject($id: UUID!) {
-  deleteProject(input: { id: $id }) {
-    deletedProjectNodeId
+  deleteProject(input: { projectId: $id }) {
+    clientMutationId
   }
 }

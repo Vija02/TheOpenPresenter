@@ -274,7 +274,9 @@ const referenceOutsideOrganization = async (
   for (const { column, target, key, org } of references) {
     if (row[column] == null) continue;
     const { rows } = await client.query(
-      `select 1 from ${target} where ${key} = $1 and ${org} = $2`,
+      target === "app_public.projects"
+        ? `select 1 where app_hidden.project_in_organization($1, $2)`
+        : `select 1 from ${target} where ${key} = $1 and ${org} = $2`,
       [row[column], organizationId],
     );
     if (rows.length === 0) return column;

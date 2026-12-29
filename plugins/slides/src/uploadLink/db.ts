@@ -3,13 +3,16 @@ import type { ServerPluginApi } from "@repo/base-plugin/server";
 import { pluginName } from "../consts";
 import { UploadLinkRow, checkUploadLink, generateUploadToken } from "./rules";
 
+const LIVE_LINK = `select l.* from upload_link l
+  join app_public.projects p on p.id = l.project_id and p.deleted_at is null`;
+
 export const findLinkByToken = async (
   serverPluginApi: ServerPluginApi,
   token: string,
 ): Promise<UploadLinkRow | null> => {
   const db = serverPluginApi.getDangerousRootPluginDb(pluginName);
   const { rows } = await db.query<UploadLinkRow>(
-    `select * from upload_link where token = $1`,
+    `${LIVE_LINK} where l.token = $1`,
     [token],
   );
   return rows[0] ?? null;
@@ -21,7 +24,7 @@ export const isUploadLinkStillUsable = async (
 ): Promise<boolean> => {
   const db = serverPluginApi.getDangerousRootPluginDb(pluginName);
   const { rows } = await db.query<UploadLinkRow>(
-    `select * from upload_link where id = $1`,
+    `${LIVE_LINK} where l.id = $1`,
     [uploadLinkId],
   );
   return checkUploadLink(rows[0]).ok;

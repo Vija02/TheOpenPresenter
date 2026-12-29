@@ -41,7 +41,7 @@ const projects = async (categoryId: string) =>
       `select name, creator_user_id,
           (target_date at time zone 'UTC')::date::text as date,
           target_time::text as time, document
-        from app_public.projects where category_id = $1
+        from app_public.projects where category_id = $1 and deleted_at is null
         order by target_date`,
       [categoryId],
     )

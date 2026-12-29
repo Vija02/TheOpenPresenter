@@ -160,7 +160,8 @@ const localProjects = () =>
   query(
     `select p.id, p.cloud_project_id, p.cloud_connection_id,
        ${projectSyncValueSql("p")} as value
-     from app_public.projects p where p.organization_id = $1
+     from app_public.projects p
+     where p.organization_id = $1 and p.deleted_at is null
      order by p.name`,
     [orgId],
   );
@@ -760,7 +761,7 @@ describe("a project deleted here", () => {
   it("is pulled back if its metadata was edited on the cloud", async () => {
     editOnCloud(cloudId, { name: "Kept" });
 
-    expect(await sync()).toMatchObject({ pushed: 0, pulled: 1, added: 1 });
+    expect(await sync()).toMatchObject({ pushed: 0, pulled: 1, added: 0 });
 
     expect((await localByCloudId(cloudId))!.value.name).toBe("Kept");
   });
@@ -777,13 +778,13 @@ describe("a project deleted here", () => {
       category: "Renamed",
     };
 
-    expect(await sync()).toMatchObject({ pushed: 0, pulled: 1, added: 1 });
+    expect(await sync()).toMatchObject({ pushed: 0, pulled: 1, added: 0 });
   });
 
   it("is pulled back if its document was edited on the cloud", async () => {
     saveDocumentOnCloud(cloudId, "cloud");
 
-    expect(await sync()).toMatchObject({ pushed: 0, pulled: 1, added: 1 });
+    expect(await sync()).toMatchObject({ pushed: 0, pulled: 1, added: 0 });
 
     const project = (await localByCloudId(cloudId))!;
     expect(linesOf(await localDocument(project.id))).toEqual(["cloud"]);
@@ -796,7 +797,7 @@ describe("a project deleted here", () => {
     expect(fake.projects).toHaveLength(1);
 
     fake.beforeProjectPush = null;
-    expect(await sync()).toMatchObject({ pulled: 1, added: 1 });
+    expect(await sync()).toMatchObject({ pulled: 1, added: 0 });
   });
 
   it("is forgotten if the cloud deleted it too", async () => {
@@ -805,6 +806,95 @@ describe("a project deleted here", () => {
     expect(await sync()).toMatchObject({ total: 1, pushed: 0, pulled: 0 });
     expect(fake.projectPushes).toEqual([]);
     expect(await sync()).toMatchObject({ total: 0 });
+  });
+});
+
+describe("a project deleted here, while hidden", () => {
+  let localId: string;
+
+  beforeEach(async () => {
+    onCloud(cloudId, value("Easter"));
+    await sync();
+    localId = (await localByCloudId(cloudId))!.id;
+    await query(
+      `insert into app_public.capture_takes (organization_id, project_id, started_at)
+       values ($1, $2, now() - interval '1 hour')`,
+      [orgId, localId],
+    );
+    await query(`delete from app_public.projects where id = $1`, [localId]);
+  });
+
+  const deletedAt = async () =>
+    (
+      await query(`select deleted_at from app_public.projects where id = $1`, [
+        localId,
+      ])
+    )[0]?.deleted_at;
+
+  it("is kept here, hidden, and deleted on the cloud", async () => {
+    expect(await deletedAt()).not.toBeNull();
+
+    expect(await sync()).toMatchObject({ pushed: 1, pulled: 0 });
+
+    expect(fake.projects).toEqual([]);
+    expect(await deletedAt()).not.toBeNull();
+    expect(await sync()).toMatchObject({ total: 0 });
+  });
+
+  it("still sends its recording to the cloud", async () => {
+    await query(
+      `insert into app_private.project_document_updates
+         (project_id, created_at, source, update)
+       values ($1, now(), 'server', '\\x00')`,
+      [localId],
+    );
+
+    expect(await sync()).toMatchObject({ recordings: { pushed: 1 } });
+    expect(fake.recordingPushes.map((p) => p.projectId)).toEqual([cloudId]);
+  });
+
+  it("comes back as the same project if edited on the cloud", async () => {
+    const [before] = await query(
+      `select created_at from app_public.projects where id = $1`,
+      [localId],
+    );
+    // What media sync knew of its links, which a new project wouldn't have
+    await query(
+      `insert into app_private.cloud_sync_rows
+         (cloud_connection_id, entity, row_key, synced_value)
+       values ($1, 'app_public.project_medias', $2, '{}')`,
+      [
+        connection.id,
+        JSON.stringify({ projectId: cloudId, mediaId: "m", pluginId: "p" }),
+      ],
+    );
+    editOnCloud(cloudId, { name: "Kept" });
+
+    expect(await sync()).toMatchObject({ pushed: 0, pulled: 1, added: 0 });
+
+    const projects = await localProjects();
+    expect(projects).toHaveLength(1);
+    expect(projects[0]!.id).toBe(localId);
+    expect(projects[0]!.value.name).toBe("Kept");
+    expect(await deletedAt()).toBeNull();
+    const [{ slug }] = await query(
+      `select slug from app_public.projects where id = $1`,
+      [localId],
+    );
+    expect(slug).not.toMatch(/-deleted-/);
+    const [after] = await query(
+      `select created_at from app_public.projects where id = $1`,
+      [localId],
+    );
+    expect(after.created_at).toEqual(before.created_at);
+    const links = await query(
+      `select 1 from app_private.cloud_sync_rows
+       where cloud_connection_id = $1 and entity = 'app_public.project_medias'
+         and row_key ->> 'projectId' = $2`,
+      [connection.id, cloudId],
+    );
+    expect(links).toHaveLength(1);
+    await expectQuietSync();
   });
 });
 

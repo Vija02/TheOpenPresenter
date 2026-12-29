@@ -5,6 +5,7 @@ export type OrganizationSession = {
   projectId: string;
   projectName: string;
   projectSlug: string;
+  projectDeleted: boolean;
   startedAt: string;
   /** Now, while it's still recording */
   endedAt: string;

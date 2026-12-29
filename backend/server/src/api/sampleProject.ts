@@ -71,7 +71,8 @@ export const createSampleProject = makeExtendSchemaPlugin(() => ({
               (organization_id, creator_user_id, name, slug, target_date, document)
             select $1, $2, $3, $4, $5, $6
             where not exists (
-              select 1 from app_public.projects where organization_id = $1
+              select 1 from app_public.projects
+              where organization_id = $1 and deleted_at is null
             )
             returning id, slug
           `,

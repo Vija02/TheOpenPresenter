@@ -31,7 +31,7 @@ export const lookupCloudTarget = async (
        from app_public.projects p
        join app_public.cloud_connections cc
          on cc.id = p.cloud_connection_id
-      where p.id = $1`,
+      where p.id = $1 and p.deleted_at is null`,
     [localProjectId],
   );
 
@@ -103,7 +103,8 @@ export const refreshLoadedBridges = async (
             cloud_connection_id is not null and cloud_project_id is not null
               as connected
        from app_public.projects
-      where id = any($1::uuid[])`,
+      -- A hidden project counts as gone, so its bridge closes
+      where id = any($1::uuid[]) and deleted_at is null`,
     [ids],
   );
   const connected = new Map(rows.map((row) => [row.id, row.connected]));

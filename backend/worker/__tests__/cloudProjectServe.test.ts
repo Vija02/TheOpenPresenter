@@ -243,6 +243,52 @@ describe("applyPushedProjectChanges", () => {
     });
   });
 
+  it("hides a deleted project with a recording, and restores it on a create", async () => {
+    await asMember(
+      async ({ client, orgId, userId }) => {
+        const [{ updatedAt }] = await listCloudProjects(client, orgId);
+        const [deleted] = await applyPushedProjectChanges(
+          client,
+          orgId,
+          userId,
+          [
+            {
+              id: PROJECT_ID,
+              expected: { value: value("Easter"), updatedAt },
+              value: null,
+            },
+          ],
+        );
+        expect(deleted).toEqual({ status: "applied", updatedAt: null });
+        expect(await listCloudProjects(client, orgId)).toEqual([]);
+
+        // Edited on the other side meanwhile, so pushed again as a create
+        const [restored] = await applyPushedProjectChanges(
+          client,
+          orgId,
+          userId,
+          [create(PROJECT_ID, value("Kept"))],
+        );
+        expect(restored).toMatchObject({ status: "applied" });
+        expect(await listCloudProjects(client, orgId)).toMatchObject([
+          { id: PROJECT_ID, value: value("Kept") },
+        ]);
+      },
+      async ({ client, orgId }) => {
+        await client.query(
+          `insert into app_public.projects (id, organization_id, slug, name)
+           values ($1, $2, 'easter', 'Easter')`,
+          [PROJECT_ID, orgId],
+        );
+        await client.query(
+          `insert into app_public.capture_takes (organization_id, project_id, started_at)
+           values ($1, $2, now() - interval '1 hour')`,
+          [orgId, PROJECT_ID],
+        );
+      },
+    );
+  });
+
   it("rejects a change naming a category the cloud lacks", async () => {
     await asMember(async ({ client, orgId, userId }) => {
       const [result] = await applyPushedProjectChanges(client, orgId, userId, [

@@ -40,7 +40,14 @@ const Row = ({
     className="flex items-center gap-4 px-4 py-3 text-primary no-underline hover:bg-gray-50 hover:no-underline"
   >
     <div className="min-w-0 flex-1">
-      <p className="truncate font-medium">{s.projectName || "Untitled"}</p>
+      <p className="truncate font-medium">
+        {s.projectName || "Untitled"}
+        {s.projectDeleted && (
+          <span className="ml-1 font-normal text-secondary">
+            (project deleted)
+          </span>
+        )}
+      </p>
       <p className="text-sm text-secondary">
         {formatDay(new Date(s.startedAt).getTime())}
       </p>

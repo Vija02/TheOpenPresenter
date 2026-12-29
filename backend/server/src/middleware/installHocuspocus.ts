@@ -90,7 +90,7 @@ export default async function installHocuspocus(app: Express) {
     onStoreDocument: async (data) => {
       const rootPgPool = getRootPgPool(app);
       await rootPgPool.query(
-        "update app_public.projects set document = $1 where id = $2",
+        "update app_public.projects set document = $1 where id = $2 and deleted_at is null",
         [Buffer.from(Y.encodeStateAsUpdate(data.document)), data.documentName],
       );
     },

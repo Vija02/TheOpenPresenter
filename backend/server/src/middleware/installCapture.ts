@@ -331,6 +331,8 @@ const installDeviceRoutes = (app: Express) => {
             rows: [check],
           } = await client.query(
             `select o.experimental_features_enabled as allowed,
+                  exists (select 1 from app_public.projects p
+                           where p.id = $2 and p.deleted_at is null) as live,
                   (select s.removed_at is not null
                      from app_public.capture_sources s
                     where s.project_id = $2 and s.device_key = $3) as removed
@@ -338,6 +340,7 @@ const installDeviceRoutes = (app: Express) => {
             [source.organization_id, source.project_id, body.deviceKey],
           );
           if (!check?.allowed) return "not-allowed" as const;
+          if (!check.live) return "gone" as const;
           // Someone removed that one: only a member or the code brings it back
           if (check.removed) return "removed" as const;
           const {
@@ -357,6 +360,10 @@ const installDeviceRoutes = (app: Express) => {
       );
       if (credential === "not-allowed") {
         sendError(res, 403, "Recording isn't turned on for this project.");
+        return;
+      }
+      if (credential === "gone") {
+        sendError(res, 404, "This project isn't available any more.");
         return;
       }
       if (credential === "removed") {
@@ -408,7 +415,9 @@ const installDeviceRoutes = (app: Express) => {
                  ) next where at > now()) as next_starts_at
            from app_public.projects p
            join app_public.organizations o on o.id = p.organization_id
-          where p.id = $1 and o.experimental_features_enabled`,
+          -- A deleted project's camera still uploads what it recorded
+          where p.id = $1 and o.experimental_features_enabled
+            and p.deleted_at is null`,
         [source.project_id],
       );
       if (!row) {
