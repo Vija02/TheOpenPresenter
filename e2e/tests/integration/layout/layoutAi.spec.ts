@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "../../../fixtures/aiFixture";
+import { ORG_SLUG } from "../../../helpers/workerData";
 import type { ProjectPage } from "../../../pages/ProjectPage";
 
 /**
@@ -76,6 +77,7 @@ test.describe("Layout AI editing", () => {
   });
 
   test("runs the tool loop, streams its progress and applies the edit", async ({
+    e2eCommand,
     page,
     projectPage,
     loginAndGoToProject,
@@ -131,6 +133,16 @@ test.describe("Layout AI editing", () => {
     expect(sent[0]!.tools).toContain("set_text_style");
     expect(sent[0]!.hasImage).toBe(false);
     expect(sent[1]!.messages.length).toBeGreaterThan(sent[0]!.messages.length);
+
+    // One usage row per turn
+    await expect
+      .poll(async () => {
+        const { rows } = await e2eCommand.serverCommand("aiUsage", {
+          slug: ORG_SLUG,
+        });
+        return rows.map((row) => `${row.feature} ${row.status}`);
+      })
+      .toEqual(Array(3).fill("layout completed"));
   });
 
   test("undo restores the document to before the run", async ({

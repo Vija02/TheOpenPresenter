@@ -117,6 +117,21 @@ export class E2ECommandAPI {
     profiles: Record<string, { baseURL: string | null; model: string | null }>;
   }>;
 
+  /** The AI calls counted against an organization, oldest first. */
+  async serverCommand(
+    command: "aiUsage",
+    payload: { slug: string },
+  ): Promise<{
+    success: true;
+    rows: {
+      feature: string;
+      status: string;
+      totalTokens: number | null;
+      costUsd: number | null;
+      username: string | null;
+    }[];
+  }>;
+
   /**
    * Where the lyrics plugin's Planning Center integration is pointed. Lets a
    * spec confirm it is talking to the local fake before running.

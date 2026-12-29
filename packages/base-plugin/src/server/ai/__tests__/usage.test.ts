@@ -82,6 +82,38 @@ describe("trackAiUsage", () => {
     expect(saved[1]!.runId).toBe(saved[0]!.runId);
   });
 
+  it("reads usage the way OmniRoute reports it", async () => {
+    fetchMock.mockResolvedValue(
+      reply(text, {
+        ...usage,
+        usage: {
+          prompt_tokens: 44,
+          completion_tokens: 5,
+          total_tokens: 49,
+          reasoning_tokens: 3,
+          prompt_tokens_details: {
+            cache_creation_in_prompt: false,
+            cached_tokens: 7,
+            cache_creation_tokens: 11,
+          },
+          cache_read_input_tokens: 7,
+          cache_creation_input_tokens: 11,
+        },
+      }),
+    );
+    await drain(track(() => chatCompletionEvents(MESSAGES)));
+
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.usage).toEqual({
+      promptTokens: 44,
+      completionTokens: 5,
+      totalTokens: 49,
+      reasoningTokens: 3,
+      cachedPromptTokens: 7,
+      cacheWriteTokens: 11,
+    });
+  });
+
   it("keeps runs happening at once apart", async () => {
     fetchMock.mockImplementation(async () => reply(text, usage));
     const run = (userId: string) =>
