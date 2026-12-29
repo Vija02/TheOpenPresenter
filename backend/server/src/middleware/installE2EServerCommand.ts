@@ -220,6 +220,13 @@ async function runCommand(
     if (!/^w\d+$/.test(String(tag))) {
       throw new Error("clearWorkerTestData requires a tag like 'w0'");
     }
+    // Usage outlives its organization, so it has to go first
+    await rootPgPool.query(
+      `delete from app_private.ai_usage where organization_id in
+         (select id from app_public.organizations
+           where slug like 'test%' and slug like $1)`,
+      [`%-${tag}`],
+    );
     await deleteTestRows(
       rootPgPool,
       "delete from app_public.users where username like 'testuser%' and username like $1",
@@ -236,6 +243,18 @@ async function runCommand(
     await rootPgPool.query("delete from plugin_bible.translation");
     await rootPgPool.query("delete from plugin_bible.bible_preference");
     return { success: true };
+  } else if (command === "aiUsage") {
+    const { rows } = await rootPgPool.query(
+      `select a.feature, a.status, a.total_tokens as "totalTokens",
+              a.cost_usd::float as "costUsd", u.username
+         from app_private.ai_usage a
+         join app_public.organizations o on o.id = a.organization_id
+         left join app_public.users u on u.id = a.user_id
+        where o.slug = $1
+        order by a.created_at`,
+      [payload?.slug],
+    );
+    return { success: true, rows };
   } else if (command === "aiWiring") {
     const resolve = (profile?: string) => {
       try {

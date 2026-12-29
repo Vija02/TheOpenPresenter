@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "../../../../../fixtures/aiFixture";
+import { ORG_SLUG, USERNAME } from "../../../../../helpers/workerData";
 import type { LyricsPlugin } from "../../../../../pages/LyricsPlugin";
 import type { ProjectPage } from "../../../../../pages/ProjectPage";
 
@@ -74,6 +75,7 @@ test.describe("Lyrics formatting", () => {
   });
 
   test("formats with AI through the server's lyrics model", async ({
+    e2eCommand,
     loginAndGoToProject,
     projectPage,
     lyricsPlugin,
@@ -99,6 +101,21 @@ test.describe("Lyrics formatting", () => {
     // No model named in code: the server's AI_MODEL, through the profile.
     expect(sent?.model).toBe("fake-model");
     expect(sent?.userText).toContain("Amazing grace how sweet the sound");
+
+    await expect
+      .poll(
+        async () =>
+          (await e2eCommand.serverCommand("aiUsage", { slug: ORG_SLUG })).rows,
+      )
+      .toEqual([
+        {
+          feature: "lyrics.format",
+          status: "completed",
+          totalTokens: 120,
+          costUsd: expect.any(Number),
+          username: USERNAME,
+        },
+      ]);
   });
 
   test("sends custom instructions along with the song", async ({
