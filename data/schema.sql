@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict AE1CIU5mgcZDASAt7TxyqHdhwqBUcNFsJeYVvNVp3GzwGo7fIcSUAATRgohSMbS
+\restrict ERG0rzvfaHAhxrIOnYyHoISBLXEQWt9nvU8bWcSebVmctflJtHOS77qa2eZMRYC
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -2599,6 +2599,8 @@ CREATE FUNCTION app_private.tg_projects__keep_deleted() RETURNS trigger
     SET search_path TO 'pg_catalog', 'public', 'pg_temp'
     AS $$
 begin
+  -- Hidden or gone, its open editors and screens are told by the server
+  perform pg_notify('project_deleted', OLD.id::text);
   -- A deliberate purge, a throwaway demo, or its organization is being deleted
   if current_setting('app.purge_projects', true) = 'on'
      or OLD.is_temporary
@@ -14308,5 +14310,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict AE1CIU5mgcZDASAt7TxyqHdhwqBUcNFsJeYVvNVp3GzwGo7fIcSUAATRgohSMbS
+\unrestrict ERG0rzvfaHAhxrIOnYyHoISBLXEQWt9nvU8bWcSebVmctflJtHOS77qa2eZMRYC
 

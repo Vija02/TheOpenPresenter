@@ -38,6 +38,7 @@ export * from "./ClientOnly";
 export * from "./DateDisplay";
 export * from "./DeferredLoad";
 export * from "./Error";
+export * from "./FullPageMessage";
 export * from "./Loading";
 export * from "./LoginRequired";
 export * from "./Cue";
