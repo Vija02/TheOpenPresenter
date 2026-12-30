@@ -28,6 +28,7 @@ import {
 } from "./shell/crashes";
 import { reportDiagnosis } from "./shell/diagnostics";
 import { logShell } from "./shell/log";
+import { setupMemoryReporting } from "./shell/memory";
 import { refreshMenu, setupMenu } from "./shell/menu";
 import { setupTray } from "./shell/tray";
 import {
@@ -123,6 +124,7 @@ if (!gotLock) {
     app.setAppUserModelId(APP_ID);
     setupAnalytics(isInstallingUpdate);
     void reportPreviousNativeCrashes();
+    setupMemoryReporting(userWindows);
 
     // No main window yet: it is created when there is a server to show it.
     // Creating it here left a hidden window alive for the whole session, so
