@@ -12,6 +12,7 @@ import { runtimeRoot } from "../settings/paths";
 import { captureEvent, captureException } from "./analytics";
 import { reportDiagnosis } from "./diagnostics";
 import { logShell } from "./log";
+import { memoryBeforeCrash } from "./memory";
 
 function report(reason: string, detail: string): void {
   logShell("error", `[crash] ${reason}:`, detail);
@@ -45,29 +46,33 @@ export function setupCrashReporting(): void {
 
   app.on("render-process-gone", (_event, contents, details) => {
     if (details.reason === "clean-exit") return;
+    const memory = memoryBeforeCrash(contents);
     captureEvent("studio_render_process_gone", {
       reason: details.reason,
       exit_code: details.exitCode,
       // Origin and path only: query strings can carry tokens.
       url: safeUrl(contents.getURL()),
+      ...memory,
     });
     report(
       `render_process_gone: ${details.reason}`,
-      `exitCode=${details.exitCode} url=${contents.getURL()}`,
+      `exitCode=${details.exitCode} url=${contents.getURL()} memory=${JSON.stringify(memory)}`,
     );
   });
 
   app.on("child-process-gone", (_event, details) => {
     if (details.reason === "clean-exit") return;
+    const memory = memoryBeforeCrash();
     captureEvent("studio_child_process_gone", {
       type: details.type,
       reason: details.reason,
       exit_code: details.exitCode,
       name: details.name ?? null,
+      ...memory,
     });
     report(
       `child_process_gone: ${details.type} ${details.reason}`,
-      `exitCode=${details.exitCode} name=${details.name ?? ""} service=${details.serviceName ?? ""}`,
+      `exitCode=${details.exitCode} name=${details.name ?? ""} service=${details.serviceName ?? ""} memory=${JSON.stringify(memory)}`,
     );
   });
 }
