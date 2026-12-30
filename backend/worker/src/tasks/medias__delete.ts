@@ -3,17 +3,26 @@ import { Task } from "graphile-worker";
 
 interface MediasDeletePayload {
   id: string;
+  onlyIfUnlinked?: boolean;
 }
 
 const task: Task = async (inPayload, { withPgClient }) => {
   const payload: MediasDeletePayload = inPayload as any;
-  const { id: mediaId } = payload;
+  const { id: mediaId, onlyIfUnlinked } = payload;
 
   const mediaRow = await withPgClient(async (pgClient) => {
     const {
       rows: [row],
     } = await pgClient.query(
+      onlyIfUnlinked
+        ? `
+        select m.id, m.media_name from app_public.medias m
+        where m.id = $1 and m.is_user_uploaded is false
+          and not exists (
+            select 1 from app_public.project_medias pm where pm.media_id = m.id
+          )
       `
+        : `
         select id, media_name from app_public.medias where id = $1
       `,
       [mediaId],

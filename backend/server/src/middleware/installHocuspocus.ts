@@ -1,4 +1,5 @@
 import type { WebSocketLike } from "@hocuspocus/server";
+import { media } from "@repo/backend-shared";
 import type { YState } from "@repo/base-plugin";
 import { DisposableDocumentManager, YjsState } from "@repo/base-plugin/server";
 import { PROJECT_DELETED_CHANNEL, PROJECT_DELETED_MESSAGE } from "@repo/lib";
@@ -28,6 +29,7 @@ import {
   ProjectRecorder,
   isRecordingEnabled,
 } from "../recording/projectRecorder";
+import { withPgClientFromPool } from "../utils/withPgClientFromPool";
 import { withUserPgPool } from "../utils/withUserPgPool";
 import {
   bridgeProjectIfEligible,
@@ -154,6 +156,35 @@ export const listenForDeletedProjects = async (app: Express) => {
   });
 };
 
+const linkDocumentMedia = async (
+  app: Express,
+  projectId: string,
+  document: Y.Doc,
+) => {
+  await media.linkDocumentMedia(
+    withPgClientFromPool(getRootPgPool(app)),
+    projectId,
+    document,
+  );
+};
+
+export const unlinkDeletedPlugin = async (
+  app: Express,
+  projectId: string,
+  document: Y.Doc,
+  pluginId: string,
+) => {
+  try {
+    await linkDocumentMedia(app, projectId, document);
+    await getMediaHandler(app).unlinkPlugin(pluginId, { projectId });
+  } catch (err) {
+    logger.error(
+      { err, projectId, pluginId },
+      "Failed to unlink a deleted plugin's media",
+    );
+  }
+};
+
 export default async function installHocuspocus(app: Express) {
   const recorder = isRecordingEnabled()
     ? new ProjectRecorder(getRootPgPool(app))
@@ -167,10 +198,20 @@ export default async function installHocuspocus(app: Express) {
     name: "Hocuspocus Server",
     onStoreDocument: async (data) => {
       const rootPgPool = getRootPgPool(app);
-      await rootPgPool.query(
+      const { rowCount } = await rootPgPool.query(
         "update app_public.projects set document = $1 where id = $2 and deleted_at is null",
         [Buffer.from(Y.encodeStateAsUpdate(data.document)), data.documentName],
       );
+      if (!rowCount) return;
+
+      try {
+        await linkDocumentMedia(app, data.documentName, data.document);
+      } catch (err) {
+        logger.error(
+          { err, projectId: data.documentName },
+          "Failed to link the document's media",
+        );
+      }
     },
     onAuthenticate: async (data) => {
       const sessionId: string | null = data.context.session_id ?? null;
@@ -251,8 +292,7 @@ export default async function installHocuspocus(app: Express) {
           organizationId,
           projectId,
           onPluginDeleted: (pluginId) => {
-            const mediaHandler = getMediaHandler(app);
-            mediaHandler.unlinkPlugin(pluginId, { projectId });
+            void unlinkDeletedPlugin(app, projectId, document, pluginId);
           },
         });
 
@@ -272,6 +312,10 @@ export default async function installHocuspocus(app: Express) {
         await forgetOrganizationSync(data.documentName, document);
         throw err;
       }
+
+      linkDocumentMedia(app, projectId, document).catch((err) =>
+        logger.error({ err, projectId }, "Failed to link the document's media"),
+      );
     },
     // Track how long a renderer stays open
     connected: async (data) => {
