@@ -1,0 +1,443 @@
+---
+import ArticleLayout from "../../../components/content/ArticleLayout.astro";
+import ArticleHeader from "../../../components/content/ArticleHeader.astro";
+import Callout from "../../../components/content/Callout.astro";
+import ChoiceCards from "../../../components/content/ChoiceCards.astro";
+import StepsNav from "../../../components/content/StepsNav.astro";
+import Step from "../../../components/content/Step.astro";
+import Figure from "../../../components/content/Figure.astro";
+import FeatureClip from "../../../components/feature/FeatureClip.astro";
+import Tip from "../../../components/content/Tip.astro";
+import WrapUpCta from "../../../components/content/WrapUpCta.astro";
+import replayImg from "../../../assets/images/features/recording/replay.webp";
+import scheduleImg from "../../../assets/images/how-to/record-church-service/schedule.webp";
+import testRecordingImg from "../../../assets/images/how-to/record-church-service/test-recording.webp";
+import watchBackImg from "../../../assets/images/how-to/record-church-service/watch-back.webp";
+
+const CLIPS = "/videos/how-to/record-church-service";
+
+const choices = [
+  {
+    href: "#schedule",
+    title: "Slides only",
+    body: "Every song, verse and slide, just as it was shown.",
+    needs: "nothing extra.",
+    cta: "Set the schedule",
+  },
+  {
+    href: "#mixer",
+    title: "Add sound",
+    body: "Each channel of your mixer, so you can adjust them later.",
+    needs: "a USB mixer, and a computer with our desktop app, Studio.",
+    cta: "Connect the mixer",
+  },
+  {
+    href: "#camera",
+    title: "Add video",
+    body: "One camera or several, in time with the slides.",
+    needs: "a phone on a stand, or a computer with a webcam.",
+    cta: "Connect a camera",
+  },
+];
+
+const steps = [
+  { id: "schedule", label: "Record every service automatically" },
+  { id: "mixer", label: "Record sound from your mixer over USB" },
+  { id: "camera", label: "Use a phone or webcam as your church camera" },
+  { id: "sunday", label: "Every Sunday: a checklist for volunteers" },
+  { id: "test", label: "Do a test recording" },
+  { id: "watch", label: "Watch your service back" },
+  { id: "problems", label: "If something didn't record" },
+];
+---
+
+<ArticleLayout
+  title="How to Record a Church Service (Video, Sound and Slides)"
+  description="Record your church service automatically: slides, sound from your mixer over USB, and video from a phone or webcam. Set it up once, with nothing to press on Sunday."
+>
+  <ArticleHeader
+    backHref="/how-to"
+    backLabel="All how-to guides"
+    category="For churches"
+    minutes={6}
+    title="How to Record a Church Service (Video, Sound and Slides)"
+  >
+    Our church service records itself. Nobody has to remember to press
+    record, and we get the slides, the sound and the video. Here's how to
+    set up the same thing in your church.
+  </ArticleHeader>
+
+  <section class="mb-12">
+    <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-4">
+      What you'll end up with
+    </h2>
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-6">
+      A recording you can open on Monday. Jump to any song or the sermon,
+      switch between cameras, and turn each sound channel up or down.
+    </p>
+    <Figure
+      src={replayImg}
+      alt="A recorded Sunday service being watched back, with the lyrics on screen, a list of songs, passages and the sermon beside it, and a timeline underneath"
+      class="mb-6"
+    />
+    <FeatureClip
+      src={`${CLIPS}/replay`}
+      label="Watching a recorded service: jumping to a song, then a Bible verse, switching from the slides to a camera at the back of the church, then turning the vocals down"
+      width={1080}
+      height={684}
+    />
+  </section>
+
+  <section class="mb-12">
+    <h2 class="text-2xl md:text-3xl font-black font-red-hat-display mb-4">
+      Pick your setup
+    </h2>
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-6">
+      Start with slides, then add sound or video whenever you're ready. They
+      all use the same schedule.
+    </p>
+    <ChoiceCards choices={choices} />
+    <Tip label="How we do it">
+      Our mixer (a Behringer XR18) and a mini PC live in one suitcase, always
+      connected by USB. On Sunday a volunteer opens it, plugs in the power and
+      connects the camera. Setting up church used to take us 40 minutes. Now
+      it takes 18.
+    </Tip>
+  </section>
+
+  <Callout>
+    You need a TheOpenPresenter account, with your services in it as projects.
+    New here? Start with{" "}
+    <a
+      href="/how-to/use-online-for-church"
+      class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+      >how to use TheOpenPresenter for church</a
+    >. Recording is part of the Cloud plan. Churches under 50 people can apply
+    to get it free. See{" "}
+    <a
+      href="/pricing"
+      class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+      >pricing</a
+    >.
+  </Callout>
+
+  <StepsNav steps={steps} />
+
+  <Step id="schedule" number={1} title="Record every service automatically">
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-4">
+      Tell it when you meet, once. This records your slides, and it's what
+      starts the mixer and cameras too.
+    </p>
+    <ol
+      class="list-decimal list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
+    >
+      <li>
+        Open <strong class="font-semibold">Recordings</strong> in the menu and
+        press <strong class="font-semibold">Set up automatic recording</strong
+        >. If you already have recordings, press the cog at the top right
+        instead.
+      </li>
+      <li>
+        Choose your day, then fill in{" "}
+        <strong class="font-semibold">Starts at</strong> and{" "}
+        <strong class="font-semibold">Usually lasts</strong>. If you already
+        have categories set up, tick the ones to record.
+      </li>
+      <li>
+        If it offers to create each service for you, choose{" "}
+        <strong class="font-semibold">Yes, set it up for me</strong>. Next
+        Sunday's project will be waiting for you, ready to record.
+      </li>
+    </ol>
+    <Figure
+      src={scheduleImg}
+      alt="The Record your services automatically window, set to Sunday at 10:00 for 1 hour 30 minutes, with a note that it will record from 9:45 AM to 12:00 PM"
+      size="xl"
+      class="mb-6"
+    />
+    <p class="text-gray-600 dark:text-gray-300 mb-6">
+      It starts 15 minutes before the service and stops 30 minutes after it's
+      due to end, so running over a little is fine.
+    </p>
+    <Tip label="Good to know">
+      If you create your own projects, give each one a date and time, and a
+      category that records automatically. Without those, it won't record by
+      itself.
+    </Tip>
+  </Step>
+
+  <Step id="mixer" number={2} title="Record sound from your mixer over USB">
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-4">
+      You need a mixer that sends its channels over USB, and a computer that
+      can stay plugged into it.
+    </p>
+    <ol
+      class="list-decimal list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
+    >
+      <li>
+        In TheOpenPresenter, go to{" "}
+        <strong class="font-semibold">Settings</strong>, then{" "}
+        <strong class="font-semibold">General</strong>. Tick{" "}
+        <strong class="font-semibold">Enable experimental features</strong> and
+        press <strong class="font-semibold">Update organization</strong>. Sound
+        and cameras are still new, so they're off until you do this.
+      </li>
+      <li>
+        On the computer by the mixer,{" "}
+        <a
+          href="/download#studio"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >download Studio</a
+        >{" "}
+        and sign in to your church's account when it asks.
+      </li>
+      <li>
+        Plug in the mixer's USB cable. Some mixers need a driver, which you can
+        get from the maker's website.
+      </li>
+      <li>
+        In Studio, open <strong class="font-semibold">File</strong>, then{" "}
+        <strong class="font-semibold">Kiosk settings</strong>, then{" "}
+        <strong class="font-semibold">Auto record</strong>, and press{" "}
+        <strong class="font-semibold">Add</strong>.
+      </li>
+      <li>
+        Choose your mixer under <strong class="font-semibold">Device</strong>.
+        Tick the channels you want and name them, such as "Vocals" or
+        "Preacher". Talk into a mic and check its level bar moves.
+      </li>
+      <li>
+        Pick your church under{" "}
+        <strong class="font-semibold">When a project records in</strong>, then
+        press <strong class="font-semibold">Save</strong>.
+      </li>
+      <li>
+        Still in Kiosk settings, open{" "}
+        <strong class="font-semibold">Virtual screens</strong> and turn on{" "}
+        <strong class="font-semibold"
+          >Start TheOpenPresenter when this computer starts</strong
+        >.
+      </li>
+    </ol>
+    <FeatureClip
+      src={`${CLIPS}/mixer`}
+      label="Setting up Auto record in Studio: choosing the XR18 mixer, ticking and naming the Preacher, Vocals, Guitar and Keys channels while their level bars move, then saving"
+      width={1152}
+      height={832}
+      frame="card"
+      class="max-w-xl mx-auto mb-6"
+    />
+    <Tip>
+      Studio has to be open to record. Set the computer to log in by itself
+      and never go to sleep, and there's nothing to do on Sunday but turn it
+      on.
+    </Tip>
+  </Step>
+
+  <Step
+    id="camera"
+    number={3}
+    title="Use a phone or webcam as your church camera"
+  >
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-4">
+      Any phone or webcam works, and you can connect more than one. If you
+      skipped the mixer, first go to{" "}
+      <strong class="font-semibold">Settings</strong>, then{" "}
+      <strong class="font-semibold">General</strong>, tick{" "}
+      <strong class="font-semibold">Enable experimental features</strong> and
+      press <strong class="font-semibold">Update organization</strong>.
+    </p>
+    <ol
+      class="list-decimal list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
+    >
+      <li>
+        Open your project and press the round button at the bottom. The{" "}
+        <strong class="font-semibold">Recording</strong> window opens.
+      </li>
+      <li>
+        Press <strong class="font-semibold">Camera</strong>, next to{" "}
+        <strong class="font-semibold">Inputs</strong>.
+      </li>
+      <li>
+        <strong class="font-semibold">For a phone,</strong> scan the QR code
+        with it. It doesn't need an account, and the code works for a day.
+      </li>
+      <li>
+        <strong class="font-semibold">For a webcam,</strong> open the project
+        on the computer it's plugged into and choose{" "}
+        <strong class="font-semibold">This computer</strong>.
+      </li>
+      <li>
+        Allow the camera and microphone, then wait for it to say{" "}
+        <strong class="font-semibold">Ready</strong>. It starts and stops with
+        the project.
+      </li>
+    </ol>
+    <FeatureClip
+      src={`${CLIPS}/phone`}
+      label="Connecting a phone: pressing the round button, then Camera, to show a code. The phone opens the camera page, allows the camera, and shows as Ready"
+      width={1152}
+      height={666}
+      frame="card"
+      class="max-w-xl mx-auto mb-6"
+    />
+    <Tip>
+      Put the phone on a stand and keep it plugged in. Leave the camera page
+      open until it has finished uploading.
+    </Tip>
+  </Step>
+
+  <Step id="sunday" number={4} title="Every Sunday: a checklist for volunteers">
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-4">
+      This is all your volunteers need. Skip the lines for anything you don't
+      use.
+    </p>
+    <ol
+      class="list-decimal list-outside pl-5 space-y-3 text-lg text-gray-600 dark:text-gray-300 mb-6"
+    >
+      <li>Turn on the mixer and the computer it's plugged into.</li>
+      <li>
+        Open today's project, press the round button, then{" "}
+        <strong class="font-semibold">Camera</strong>, and connect your camera.
+      </li>
+      <li>
+        Check the camera says <strong class="font-semibold">Ready</strong>, or
+        shows a red timer if it's already recording.
+      </li>
+      <li>
+        Before you pack up, press the round button, then{" "}
+        <strong class="font-semibold">Stop</strong>. Keep the camera page open
+        until it says{" "}
+        <strong class="font-semibold">Everything is uploaded</strong>.
+      </li>
+    </ol>
+    <p class="text-gray-600 dark:text-gray-300 mb-6">
+      On a phone, tap the small status icon to see the upload message. Not
+      packing up? You can skip Stop, as it stops by itself.
+    </p>
+    <Tip label="Why the camera needs connecting each week">
+      A camera is connected to one project. If you make a new project for each
+      service, connect the camera to the new one. The mixer doesn't need this.
+    </Tip>
+  </Step>
+
+  <Step id="test" number={5} title="Do a test recording">
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-4">
+      Try it once during the week, with everything plugged in.
+    </p>
+    <ol
+      class="list-decimal list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
+    >
+      <li>
+        In a project, press the round button at the bottom, then{" "}
+        <strong class="font-semibold">Record</strong>.
+      </li>
+      <li>
+        Under <strong class="font-semibold">Inputs</strong>, check your mixer
+        and camera both say <strong class="font-semibold">Recording</strong>.
+        Give them a few seconds.
+      </li>
+      <li>
+        Change a few slides and say something into a mic. Then press{" "}
+        <strong class="font-semibold">Stop</strong>.
+      </li>
+    </ol>
+    <Figure
+      src={testRecordingImg}
+      alt="The Recording window during a test, with a phone camera and an XR18 mixer under Inputs, both saying Recording"
+      size="xl"
+    />
+  </Step>
+
+  <Step id="watch" number={6} title="Watch your service back">
+    <p class="text-lg text-gray-600 dark:text-gray-300 mb-4">
+      Open <strong class="font-semibold">Recordings</strong> in the menu and
+      pick one. Sound and video show up once they've uploaded.
+    </p>
+    <ul
+      class="list-disc list-outside pl-5 space-y-3 text-gray-600 dark:text-gray-300 mb-6"
+    >
+      <li>
+        Under <strong class="font-semibold">Moments</strong>, press any song or
+        slides to jump straight there.
+      </li>
+      <li>Press the slides or a camera to make it the main picture.</li>
+      <li>
+        Under <strong class="font-semibold">Audio</strong>, turn each channel
+        up, down or off.
+      </li>
+    </ul>
+    <Figure
+      src={watchBackImg}
+      alt="A recorded service with the camera as the main picture, the slides beside it, and the Preacher, Vocals, Guitar and Keys channels underneath, each with its own volume"
+      size="xl"
+      class="mb-6"
+    />
+    <Tip label="Good to know">
+      You can share a link to an exact moment, but it only opens for people in
+      your church's account.
+    </Tip>
+  </Step>
+
+  <Step id="problems" number={7} title="If something didn't record">
+    <ul
+      class="list-disc list-outside pl-5 space-y-4 text-gray-600 dark:text-gray-300"
+    >
+      <li>
+        <strong class="font-semibold">Nothing recorded, no date or time.</strong
+        > Edit the project and give it both.
+      </li>
+      <li>
+        <strong class="font-semibold"
+          >Nothing recorded, wrong category.</strong
+        > Check the project's category is one you ticked in{" "}
+        <a
+          href="#schedule"
+          class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+          >step 1</a
+        >.
+      </li>
+      <li>
+        <strong class="font-semibold">The video is missing or cut short.</strong
+        > The camera page was probably closed. Open it again on the same phone
+        or computer to upload what it had filmed. It can't get back anything
+        after it closed.
+      </li>
+      <li>
+        <strong class="font-semibold">There's no sound from the mixer.</strong>
+        Check Studio is open and signed in. Then go to Kiosk settings, Auto
+        record, and press <strong class="font-semibold">Edit</strong>. If the
+        level bars don't move, check the USB cable and what your mixer is set
+        to send over USB.
+      </li>
+    </ul>
+  </Step>
+
+  <WrapUpCta
+    title="Ready to record this Sunday?"
+    buttons={[
+      { label: "Sign up free", href: "/register", variant: "primary" },
+      {
+        label: "More about recording",
+        href: "/features/recording",
+        variant: "secondary",
+      },
+    ]}
+  >
+    Start with your slides. It only takes a few minutes, and you can add the
+    mixer and a camera later.
+  </WrapUpCta>
+
+  <div class="text-center mt-12">
+    <p class="text-gray-600 dark:text-gray-300">
+      Stuck on a step? Email{" "}
+      <a
+        href="mailto:support@theopenpresenter.com"
+        class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+      >
+        support@theopenpresenter.com
+      </a>{" "}
+      and we'll help you get set up.
+    </p>
+  </div>
+</ArticleLayout>

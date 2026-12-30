@@ -1,0 +1,44 @@
+---
+import ArrowIcon from "./ArrowIcon.astro";
+
+interface Props {
+  choices: {
+    href: string;
+    title: string;
+    body: string;
+    needs: string;
+    cta: string;
+  }[];
+  class?: string;
+}
+
+const { choices, class: className = "mb-6" } = Astro.props;
+---
+
+<ul class:list={["grid gap-4 md:grid-cols-3", className]}>
+  {
+    choices.map((choice) => (
+      <li>
+        <a
+          href={choice.href}
+          class="group flex flex-col h-full rounded-lg border border-gray-200 dark:border-gray-800 p-5 hover:border-brand-400 dark:hover:border-brand-500 transition-colors"
+        >
+          <h3 class="text-lg font-red-hat-display font-black mb-1 group-hover:text-brand-500 transition-colors">
+            {choice.title}
+          </h3>
+          <p class="text-gray-600 dark:text-gray-300 mb-3">{choice.body}</p>
+          <p class="text-sm text-gray-600 dark:text-gray-300 mb-4">
+            <span class="font-semibold text-gray-900 dark:text-gray-100">
+              You need:
+            </span>{" "}
+            {choice.needs}
+          </p>
+          <span class="mt-auto inline-flex items-center text-sm text-brand-500 font-medium">
+            {choice.cta}
+            <ArrowIcon class="w-3 h-3 fill-current shrink-0 ml-2 group-hover:translate-x-1 transition-transform" />
+          </span>
+        </a>
+      </li>
+    ))
+  }
+</ul>

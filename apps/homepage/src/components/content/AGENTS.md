@@ -85,6 +85,8 @@ deep) it is `../../../components/content/`. From a hub page like
 Wraps `DefaultLayout` + the page illustration + the section/width shell.
 Replaces the boilerplate every page opened with.
 - `title?`, `description?` — forwarded to `<title>` / `<meta description>`.
+- `image?`: imported 1200x630 image used as the page's share image. Without it
+  the page uses `public/images/share.jpg`.
 - `width?`: content max width — `"2xl" | "3xl" | "4xl" | "5xl" | "6xl"`.
   Default `"4xl"` (a comfortable reading measure for article pages). Hub/listing
   pages pass `"6xl"` for their wider card grids.
@@ -142,6 +144,19 @@ A responsive row of `Figure`s (stacks on mobile). Put `Figure`s (leave them at
 - `cols?`: `2 | 3` (default `2`).
 - `class?` — default `"mb-6"`.
 
+### ChoiceCards
+A row of three linked cards for picking a route through a guide.
+- `choices`: `{ href, title, body, needs, cta }[]`. `needs` follows "You need:".
+- `class?`: default `"mb-6"`.
+
+### MediaGap
+A marked space for a screenshot or clip that doesn't exist yet. It shows on the
+built page, so replace them all before publishing (search for `<MediaGap`).
+- `kind`: `"screenshot" | "clip"`.
+- `size?`: as `Figure`, from `sm` up. Default `full`.
+- `class?`: add margin here.
+- Slot: what it should show.
+
 ### WrapUpCta
 The bordered closing call-to-action card.
 - `title`.
@@ -156,6 +171,8 @@ A single card in a hub/listing grid (`how-to/index`, `compare/index`,
 - `minutes?` — shown as `• N min read` when present.
 - `dateLabel?` + `dateTime?` — appended to the meta row inside a `<time>`. Blog
   posts pass these; guides and comparisons leave them unset.
+- `image?`: imported 1200x630 thumbnail. Beside the text on desktop, above it on
+  phones. Without it the card is text only.
 - `cta?` — link text, default `"Read the guide"` (comparisons use
   `"Read the comparison"`, blog posts `"Read the post"`).
 
