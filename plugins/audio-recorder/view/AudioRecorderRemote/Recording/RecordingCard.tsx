@@ -15,12 +15,14 @@ export const RecordingCard = ({ recording }: { recording: Recording }) => {
   const mutableSceneData = pluginApi.scene.useValtioData();
 
   const handleRemove = useCallback(async () => {
-    await pluginApi.media.unlinkMediaFromPlugin(recording.mediaId ?? "");
-
     const index = mutableSceneData.pluginData.recordings.findIndex(
       (x) => x.mediaId === recording.mediaId,
     );
-    mutableSceneData.pluginData.recordings.splice(index, 1);
+    if (index !== -1) {
+      mutableSceneData.pluginData.recordings.splice(index, 1);
+    }
+    // After it leaves the document, so the server doesn't link it again
+    await pluginApi.media.unlinkMediaFromPlugin(recording.mediaId ?? "");
   }, [
     mutableSceneData.pluginData.recordings,
     pluginApi.media,

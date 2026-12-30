@@ -1,0 +1,21 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`a member removes the links 1`] = `
+{
+  "data": {
+    "unlinkMediaFromPlugin": {
+      "success": true,
+    },
+  },
+}
+`;
+
+exports[`someone outside the organization removes nothing 1`] = `
+{
+  "data": {
+    "unlinkMediaFromPlugin": {
+      "success": true,
+    },
+  },
+}
+`;
