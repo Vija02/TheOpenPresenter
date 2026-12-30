@@ -1,0 +1,35 @@
+---
+// Placeholder: replace every one before the page goes live.
+const SIZES = {
+  sm: "max-w-sm",
+  md: "max-w-md",
+  lg: "max-w-lg",
+  xl: "max-w-xl",
+  "2xl": "max-w-2xl",
+  full: "",
+};
+
+interface Props {
+  kind: "screenshot" | "clip";
+  size?: keyof typeof SIZES;
+  class?: string;
+}
+
+const { kind, size = "full", class: className = "" } = Astro.props;
+---
+
+<div
+  data-media-gap={kind}
+  class:list={[
+    "aspect-video mx-auto rounded-lg border-2 border-dashed border-amber-500 bg-amber-50 dark:bg-amber-500/10 p-4 flex flex-col items-center justify-center text-center",
+    SIZES[size],
+    className,
+  ]}
+>
+  <p
+    class="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400 mb-1"
+  >
+    {kind === "clip" ? "Clip to add" : "Screenshot to add"}
+  </p>
+  <p class="text-sm text-gray-600 dark:text-gray-300 max-w-md"><slot /></p>
+</div>

@@ -1,4 +1,5 @@
 ---
+import type { ImageMetadata } from "astro";
 import Layout from "./Layout.astro";
 import Header from "../components/ui/Header.astro";
 import Footer from "../components/ui/Footer.astro";
@@ -13,6 +14,7 @@ const DEMO_INSTANCE = "demo";
 interface Props {
   title?: string;
   description?: string;
+  image?: ImageMetadata;
   /**
    * Floating live-demo launcher. Turn off on pages that run their own
    * pairing flow, otherwise the page opens two SSE connections and
@@ -26,12 +28,13 @@ interface Props {
 const {
   title,
   description,
+  image,
   demoWidget = true,
   demoOpenOnScroll = false,
 } = Astro.props;
 ---
 
-<Layout title={title} description={description}>
+<Layout title={title} description={description} image={image}>
   <div class="flex flex-col min-h-dvh overflow-hidden">
     <Header />
     <main class="grow">

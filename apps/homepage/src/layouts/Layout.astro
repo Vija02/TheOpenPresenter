@@ -1,18 +1,26 @@
 ---
+import type { ImageMetadata } from "astro";
+import { getImage } from "astro:assets";
 import "../styles/style.css";
 import "../styles/style.scss";
 
 interface Props {
   title?: string;
   description?: string;
+  /** Share image, 1200x630. Defaults to share.jpg */
+  image?: ImageMetadata;
 }
 
-const { title = "The Open Presenter", description = "Present everything with a few clicks" } = Astro.props;
+const { title = "The Open Presenter", description = "Present everything with a few clicks", image } = Astro.props;
 
 // One canonical URL per page, without the trailing slash
 const canonicalPath = Astro.url.pathname.replace(/\/+$/, "") || "/";
 const canonicalUrl = new URL(canonicalPath, Astro.site);
-const shareImage = new URL("/images/share.jpg", Astro.site);
+// A JPG, as not every app that shows link previews reads WebP
+const shareImagePath = image
+  ? (await getImage({ src: image, width: 1200, height: 630, fit: "cover", format: "jpg" })).src
+  : "/images/share.jpg";
+const shareImage = new URL(shareImagePath, Astro.site);
 ---
 
 <!doctype html>

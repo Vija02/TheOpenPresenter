@@ -1,9 +1,18 @@
 ---
+import type { ImageMetadata } from "astro";
 import ArticleLayout from "../../components/content/ArticleLayout.astro";
 import ContentCard from "../../components/content/ContentCard.astro";
 
 // Add new how-to guides here to have them show up on this hub page.
-const guides = [
+// `image` is optional: a 1200x630 thumbnail, imported from the guide's assets.
+const guides: {
+  href: string;
+  category: string;
+  title: string;
+  description: string;
+  minutes: number;
+  image?: ImageMetadata;
+}[] = [
   {
     href: "/how-to/use-online-for-church",
     category: "For churches",
@@ -35,6 +44,14 @@ const guides = [
     description:
       "Skip the laptop: get a compatible Fire TV, Google TV or Android TV stick, install the app, scan a QR code to log in, assign a screen, and present straight to the TV.",
     minutes: 5,
+  },
+  {
+    href: "/how-to/record-church-service",
+    category: "For churches",
+    title: "How to Record a Church Service (Video, Sound and Slides)",
+    description:
+      "Make your service record itself: set the schedule once, record sound from your mixer over USB, and use a phone or webcam as your church camera.",
+    minutes: 6,
   },
 ];
 ---
@@ -70,6 +87,7 @@ const guides = [
           minutes={guide.minutes}
           title={guide.title}
           description={guide.description}
+          image={guide.image}
         />
       ))
     }
