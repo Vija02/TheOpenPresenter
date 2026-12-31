@@ -24,6 +24,8 @@ const getImportMapTag = async (): Promise<string> => {
   return cachedImportMap;
 };
 
+const assetVersion = Date.now();
+
 /**
  * Shell for the public upload page
  */
@@ -41,14 +43,14 @@ export const renderUploadPage = async ({
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Send your slides</title>
 ${await getImportMapTag()}
-<link rel="stylesheet" href="/plugin/${pluginName}/static/uploadPage.css">
+<link rel="stylesheet" href="/plugin/${pluginName}/static/uploadPage.css?v=${assetVersion}">
 <script nonce="INJECT_NONCE">
 window.__UPLOAD_CONFIG = ${JSON.stringify(config)};
 </script>
 </head>
 <body>
 <div id="pl-${pluginName}"><div id="root"></div></div>
-<script type="module" src="/plugin/${pluginName}/static/${pluginName}-uploadPage.es.js" nonce="INJECT_NONCE"></script>
+<script type="module" src="/plugin/${pluginName}/static/${pluginName}-uploadPage.es.js?v=${assetVersion}" nonce="INJECT_NONCE"></script>
 </body>
 </html>`.replace(/INJECT_NONCE/g, nonce);
 

@@ -7,8 +7,11 @@ import { ViteExpress } from "vite-express";
 
 import { getUpgradeHandlers } from "../app";
 import { serverPluginApi } from "../pluginManager";
+import { cacheHashedAssets } from "../utils/hashedAssets";
 import { getImportMapTag } from "../utils/importmap";
 import { injectEndOfHead, injectStartOfHead } from "../utils/injectHtml";
+import { pluginAssetUrl } from "../utils/pluginAssetUrl";
+import { preventPageCaching } from "../utils/preventPageCaching";
 import { DEV_NONCE } from "./shared";
 
 export default async function installRemote(app: Express, server: Server) {
@@ -38,6 +41,9 @@ export default async function installRemote(app: Express, server: Server) {
       InstanceType<typeof ViteExpress>["_State"]["viteConfig"],
     transformer,
   });
+  viteExpress._State.staticOptions = {
+    serveStatic: { redirect: false, setHeaders: cacheHashedAssets },
+  };
   await viteExpress.bind(app, server);
 
   const upgradeHandler = fakeHttpServer.listeners("upgrade")[0] as any;
@@ -54,6 +60,8 @@ export default async function installRemote(app: Express, server: Server) {
 }
 
 function transformer(html: string, req: Request) {
+  preventPageCaching(req);
+
   const registeredLoadJsOnRemoteView =
     serverPluginApi.getRegisteredLoadJsOnRemoteView();
   const registeredLoadCssOnRemoteView =
@@ -72,10 +80,10 @@ function transformer(html: string, req: Request) {
       {
         scripts: registeredLoadJsOnRemoteView
           .filter((x) => x.pluginName === pluginName)
-          .map((x) => `/plugin/${pluginName}/static/${x.path}`),
+          .map((x) => pluginAssetUrl(pluginName, x.path)),
         css: registeredLoadCssOnRemoteView
           .filter((x) => x.pluginName === pluginName)
-          .map((x) => `/plugin/${pluginName}/static/${x.path}`),
+          .map((x) => pluginAssetUrl(pluginName, x.path)),
       },
     ]),
   );

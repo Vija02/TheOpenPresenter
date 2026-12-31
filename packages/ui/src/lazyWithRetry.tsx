@@ -16,7 +16,13 @@ const failedModuleUrl = (error: unknown) =>
     /https?:\/\/\S+/,
   )?.[0];
 
-/** The file was removed by a deploy, so only a page reload can load it */
+// The file loaded, but the shared modules on this page are from another version.
+const isVersionMismatch = (error: unknown) =>
+  /does(n't| not) provide an export named|ambiguous indirect export|importing binding name .* is not found/i.test(
+    String((error as Error | undefined)?.message ?? ""),
+  );
+
+/** The page is from another version than the file, so only a reload can load it */
 export class NewVersionError extends Error {
   constructor(public readonly original: unknown) {
     super("A new version is available. Reload the page to open this.");
@@ -70,6 +76,9 @@ export async function importWithRetry<T>(
       return await import(/* @vite-ignore */ bustedUrl.href);
     } catch (error) {
       lastError = error;
+      if (isVersionMismatch(error)) {
+        throw new NewVersionError(error);
+      }
       const url = attempt === 1 ? failedModuleUrl(error) : undefined;
       if (url && (await isModuleGone(url))) {
         throw new NewVersionError(error);
@@ -222,11 +231,15 @@ export const lazyWithRetry = (
 
     componentDidCatch(error: Error) {
       // A new version is expected after every deploy, so not worth reporting.
+      // A mismatch is: if reloading doesn't fix it, the build itself is broken.
       // Uncaught crashes are rethrown below and reported further up
-      if (
-        error instanceof LoadError ||
-        (catchCrashes && !(error instanceof NewVersionError))
-      ) {
+      if (error instanceof NewVersionError) {
+        if (isVersionMismatch(error.original)) {
+          window.reportError?.(error.original);
+        }
+        return;
+      }
+      if (error instanceof LoadError || catchCrashes) {
         window.reportError?.(error);
       }
     }
