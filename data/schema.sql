@@ -2,7 +2,7 @@
 -- PostgreSQL database dump
 --
 
-\restrict 346XeMa5kGHdXEbT5UqTId6rLNgP5zRHvLW0jsU62bwV6pDM5ZGf4QoeBg1b6o4
+\restrict e4qBCrHfDD44mCAKRj1oJBKEakODqCevmrl0LG1CQhwvUsX9SfqhDMuajAWNc7S
 
 -- Dumped from database version 17.0 (Debian 17.0-1.pgdg120+1)
 -- Dumped by pg_dump version 18.6
@@ -1778,6 +1778,20 @@ COMMENT ON FUNCTION app_private.really_create_user(username public.citext, email
 
 
 --
+-- Name: recorded_media_ids(bytea); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.recorded_media_ids(data bytea) RETURNS SETOF uuid
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+  select distinct app_private.uuid_from_media_id(r.k[1])
+  from regexp_matches(encode(data, 'escape'), 'media_[0-9a-z]{26}', 'g') as r(k)
+  where position('media_'::bytea in data) > 0
+$$;
+
+
+--
 -- Name: register_user(character varying, character varying, json, json, boolean); Type: FUNCTION; Schema: app_private; Owner: -
 --
 
@@ -2496,6 +2510,50 @@ $$;
 
 
 --
+-- Name: tg_project_document_checkpoints__claim_media(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_project_document_checkpoints__claim_media() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  insert into app_private.recording_medias (project_id, media_id)
+  select distinct p.id, m.id
+  from inserted i
+  join app_public.projects p on p.id = i.project_id
+  cross join lateral app_private.recorded_media_ids(i.state) as f(media_id)
+  join app_public.medias m
+    on m.id = f.media_id and m.organization_id = p.organization_id
+  on conflict do nothing;
+  return null;
+end;
+$$;
+
+
+--
+-- Name: tg_project_document_updates__claim_media(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_project_document_updates__claim_media() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+begin
+  insert into app_private.recording_medias (project_id, media_id)
+  select distinct p.id, m.id
+  from inserted i
+  join app_public.projects p on p.id = i.project_id
+  cross join lateral app_private.recorded_media_ids(i.update) as f(media_id)
+  join app_public.medias m
+    on m.id = f.media_id and m.organization_id = p.organization_id
+  on conflict do nothing;
+  return null;
+end;
+$$;
+
+
+--
 -- Name: tg_project_medias__cleanup_unused_media(); Type: FUNCTION; Schema: app_private; Owner: -
 --
 
@@ -2612,6 +2670,36 @@ begin
          slug = OLD.slug || '-deleted-' || substr(replace(OLD.id::text, '-', ''), 1, 8)
    where p.id = OLD.id;
   return null;
+end;
+$$;
+
+
+--
+-- Name: tg_recording_medias__release(); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.tg_recording_medias__release() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $$
+declare
+  v_is_user_uploaded boolean;
+begin
+  select is_user_uploaded into v_is_user_uploaded
+  from app_public.medias
+  where id = OLD.media_id and deleted_at is not null;
+
+  if found and not exists (
+    select 1 from app_private.recording_medias where media_id = OLD.media_id
+  ) then
+    perform graphile_worker.add_job(
+      'medias__delete',
+      json_build_object('id', OLD.media_id, 'onlyIfUnlinked', not v_is_user_uploaded),
+      job_key => 'medias__delete_unclaimed:' || OLD.media_id
+    );
+  end if;
+
+  return OLD;
 end;
 $$;
 
@@ -2806,6 +2894,33 @@ CREATE FUNCTION app_private.user_wants_email(p_user_id uuid, p_category app_publ
     true
   );
 $$;
+
+
+--
+-- Name: uuid_from_media_id(text); Type: FUNCTION; Schema: app_private; Owner: -
+--
+
+CREATE FUNCTION app_private.uuid_from_media_id(media_id text) RETURNS uuid
+    LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE
+    SET search_path TO 'pg_catalog', 'public', 'pg_temp'
+    AS $_$
+  with bits as (
+    select string_agg(
+      (strpos('0123456789abcdefghjkmnpqrstvwxyz', c) - 1)::bit(5)::text, ''
+      order by i
+    ) as b
+    from unnest(string_to_array(substring(media_id from 7), null))
+      with ordinality as x(c, i)
+  )
+  select (
+    select string_agg(
+      to_hex(substring(b from 3 + 4 * n for 4)::bit(4)::int), '' order by n
+    )
+    from generate_series(0, 31) as n
+  )::uuid
+  from bits
+  where media_id ~ '^media_[0-7][0-9a-hjkmnp-tv-z]{25}$'
+$_$;
 
 
 --
@@ -4321,8 +4436,17 @@ CREATE TABLE app_public.medias (
     s3_upload_id text,
     is_complete boolean DEFAULT false NOT NULL,
     is_user_uploaded boolean DEFAULT true NOT NULL,
-    tags text[] DEFAULT '{}'::text[] NOT NULL
+    tags text[] DEFAULT '{}'::text[] NOT NULL,
+    deleted_at timestamp with time zone
 );
+
+
+--
+-- Name: COLUMN medias.deleted_at; Type: COMMENT; Schema: app_public; Owner: -
+--
+
+COMMENT ON COLUMN app_public.medias.deleted_at IS '@omit
+When it was deleted. A file a recording shows is kept, so the recording still plays; it is hidden everywhere else.';
 
 
 --
@@ -6946,6 +7070,17 @@ CREATE TABLE app_private.project_recording_sync (
 
 
 --
+-- Name: recording_medias; Type: TABLE; Schema: app_private; Owner: -
+--
+
+CREATE TABLE app_private.recording_medias (
+    project_id uuid NOT NULL,
+    media_id uuid NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+
+--
 -- Name: renderer_sessions; Type: TABLE; Schema: app_private; Owner: -
 --
 
@@ -8000,6 +8135,14 @@ ALTER TABLE ONLY app_private.project_recording_sync
 
 
 --
+-- Name: recording_medias recording_medias_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.recording_medias
+    ADD CONSTRAINT recording_medias_pkey PRIMARY KEY (project_id, media_id);
+
+
+--
 -- Name: renderer_sessions renderer_sessions_pkey; Type: CONSTRAINT; Schema: app_private; Owner: -
 --
 
@@ -8629,6 +8772,13 @@ CREATE INDEX project_document_updates_project_id_origin_id_idx ON app_private.pr
 --
 
 CREATE UNIQUE INDEX project_document_updates_project_uid ON app_private.project_document_updates USING btree (project_id, uid);
+
+
+--
+-- Name: recording_medias_media_id_idx; Type: INDEX; Schema: app_private; Owner: -
+--
+
+CREATE INDEX recording_medias_media_id_idx ON app_private.recording_medias USING btree (media_id);
 
 
 --
@@ -9521,6 +9671,27 @@ CREATE TRIGGER _500_send_approved AFTER UPDATE OF status ON app_private.sponsors
 
 
 --
+-- Name: project_document_checkpoints _900_claim_media; Type: TRIGGER; Schema: app_private; Owner: -
+--
+
+CREATE TRIGGER _900_claim_media AFTER INSERT ON app_private.project_document_checkpoints REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT EXECUTE FUNCTION app_private.tg_project_document_checkpoints__claim_media();
+
+
+--
+-- Name: project_document_updates _900_claim_media; Type: TRIGGER; Schema: app_private; Owner: -
+--
+
+CREATE TRIGGER _900_claim_media AFTER INSERT ON app_private.project_document_updates REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT EXECUTE FUNCTION app_private.tg_project_document_updates__claim_media();
+
+
+--
+-- Name: recording_medias _900_release; Type: TRIGGER; Schema: app_private; Owner: -
+--
+
+CREATE TRIGGER _900_release AFTER DELETE ON app_private.recording_medias FOR EACH ROW EXECUTE FUNCTION app_private.tg_recording_medias__release();
+
+
+--
 -- Name: capture_mixes _100_timestamps; Type: TRIGGER; Schema: app_public; Owner: -
 --
 
@@ -10329,6 +10500,22 @@ ALTER TABLE ONLY app_private.project_document_updates
 
 ALTER TABLE ONLY app_private.project_recording_sync
     ADD CONSTRAINT project_recording_sync_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
+
+
+--
+-- Name: recording_medias recording_medias_media_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.recording_medias
+    ADD CONSTRAINT recording_medias_media_id_fkey FOREIGN KEY (media_id) REFERENCES app_public.medias(id) ON DELETE CASCADE;
+
+
+--
+-- Name: recording_medias recording_medias_project_id_fkey; Type: FK CONSTRAINT; Schema: app_private; Owner: -
+--
+
+ALTER TABLE ONLY app_private.recording_medias
+    ADD CONSTRAINT recording_medias_project_id_fkey FOREIGN KEY (project_id) REFERENCES app_public.projects(id) ON DELETE CASCADE;
 
 
 --
@@ -11422,6 +11609,13 @@ CREATE POLICY delete_own_org ON app_public.projects FOR DELETE USING ((organizat
 --
 
 CREATE POLICY delete_own_org ON app_public.tags FOR DELETE USING ((organization_id IN ( SELECT app_public.current_user_member_organization_ids() AS current_user_member_organization_ids)));
+
+
+--
+-- Name: medias hide_deleted; Type: POLICY; Schema: app_public; Owner: -
+--
+
+CREATE POLICY hide_deleted ON app_public.medias AS RESTRICTIVE FOR SELECT USING ((deleted_at IS NULL));
 
 
 --
@@ -12697,6 +12891,13 @@ REVOKE ALL ON FUNCTION app_private.really_create_user(username public.citext, em
 
 
 --
+-- Name: FUNCTION recorded_media_ids(data bytea); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.recorded_media_ids(data bytea) FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION register_user(f_service character varying, f_identifier character varying, f_profile json, f_auth_details json, f_email_is_verified boolean); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -12872,6 +13073,20 @@ REVOKE ALL ON FUNCTION app_private.tg_organizations__time_zone() FROM PUBLIC;
 
 
 --
+-- Name: FUNCTION tg_project_document_checkpoints__claim_media(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_project_document_checkpoints__claim_media() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION tg_project_document_updates__claim_media(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_project_document_updates__claim_media() FROM PUBLIC;
+
+
+--
 -- Name: FUNCTION tg_project_medias__cleanup_unused_media(); Type: ACL; Schema: app_private; Owner: -
 --
 
@@ -12897,6 +13112,13 @@ REVOKE ALL ON FUNCTION app_private.tg_projects__forbid_if_category_is_not_same_o
 --
 
 REVOKE ALL ON FUNCTION app_private.tg_projects__keep_deleted() FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION tg_recording_medias__release(); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.tg_recording_medias__release() FROM PUBLIC;
 
 
 --
@@ -12953,6 +13175,13 @@ REVOKE ALL ON FUNCTION app_private.tg_users__queue_welcome_email() FROM PUBLIC;
 --
 
 REVOKE ALL ON FUNCTION app_private.user_wants_email(p_user_id uuid, p_category app_public.email_category) FROM PUBLIC;
+
+
+--
+-- Name: FUNCTION uuid_from_media_id(media_id text); Type: ACL; Schema: app_private; Owner: -
+--
+
+REVOKE ALL ON FUNCTION app_private.uuid_from_media_id(media_id text) FROM PUBLIC;
 
 
 --
@@ -14611,5 +14840,5 @@ ALTER DEFAULT PRIVILEGES FOR ROLE theopenpresenter_alt4 REVOKE ALL ON FUNCTIONS 
 -- PostgreSQL database dump complete
 --
 
-\unrestrict 346XeMa5kGHdXEbT5UqTId6rLNgP5zRHvLW0jsU62bwV6pDM5ZGf4QoeBg1b6o4
+\unrestrict e4qBCrHfDD44mCAKRj1oJBKEakODqCevmrl0LG1CQhwvUsX9SfqhDMuajAWNc7S
 
