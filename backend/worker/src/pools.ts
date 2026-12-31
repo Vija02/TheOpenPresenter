@@ -15,6 +15,7 @@ export const SLOW_TASKS = [
   "medias__transcodeVideoToMP4",
   "past_sessions__guess",
   "projects__link_document_media",
+  "recordings__claim_media",
 ];
 
 /** Mostly waiting on other services */
