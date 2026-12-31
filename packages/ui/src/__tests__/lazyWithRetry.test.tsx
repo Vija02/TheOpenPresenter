@@ -276,6 +276,30 @@ describe("lazyWithRetry", () => {
     expect(reload).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [
+      "Chrome",
+      "The requested module '@repo/lib' does not provide an export named 'formatDuration'",
+    ],
+    [
+      "Firefox",
+      "The requested module 'http://a.com/lib.mjs' doesn't provide an export named: 'formatDuration'",
+    ],
+    ["Safari", "Importing binding name 'formatDuration' is not found."],
+  ])("asks to reload when shared modules don't match in %s", async (_, msg) => {
+    const loader = vi.fn().mockRejectedValue(new SyntaxError(msg));
+    const LazyView = lazyWithRetry(loader);
+
+    render(<LazyView />);
+    await act(() => vi.runAllTimersAsync());
+
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("New version available")).toBeTruthy();
+    expect(window.reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: msg }),
+    );
+  });
+
   it("does not reload while offline", async () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     const loader = vi.fn().mockRejectedValue(loadError());

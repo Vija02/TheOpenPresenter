@@ -144,6 +144,7 @@ export const registerUploadLinkRoutes = (
     }
 
     if (req.method === "GET") {
+      res.setHeader("Cache-Control", "no-store");
       res.type("html").send(
         await renderUploadPage({
           nonce: res.locals.nonce,

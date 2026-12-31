@@ -6,7 +6,9 @@ import type { UserConfig } from "vite";
 import { ViteExpress } from "vite-express";
 
 import { getUpgradeHandlers } from "../app";
+import { cacheHashedAssets } from "../utils/hashedAssets";
 import { injectEndOfHead } from "../utils/injectHtml";
+import { preventPageCaching } from "../utils/preventPageCaching";
 import { DEV_NONCE } from "./shared";
 
 // Hardcoded, so we'll want to make sure this is always up to date
@@ -63,6 +65,9 @@ export default async function installProjectManagement(
     transformer,
   });
 
+  viteExpress._State.staticOptions = {
+    serveStatic: { redirect: false, setHeaders: cacheHashedAssets },
+  };
   await viteExpress.bind(app, server);
 
   const upgradeHandler = fakeHttpServer.listeners("upgrade")[0] as any;
@@ -79,6 +84,8 @@ export default async function installProjectManagement(
 }
 
 function transformer(html: string, req: Request) {
+  preventPageCaching(req);
+
   const scripts = [];
 
   // Extra data
